@@ -155,7 +155,7 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
                   {canReview && (
                     <Button
                       size="sm"
-                      variant="primary"
+                      variant={label === "Re-run" ? "outline" : "primary"}
                       onClick={() => start.mutate({ row, force: label === "Re-run" })}
                       disabled={active || (start.isPending && start.variables?.row.id === row.id)}
                     >

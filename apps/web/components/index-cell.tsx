@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import type { Repo } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -26,28 +27,22 @@ export function IndexCell({
     index.queued_at !== null &&
     now - new Date(index.queued_at).getTime() > WAITING_FOR_WORKER_MS;
 
-  const label = {
-    none: "Not indexed",
-    queued: "Queued…",
-    running: `Indexing… ${index.files} files`,
-    ready: `${index.chunks.toLocaleString()} chunks · ${ago(index.indexed_at)}`,
-    failed: "Failed",
-  }[index.status];
+  const status = {
+    none: { tone: "neutral", text: "Not indexed", detail: "" },
+    queued: { tone: "neutral", text: "Queued…", detail: "" },
+    running: { tone: "neutral", text: "Indexing…", detail: `${index.files} files` },
+    ready: { tone: "success", text: "Indexed", detail: `${index.chunks.toLocaleString()} chunks · ${ago(index.indexed_at)}` },
+    failed: { tone: "danger", text: "Failed", detail: "" },
+  } as const;
+  const shown = status[index.status];
 
   const action = index.status === "none" ? "Index" : index.status === "failed" ? "Retry" : "Re-index";
 
   return (
     <div className="space-y-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span
-          className={cn(
-            index.status === "ready" && "text-success",
-            index.status === "failed" && "text-danger",
-            (index.status === "none" || active) && "text-muted-foreground",
-          )}
-        >
-          {label}
-        </span>
+        <Badge tone={shown.tone}>{shown.text}</Badge>
+        {shown.detail && <span className="text-xs text-muted-foreground">{shown.detail}</span>}
         {canIndex && !active && (
           <button
             type="button"

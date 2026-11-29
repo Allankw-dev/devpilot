@@ -28,7 +28,8 @@ const fmt = new Intl.NumberFormat();
 const AXIS = "hsl(var(--muted-foreground))";
 const GRID = "hsl(var(--border))";
 const TOOLTIP = {
-  contentStyle: { background: "hsl(var(--elevated))", border: "1px solid hsl(var(--border))", borderRadius: 6 },
+  cursor: { fill: "hsl(var(--muted))" },
+  contentStyle: { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, boxShadow: "0 4px 16px hsl(var(--foreground) / 0.08)" },
   labelStyle: { color: "hsl(var(--foreground))" },
 };
 const SEVERITY_COLOR: Record<string, string> = {
@@ -171,13 +172,13 @@ export function AnalyticsPage() {
               emptyText={`No finished reviews or analyses in the last ${days} days.`}
               label="Stacked bar chart of AI reviews and CI analyses per day"
             >
-              <BarChart data={rows}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} fontSize={11} />
-                <YAxis allowDecimals={false} stroke={AXIS} fontSize={11} width={28} />
+              <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
+                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
+                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={28} />
                 <Tooltip {...TOOLTIP} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="reviews_finished" name="Reviews" stackId="ai" fill="hsl(var(--muted-foreground))" />
+                <Bar dataKey="reviews_finished" name="Reviews" stackId="ai" fill="hsl(var(--border-strong))" />
                 <Bar dataKey="ci_analyses_finished" name="CI analyses" stackId="ai" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ChartCard>
@@ -189,10 +190,10 @@ export function AnalyticsPage() {
               emptyText={`No finished CI runs in the last ${days} days.`}
               label="Stacked bar chart of passed and failed CI runs per day"
             >
-              <BarChart data={rows}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} fontSize={11} />
-                <YAxis allowDecimals={false} stroke={AXIS} fontSize={11} width={28} />
+              <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
+                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
+                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={28} />
                 <Tooltip {...TOOLTIP} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="runs_succeeded" name="Passed" stackId="ci" fill="hsl(var(--success))" />
@@ -209,8 +210,8 @@ export function AnalyticsPage() {
             >
               <BarChart data={a.findings_by_severity} layout="vertical" margin={{ left: 16 }}>
                 <CartesianGrid stroke={GRID} horizontal={false} />
-                <XAxis type="number" allowDecimals={false} stroke={AXIS} fontSize={11} />
-                <YAxis type="category" dataKey="severity" stroke={AXIS} fontSize={11} width={64} />
+                <XAxis type="number" allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis type="category" dataKey="severity" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={64} />
                 <Tooltip {...TOOLTIP} />
                 <Bar dataKey="count" name="Findings" radius={[0, 3, 3, 0]}>
                   {a.findings_by_severity.map((s) => (
@@ -228,13 +229,13 @@ export function AnalyticsPage() {
               label="Stacked bar chart of input and output tokens per day"
             >
               <BarChart data={usageRows}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} fontSize={11} />
-                <YAxis stroke={AXIS} fontSize={11} width={40} />
+                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
+                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={40} />
                 <Tooltip {...TOOLTIP} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="input_tokens" name="Input" stackId="tokens" fill="hsl(var(--primary))" />
-                <Bar dataKey="output_tokens" name="Output" stackId="tokens" fill="hsl(var(--muted-foreground))" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="output_tokens" name="Output" stackId="tokens" fill="hsl(var(--border-strong))" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ChartCard>
           </div>

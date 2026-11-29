@@ -44,12 +44,12 @@ describe("<SettingsPage>", () => {
   it("switches and remembers the theme", async () => {
     const user = userEvent.setup();
     renderWithQuery(<SettingsPage />);
-    const light = screen.getByRole("radio", { name: "light" });
-    expect(screen.getByRole("radio", { name: "dark" })).toHaveAttribute("aria-checked", "true");
-    await user.click(light);
-    expect(light).toHaveAttribute("aria-checked", "true");
-    expect(document.documentElement).toHaveClass("light");
-    expect(localStorage.getItem("devpilot-theme")).toBe("light");
+    const dark = screen.getByRole("radio", { name: "dark" });
+    expect(screen.getByRole("radio", { name: "light" })).toHaveAttribute("aria-checked", "true");
+    await user.click(dark);
+    expect(dark).toHaveAttribute("aria-checked", "true");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("devpilot-theme")).toBe("dark");
   });
 
   it("lets an admin rename the workspace, but only when the name really changed", async () => {

@@ -38,9 +38,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
-- New look: flat and neutral with no accent hue (color is reserved for status), tighter corners and
-  IBM Plex Sans and Mono instead of Inter and JetBrains Mono. Purple and cyan are gone from charts and
-  the workspace badge. Design guide: `docs/DESIGN.md`.
+- New look: warm paper-white by default (the dark theme is warm charcoal), an ink sidebar with grouped
+  navigation, one cobalt accent, Instrument Serif page titles, IBM Plex Sans and Mono, calmer charts and
+  flat status tags. Purple and cyan are gone. New sign-in page and landing page with an illustration drawn
+  in code. Design guide: `docs/DESIGN.md`.
+- The theme default is now light; a saved choice of dark is kept.
+- Review findings show *location verified* when their file and lines were checked against the diff.
 - AI usage limits (Ask, reviews, CI analyses) are now taken atomically before the AI call. Previously
   Ask counted finished answers, so a burst of parallel questions all got through.
 - A review or CI analysis request now counts against the limit even when it is answered from an

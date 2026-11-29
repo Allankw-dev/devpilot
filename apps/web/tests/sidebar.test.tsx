@@ -37,7 +37,7 @@ describe("<Sidebar>", () => {
     for (const label of ["Dashboard", "Repositories", "Assistant", "Code Search", "Code Reviews", "CI/CD", "Analytics", "Integrations", "Team", "Settings"]) {
       expect(nav).toHaveTextContent(label);
     }
-    expect(nav).not.toHaveTextContent("Workspace");
+    for (const group of ["Workspace", "Engineering", "Admin"]) expect(nav).toHaveTextContent(group);
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Repositories" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Repositories" })).toHaveAttribute("href", "/repositories");

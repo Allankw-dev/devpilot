@@ -1,11 +1,12 @@
 import { cn } from "@/lib/utils";
 
+// Flat tags: a 12% tint of the status color behind full-color text. Color is only for status.
 const TONES = {
-  neutral: "border-border text-muted-foreground",
-  success: "border-success text-success",
-  danger: "border-danger text-danger",
-  warning: "border-warning text-warning",
-  primary: "border-primary text-primary",
+  neutral: "border-border bg-elevated text-muted-foreground",
+  success: "border-transparent bg-success/12 text-success",
+  danger: "border-transparent bg-danger/12 text-danger",
+  warning: "border-transparent bg-warning/12 text-warning",
+  primary: "border-border-strong text-foreground",
 } as const;
 
 export function Badge({
@@ -18,7 +19,7 @@ export function Badge({
   children: React.ReactNode;
 }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[0.7rem]", TONES[tone], className)}>
+    <span className={cn("inline-flex items-center rounded-sm border px-1.5 py-0.5 text-xs font-medium leading-4", TONES[tone], className)}>
       {children}
     </span>
   );

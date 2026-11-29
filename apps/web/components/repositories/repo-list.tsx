@@ -187,7 +187,9 @@ export function RepoList() {
                       <td className="px-3 py-3 font-mono text-xs">{r.default_branch ?? "n/a"}</td>
                       <td className="px-3 py-3 text-right">{r.open_pull_requests}</td>
                       <td className="px-3 py-3 text-right">{r.open_issues}</td>
-                      <td className={cn("px-3 py-3", CI_LABEL[r.ci].cls)}>{CI_LABEL[r.ci].text}</td>
+                      <td className="px-3 py-3">
+                        <Badge tone={CI_LABEL[r.ci].tone}>{CI_LABEL[r.ci].text}</Badge>
+                      </td>
                       <td className="px-3 py-3">{INDEX_LABEL[r.index.status] ?? r.index.status}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{ago(r.pushed_at)}</td>
                     </tr>

@@ -44,7 +44,7 @@ function AppearanceCard() {
     <Card>
       <CardHeader title="Appearance" description="Remembered in this browser." />
       <div role="radiogroup" aria-label="Theme" className="flex gap-2 px-4 py-4">
-        {(["dark", "light"] as const).map((t) => (
+        {(["light", "dark"] as const).map((t) => (
           <button
             key={t}
             type="button"

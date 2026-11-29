@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 type Mode = "signin" | "signup";
 
 const inputClass =
-  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground";
+  "w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm placeholder:text-muted-foreground";
 
 export function LoginForm({ next, initialError }: { next?: string; initialError?: string }) {
   const router = useRouter();
@@ -79,7 +79,7 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
       <button
         type="button"
         onClick={onGithub}
-        className="w-full rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+        className="w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm font-medium hover:bg-elevated"
       >
         Continue with GitHub
       </button>
@@ -134,7 +134,7 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-60"
         >
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
         </button>

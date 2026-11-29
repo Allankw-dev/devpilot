@@ -76,16 +76,16 @@ export function AssistantAnswer({
               return (
                 <li key={c.n}>
                   <span className="text-muted-foreground">
-                    [{c.n}] {c.repository} ·{" "}
+                    <span className="font-mono text-xs text-primary">[{c.n}]</span> {c.repository} ·{" "}
                   </span>
                   {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="font-mono text-[0.8rem] font-medium hover:underline">
                       {label}
                     </a>
                   ) : (
-                    <span className="font-medium">{label}</span>
+                    <span className="font-mono text-[0.8rem] font-medium">{label}</span>
                   )}
-                  {c.symbol && <span className="ml-2 text-xs text-muted-foreground">{c.symbol}</span>}
+                  {c.symbol && <span className="ml-2 font-mono text-xs text-muted-foreground">{c.symbol}</span>}
                 </li>
               );
             })}

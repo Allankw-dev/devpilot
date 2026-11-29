@@ -6,9 +6,9 @@ import { IndexCell } from "@/components/index-cell";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ApiError, codeApi, type Repo } from "@/lib/api";
 import { ago } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
 import { CI_LABEL } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
-import { cn } from "@/lib/utils";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -32,7 +32,7 @@ export function RepoOverview({ orgId, repo, canIndex }: { orgId: string; repo: R
         <Fact label="Open pull requests">{repo.open_pull_requests}</Fact>
         <Fact label="Open issues">{repo.open_issues}</Fact>
         <Fact label="CI on the default branch">
-          <span className={cn(ci.cls)}>{ci.text}</span>
+          <Badge tone={ci.tone}>{ci.text}</Badge>
         </Fact>
         <Fact label="Default branch">
           <span className="font-mono text-base">{repo.default_branch ?? "n/a"}</span>

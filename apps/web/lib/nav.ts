@@ -12,8 +12,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+export type NavGroup = "Workspace" | "Engineering" | "Admin";
+
 export interface NavItem {
   id: string;
+  group: NavGroup;
   label: string;
   icon: LucideIcon;
   href: string;
@@ -27,6 +30,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   {
     id: "dashboard",
+    group: "Workspace",
     label: "Dashboard",
     icon: LayoutDashboard,
     href: "/dashboard",
@@ -34,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "repositories",
+    group: "Workspace",
     label: "Repositories",
     icon: GitBranch,
     href: "/repositories",
@@ -41,6 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "assistant",
+    group: "Workspace",
     label: "Assistant",
     icon: MessageSquare,
     href: "/assistant",
@@ -48,6 +54,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "search",
+    group: "Workspace",
     label: "Code Search",
     icon: Search,
     href: "/search",
@@ -55,6 +62,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "code-reviews",
+    group: "Engineering",
     label: "Code Reviews",
     icon: GitPullRequest,
     href: "/code-reviews",
@@ -62,6 +70,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "ci-cd",
+    group: "Engineering",
     label: "CI/CD",
     icon: Workflow,
     href: "/ci-cd",
@@ -69,6 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "analytics",
+    group: "Engineering",
     label: "Analytics",
     icon: BarChart3,
     href: "/analytics",
@@ -76,6 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "integrations",
+    group: "Admin",
     label: "Integrations",
     icon: Plug,
     href: "/integrations",
@@ -83,6 +94,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "team",
+    group: "Admin",
     label: "Team",
     icon: Users,
     href: "/team",
@@ -90,6 +102,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "settings",
+    group: "Admin",
     label: "Settings",
     icon: Settings,
     href: "/settings",

@@ -81,10 +81,10 @@ describe("<DashboardHome>", () => {
     expect(dashboardGet).not.toHaveBeenCalled();
   });
 
-  it("greets you by first name and shows the workspace", async () => {
+  it("shows the page title and the workspace", async () => {
     dashboardGet.mockResolvedValue(data());
     renderWithQuery(<DashboardHome />);
-    expect(screen.getByRole("heading", { name: "Welcome back, Ada" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText(/Acme · last 14 days/)).toBeInTheDocument();
   });
 

@@ -16,7 +16,9 @@ import {
 
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { Card, CardHeader } from "@/components/ui/card";
 import { aiApi, ApiError, authedApi, dashboardApi, type DashboardData } from "@/lib/api";
 import { ago } from "@/lib/format";
@@ -25,15 +27,16 @@ import { cn } from "@/lib/utils";
 
 const RANGES = [7, 14, 30] as const;
 const fmt = new Intl.NumberFormat();
-const CHART_COLORS = { commits: "hsl(var(--primary))", prs: "hsl(var(--muted-foreground))", calls: "hsl(var(--primary))" };
+const CHART_COLORS = { commits: "hsl(var(--primary))", prs: "hsl(var(--border-strong))", calls: "hsl(var(--primary))" };
 
+// One cell of the summary strip. The strip draws the dividers (see the grid below), so a cell is plain.
 function StatCard({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: string }) {
   return (
-    <Card className="px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-2xl font-semibold", tone)}>{fmt.format(value)}</p>
+    <div className="bg-card px-4 py-3">
+      <p className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={cn("mt-1.5 text-4xl font-light leading-none tracking-tight tabular-nums", tone)}>{fmt.format(value)}</p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </Card>
+    </div>
   );
 }
 
@@ -149,12 +152,13 @@ function ActivityChart({ data }: { data: DashboardData }) {
       ) : (
         <div className="h-64 px-2 py-3" role="img" aria-label="Bar chart of commits and pull requests per day">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows}>
-              <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="label" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis allowDecimals={false} stroke="hsl(var(--muted-foreground))" fontSize={11} width={28} />
+            <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
+              <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 4" vertical={false} />
+              <XAxis dataKey="label" stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis allowDecimals={false} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} fontSize={11} width={28} />
               <Tooltip
-                contentStyle={{ background: "hsl(var(--elevated))", border: "1px solid hsl(var(--border))", borderRadius: 6 }}
+                cursor={{ fill: "hsl(var(--muted))" }}
+                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, boxShadow: "0 4px 16px hsl(var(--foreground) / 0.08)" }}
                 labelStyle={{ color: "hsl(var(--foreground))" }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -189,12 +193,13 @@ function AiCallsChart({ orgId, days }: { orgId: string; days: number }) {
       ) : (
         <div className="h-64 px-2 py-3" role="img" aria-label="Bar chart of AI provider calls per day">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows}>
-              <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="label" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis allowDecimals={false} stroke="hsl(var(--muted-foreground))" fontSize={11} width={28} />
+            <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
+              <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 4" vertical={false} />
+              <XAxis dataKey="label" stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis allowDecimals={false} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} fontSize={11} width={28} />
               <Tooltip
-                contentStyle={{ background: "hsl(var(--elevated))", border: "1px solid hsl(var(--border))", borderRadius: 6 }}
+                cursor={{ fill: "hsl(var(--muted))" }}
+                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, boxShadow: "0 4px 16px hsl(var(--foreground) / 0.08)" }}
                 labelStyle={{ color: "hsl(var(--foreground))" }}
               />
               <Bar dataKey="provider_calls" name="Calls" fill={CHART_COLORS.calls} radius={[3, 3, 0, 0]} />
@@ -230,26 +235,16 @@ export function DashboardHome() {
   return (
     <>
       <PageHeader
-        title={`Welcome back, ${first}`}
+        title="Dashboard"
         description={`${org.name} · last ${days} days`}
         actions={
           <>
-            <div className="flex gap-1" role="group" aria-label="Time period">
-              {RANGES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setDays(r)}
-                  aria-pressed={days === r}
-                  className={cn(
-                    "rounded-md border border-border px-2.5 py-1.5 text-xs",
-                    days === r ? "bg-muted font-medium" : "hover:bg-muted",
-                  )}
-                >
-                  {r} days
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Time period"
+              value={days}
+              onChange={setDays}
+              options={RANGES.map((r) => ({ value: r, label: `${r} days` }))}
+            />
             <Link href="/repositories" className={buttonVariants({ variant: "outline", size: "sm" })}>
               Repositories
             </Link>
@@ -291,7 +286,10 @@ export function DashboardHome() {
 
       {data && data.github_connected && (
         <div className="space-y-6">
-          <section aria-label="Summary" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <section
+            aria-label="Summary"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3 xl:grid-cols-6"
+          >
             <StatCard label="Repositories" value={data.stats.repositories} />
             <StatCard label="Open pull requests" value={data.stats.open_pull_requests} />
             <StatCard label="Open issues" value={data.stats.open_issues} />
@@ -348,7 +346,9 @@ export function DashboardHome() {
                       <>
                         {r.open_findings} open {r.open_findings === 1 ? "finding" : "findings"}
                         {r.serious_findings > 0 && (
-                          <span className="text-danger"> ({r.serious_findings} serious)</span>
+                          <Badge tone="danger" className="ml-1.5">
+                            {r.serious_findings} serious
+                          </Badge>
                         )}
                       </>
                     ) : r.status === "failed" ? (
@@ -374,7 +374,7 @@ export function DashboardHome() {
                   <ExternalLink href={run.html_url}>{run.name ?? "Workflow"}</ExternalLink>
                   <p className="text-xs text-muted-foreground">
                     {run.repository} · {run.branch ?? "unknown branch"} ·{" "}
-                    <span className="text-danger">{run.conclusion}</span> · {ago(run.updated_at)}
+                    <Badge tone="danger">{run.conclusion}</Badge> · {ago(run.updated_at)}
                     {run.analysis_status === "ready" && " · analyzed"}
                   </p>
                 </li>

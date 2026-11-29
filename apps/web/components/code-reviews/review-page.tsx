@@ -85,7 +85,7 @@ export function ReviewPage({ prId }: { prId: string }) {
               Open on GitHub
             </a>
             {canReview && (
-              <Button size="sm" variant="primary" disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
+              <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
                 {active ? "Reviewing…" : label}
               </Button>
             )}

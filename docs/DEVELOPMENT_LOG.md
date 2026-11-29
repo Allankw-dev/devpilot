@@ -3,6 +3,29 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Design pass 2 (2026-11-27)
+
+- Feedback: the all-black, no-accent direction of pass 1 was gloomy and flat. Changed course: warm paper
+  light theme by default, warm charcoal dark theme, ink sidebar, one cobalt accent, Instrument Serif
+  titles, IBM Plex Sans figures. Purple stays out.
+- A headless Chromium (from an npm package) was set up in the sandbox, and a scratch copy of the web app
+  with seeded React Query data and a bypassed login was used to look at the real pages for the first time.
+  Looked at: dashboard (light, dark, phone), repositories, team and audit log, analytics, assistant, code
+  review list and detail, sign-in, landing. The scratch copy is not part of the repo.
+- Changes: CSS tokens (`@theme inline` so the sidebar can re-theme itself with `.sidebar-ink`), theme
+  default flipped to light (`.dark` class), new `BrandMark`, `Segmented` control, `HeroArt` illustration,
+  grouped sidebar with accent marker, serif page titles, light-weight figures, hairline summary strip,
+  dashed chart grids and thicker bars, status tags in tables, quieter repeat-run buttons, mono source
+  paths, a rebuilt sign-in page and a real landing page, page-load entrance motion.
+- Found while looking: serif numerals made "11" read as "ll", so figures use IBM Plex Sans light; the
+  first bars were too thin; "Re-run" competed with real next actions as a filled button.
+- Contrast recomputed for the final palette: all text pairs 4.5:1 or better, control borders and accent
+  marks 3:1 or better.
+- Verified: ESLint, `tsc`, 253 tests and the production build pass; `npm audit` 0.
+- **Not** verified: pages not listed above, Safari and Firefox, real data, long titles and empty or
+  error states in the new theme, keyboard focus appearance.
+- The Figma file still shows pass 1 and needs updating.
+
 ## Design pass 1 (2026-11-26)
 
 - Reviewed the Next 16 / Tailwind 4 upgrade commit: logic changes read correctly; fixed what it broke

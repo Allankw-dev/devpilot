@@ -180,7 +180,7 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
                   {canAnalyze && row.analyzable && (
                     <Button
                       size="sm"
-                      variant="primary"
+                      variant={label === "Re-run" ? "outline" : "primary"}
                       onClick={() => start.mutate({ row, force: label === "Re-run" })}
                       disabled={active || (start.isPending && start.variables?.row.id === row.id)}
                     >

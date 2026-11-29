@@ -1,11 +1,13 @@
 import type { CiState } from "@/lib/api";
 
-export const CI_LABEL: Record<CiState, { text: string; cls: string }> = {
-  passing: { text: "Passing", cls: "text-success" },
-  failing: { text: "Failing", cls: "text-danger" },
-  running: { text: "Running", cls: "text-primary" },
-  other: { text: "Other", cls: "text-muted-foreground" },
-  none: { text: "No runs", cls: "text-muted-foreground" },
+export type Tone = "neutral" | "success" | "danger" | "warning" | "primary";
+
+export const CI_LABEL: Record<CiState, { text: string; tone: Tone }> = {
+  passing: { text: "Passing", tone: "success" },
+  failing: { text: "Failing", tone: "danger" },
+  running: { text: "Running", tone: "primary" },
+  other: { text: "Other", tone: "neutral" },
+  none: { text: "No runs", tone: "neutral" },
 };
 
 export const INDEX_LABEL: Record<string, string> = {

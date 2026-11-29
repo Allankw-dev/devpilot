@@ -2,14 +2,14 @@ export type Theme = "dark" | "light";
 
 export const THEME_KEY = "devpilot-theme";
 
-/** Runs in <head> before paint: dark is the default, `light` adds a class on <html>. */
-export const THEME_INIT_SCRIPT = `try{if(localStorage.getItem("${THEME_KEY}")==="light"){document.documentElement.classList.add("light")}}catch(e){}`;
+/** Runs in <head> before paint: light is the default, a saved choice of dark adds a `dark` class on <html>. */
+export const THEME_INIT_SCRIPT = `try{if(localStorage.getItem("${THEME_KEY}")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}`;
 
 export function readTheme(): Theme {
   try {
-    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
@@ -24,11 +24,11 @@ export function subscribeTheme(listener: () => void): () => void {
 
 /** The theme the page is showing right now. The class on <html> is the source of truth. */
 export function currentTheme(): Theme {
-  return document.documentElement.classList.contains("light") ? "light" : "dark";
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
 export function applyTheme(theme: Theme): void {
-  document.documentElement.classList.toggle("light", theme === "light");
+  document.documentElement.classList.toggle("dark", theme === "dark");
   listeners.forEach((l) => l());
   try {
     localStorage.setItem(THEME_KEY, theme);

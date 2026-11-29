@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { AnswerText } from "@/components/answer-text";
 import { ApiError, reviewApi, type Finding, type PullRequestRow, type Severity } from "@/lib/api";
 import { findingLink, reviewToMarkdown } from "@/lib/review-markdown";
@@ -10,9 +11,9 @@ import { accessToken } from "@/lib/supabase/token";
 import { cn } from "@/lib/utils";
 
 const SEVERITY_STYLE: Record<Severity, string> = {
-  critical: "border-danger bg-danger text-primary-foreground",
-  high: "border-danger text-danger",
-  medium: "border-border text-foreground",
+  critical: "border-danger/50 bg-danger/12 text-danger",
+  high: "border-transparent bg-warning/12 text-warning",
+  medium: "border-border bg-elevated text-foreground",
   low: "border-border text-muted-foreground",
   info: "border-border text-muted-foreground",
 };
@@ -22,7 +23,7 @@ const NO_LINKS = () => null;
 
 function SeverityBadge({ severity }: { severity: Severity }) {
   return (
-    <span className={cn("rounded-sm border px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase", SEVERITY_STYLE[severity])}>
+    <span className={cn("rounded-sm border px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wide", SEVERITY_STYLE[severity])}>
       {severity}
     </span>
   );
@@ -57,17 +58,25 @@ function FindingCard({
         </span>
       </div>
       <div className="space-y-2 px-3 py-2">
-        <a
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-muted-foreground hover:underline"
-        >
-          {where}
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {where}
+          </a>
+          {/* The file and lines of every finding are checked against the real diff before it is stored. */}
+          {finding.start_line > 0 ? (
+            <Badge tone="success">location verified</Badge>
+          ) : (
+            <Badge>file-level</Badge>
+          )}
+        </div>
         <AnswerText text={finding.explanation} linkFor={NO_LINKS} />
         {finding.suggestion && (
-          <div className="rounded-md bg-muted px-3 py-2">
+          <div className="rounded-md border-l-2 border-primary/50 bg-muted px-3 py-2">
             <p className="text-xs font-medium text-muted-foreground">Suggestion</p>
             <AnswerText text={finding.suggestion} linkFor={NO_LINKS} />
           </div>

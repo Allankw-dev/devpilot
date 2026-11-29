@@ -1,82 +1,84 @@
 # Design
 
-How DevPilot should look, and why. The goal is a calm engineering tool that reads like it was
-designed on purpose: flat, dense, quiet, and honest about what is verified.
+How DevPilot should look, and why. The aim is a warm, editorial engineering tool that feels made on
+purpose: paper-white by default, an ink sidebar for weight, one confident accent, and honesty about what
+is verified. It deliberately avoids the stock "AI dashboard" look: no purple, no gradients, no glow.
 
-Design file (Figma): <https://www.figma.com/design/m3furE0hl3ufuNAHWvJJ3I>
+Design file (Figma): <https://www.figma.com/design/m3furE0hl3ufuNAHWvJJ3I> (see "State" below: it shows
+the earlier, monochrome direction and has not caught up with the palette on this page).
 
 ## Rules
 
-1. **No decoration.** No gradients, glow, blur, glass effects or decorative shadows. A surface is a
-   flat fill with a 1px border.
-2. **Color means status.** Green is passed or verified, amber is needs a look, red is failed or
-   critical. Nothing else is colored. There is no accent hue: the primary color is "ink" (near-white
-   on dark, near-black on light). Charts use ink and grays.
-3. **Tables and lists, not card grids.** Repeating data is a table with hairline row dividers. A set
-   of key numbers is one bordered strip with dividers, not four separate cards.
-4. **Small, consistent radii.** 3px for tags, 4px for controls, 6px for panels. Nothing is pill-shaped.
-5. **Two typefaces.** IBM Plex Sans for interface text, IBM Plex Mono for anything a developer
-   might copy: file paths, line numbers, commit hashes, request ids, counts and code.
-6. **Text-only navigation.** The active page is a filled row with a heavier weight, not an icon or a
-   color.
-7. **Plain language.** Sentence case, ordinary verbs ("Request a review"), no sparkle icons and no
-   "AI-powered" copy.
-8. **Say what is verified.** AI output shows whether it was checked: a green *Verified* tag where
-   quoted code or log lines were matched against the real source, a neutral *Hypothesis* tag where it
-   is a guess.
+1. **No decoration for its own sake.** No gradients, glow, blur, glass or purple. Depth comes from
+   hairline borders and one soft 1px shadow under panels.
+2. **Color has jobs.** Cobalt is for actions, links and "you are here". Green, amber and red are for
+   status only (passed, needs a look, failed). Everything else is warm neutral.
+3. **Lists and tables, not card grids.** A set of key numbers is one bordered strip with hairline
+   dividers, not separate cards.
+4. **Three typefaces, each with a job.** Instrument Serif for page titles and landing headlines only.
+   IBM Plex Sans for the interface and for big figures (light weight). IBM Plex Mono for anything a
+   developer might copy: paths, line numbers, hashes, request ids, code.
+5. **The sidebar is ink in both themes.** Text and icons, grouped (Workspace, Engineering, Admin); the
+   current page is a filled row with a cobalt marker.
+6. **Say exactly what was verified.** A finding's file and lines are checked against the real diff, so
+   it gets a green *location verified* tag. That does not mean the AI's reasoning is verified, and the
+   interface must never imply it does.
+7. **One quiet piece of motion.** Page sections rise in over about half a second; the landing
+   illustration draws its connecting line once. Both are off when the system asks for reduced motion.
+8. **Art is drawn in code and true to the product.** The illustration shows a question linked to the
+   lines that answer it. No stock photos, no invented logos, quotes or statistics.
+9. **Plain language.** Sentence case, ordinary verbs, no sparkle icons, no "AI-powered" copy.
 
 ## Tokens
 
-The CSS custom properties in `apps/web/app/globals.css` are the source of truth. The Figma
-collections **Color** (dark) and **Color (Light)** mirror `:root` and `.light` one for one, and each
-Figma variable has its CSS name as code syntax.
+`apps/web/app/globals.css` is the source of truth. Light is the default; the dark theme is a `.dark`
+class on `<html>` chosen with the toggle (saved in the browser). The sidebar re-themes itself to ink
+through the `.sidebar-ink` class, which redefines the same variables for everything inside it.
 
-| Token | Dark | Light | Use |
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | `#101113` | `#F6F6F4` | page |
-| `sidebar` | `#0C0D0F` | `#EEEEEB` | sidebar |
-| `card` | `#15171A` | `#FFFFFF` | panels |
-| `elevated`, `muted` | `#1C1F23` | `#F0F0ED` | table headers, hovered rows, inputs |
-| `foreground` | `#ECEEF0` | `#17181A` | text |
-| `muted-foreground` | `#9BA2AB` | `#5A5F66` | secondary text |
-| `border` | `#2A2E34` | `#DDDDD8` | hairlines |
-| `border-strong` | `#666D76` | `#85857F` | form field and outlined button borders (3:1 or better on every surface) |
-| `primary` | `#ECEEF0` | `#17181A` | primary button, links |
-| `primary-foreground` | `#101113` | `#FFFFFF` | text on primary |
-| `success` | `#4FB477` | `#1F7A4A` | passed, verified |
-| `warning` | `#D9A441` | `#8F5F0A` | needs a look |
-| `danger` | `#E5645C` | `#B3261E` | failed, critical, destructive |
-| `chart-3` | `#666D76` | `#85857F` | third chart series |
+| `background` | `#F4F1EA` | `#151412` | page |
+| `card` | `#FDFCF9` | `#1D1C19` | panels |
+| `elevated`, `muted` | `#ECE8DF` | `#272521` | table headers, hover, selected |
+| `sidebar` | `#1D1B18` | `#100F0D` | sidebar |
+| `foreground` | `#1D1B18` | `#F0EDE5` | text |
+| `muted-foreground` | `#6B665B` | `#A59F92` | secondary text |
+| `border` | `#E0DACE` | `#34312B` | hairlines |
+| `border-strong`, `chart-3` | `#8C8576` | `#726B5D` | control borders, third series |
+| `primary` | `#2A4BD7` | `#7B9BFF` | actions, links, focus |
+| `primary-foreground` | `#FFFFFF` | `#0D1224` | text on primary |
+| `success` | `#167040` | `#5BC48E` | passed, verified |
+| `warning` | `#94590A` | `#E3A949` | needs a look |
+| `danger` | `#B3261E` | `#F27A72` | failed, critical, destructive |
 
-Status tags use the status color at about 15% as the fill (`bg-success/15` in Tailwind; the Figma
-variables `success-muted`, `warning-muted` and `danger-muted`) with the full color as text.
+Inside the sidebar: foreground `#EFEBE3`, muted `#A8A194`, border `#34312B`, hover and selected `#2A2824`,
+primary `#8FA8FF`.
 
-Spacing is a 4px grid. Type scale (Plex Sans unless noted): page title 24/32 semibold, section
-title 16/24, body 14/22, interface text 13/20 (the default), label 12/16 medium, caption 12/16,
-code 12/18 and 13/20 (Plex Mono), figures 24/32 medium (Plex Mono).
+Status tags are a 12% tint of the status color behind full-color text (`components/ui/badge.tsx`).
+Spacing is a 4px grid; corner radii are 4, 6 and 8px. Titles use Instrument Serif 36px; the interface
+text size is 14px (13px in dense tables).
 
-Contrast was computed, not eyeballed. Text on its usual surfaces passes AA (4.5:1) in both themes,
-with one exception: danger text on its 15% tint in the dark theme is 4.47:1, so a red tag in dark
-mode should use a 12% tint or a slightly lighter red. Borders that identify a control (form fields,
-outlined buttons) need 3:1, and `border-strong` now meets it; the plain `border` hairline is
-decoration between rows and does not. **Known gap:** the form fields in the app still use the hairline
-`border` and should move to `border-strong`, ideally through one shared Input component. Focus rings
-use the primary color, so they show on both themes.
+**Contrast was computed.** Every text pair used in the app (text on each surface, links, button text,
+status text on its tint, in light, dark and the sidebar) is at least 4.5:1, and control borders and
+accent marks are at least 3:1.
 
-## State of the design
+## State
+
+Checked by eye in a real headless browser, with sample data, in the light theme unless noted: dashboard
+(also dark and phone width), repositories, team and audit log, analytics, assistant, code review list and
+review detail, sign-in, landing page. These are screenshots of sample data, not of your data.
 
 | Part | Status |
 |---|---|
-| Foundations page (palettes, type, spacing, radius) | done in Figma. Its `border-strong` (`#3B4148`, `#C4C3BC`) and dark danger tint are the values before the contrast fix above and need updating |
-| Components: Button (8 variants), Tag (4), Nav item (2) | done in Figma |
-| Dashboard screen | done in Figma, checked by eye |
-| Repositories and Team (with audit log) screens | built in Figma after a layout fix; **not re-checked by eye** |
-| Code review detail, CI analysis, Assistant, Code search, Analytics, Integrations, Settings, Login, landing page | **not designed yet** |
-| Light-theme screens | not drawn (the Starter plan allows one mode per variable collection, so Light is a separate collection and the screens are dark only) |
-| Code | **tokens, fonts and chart colors only.** The page layouts (summary strip, tables, panels) are not yet changed to match the Figma screens, and the result has not been looked at in a browser |
+| Tokens, fonts, light and dark themes, sidebar, page header, cards, tags, buttons, charts | in code |
+| Sign-in page and landing page with illustration | in code |
+| Dashboard, repositories, team, assistant, review pages | restyled through the shared tokens and components; looked at |
+| CI analysis, code search, settings, integrations, analytics details | restyled through the tokens; **not looked at yet** |
+| Form fields | still use the hairline `border`; should move to `border-strong` (3:1) through one shared Input component. Native selects and checkboxes are unstyled |
+| Figma | foundations, components and three screens exist but show the **earlier monochrome direction** (no cobalt, no serif, no ink sidebar). Update it when the Figma tool allowance returns |
 
-## Applying a screen to code
+## Working on a screen
 
-Work one screen at a time: compare the Figma screen with the component, change layout and classes
-to match, keep behavior and tests, then check it in the browser in both themes. Components that
-should be shared (Button, Tag, nav item, panel, table) live in `apps/web/components/ui/`.
+Compare with the screenshot or the live page in both themes and at phone width, change layout and
+classes through the shared components (`components/ui/`), keep behavior and tests, and check contrast
+if you add a color.
