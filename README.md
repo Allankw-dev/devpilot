@@ -16,23 +16,38 @@ what data leaves your machine) is in [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.
 copy .env.example .env
 docker compose up -d
 
-# API
+# API setup
 cd apps\api
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.lock
 pip install -e . --no-deps
 alembic upgrade head
-uvicorn app.main:app --reload --port 8001
 
-# Web (new terminal)
+# Web setup (new terminal)
 cd apps\web
 copy ..\..\.env.example .env.local   # keep only the NEXT_PUBLIC_* lines
 npm install
+```
+
+### Start the app
+
+After setup, run the API and web app in separate terminals from the repository root:
+
+```powershell
+# Terminal 1 - API
+cd apps\api
+.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --port 8001
+```
+
+```powershell
+# Terminal 2 - Web
+cd apps\web
 npm run dev
 ```
 
-Open http://localhost:3001. The page shows API, database and Redis status.
+Open http://localhost:3009. The page shows API, database and Redis status.
 Health endpoints: http://localhost:8001/api/v1/health (detail), `/api/v1/health/live` (process is up) and
 `/api/v1/health/ready` (database and Redis answer); see [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
 
@@ -100,7 +115,7 @@ DevPilot uses non-default host ports so it doesn't clash with other dev tools
 
 | Service | Port |
 |---|---|
-| Web | 3001 |
+| Web | 3009 |
 | API | 8001 |
 | Postgres (Docker) | 15433 |
 | Redis (Docker) | 6380 |

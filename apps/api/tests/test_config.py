@@ -3,6 +3,15 @@ import pytest
 from app.core.config import Settings
 
 
+def test_default_cors_origins_include_dev_frontend_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    origins = Settings(_env_file=None).cors_origins
+    assert "http://localhost:3009" in origins
+    assert "http://127.0.0.1:3009" in origins
+
+
 def test_cors_origins_single_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000")
     assert Settings().cors_origins == ["http://localhost:3000"]

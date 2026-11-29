@@ -20,7 +20,11 @@ class Settings(BaseSettings):
 
     api_v1_prefix: str = "/api/v1"
     # NoDecode: accept plain "a,b" or a JSON list from env instead of forcing JSON
-    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:3000",
+        "http://localhost:3009",
+        "http://127.0.0.1:3009",
+    ]
 
     # Background jobs. "celery" needs a worker process (docs/INDEXING.md). "inline" runs jobs
     # inside the API process after the response: handy for a quick start and for tests, but
