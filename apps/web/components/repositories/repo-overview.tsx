@@ -7,6 +7,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ApiError, codeApi, type Repo } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { ErrorState } from "@/components/ui/states";
 import { CI_LABEL } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -57,9 +58,7 @@ export function RepoOverview({ orgId, repo, canIndex }: { orgId: string; repo: R
         <div className="px-4 py-4 text-sm">
           <IndexCell repo={repo} canIndex={canIndex} busy={start.isPending} onStart={() => start.mutate()} />
           {start.isError && (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {start.error instanceof ApiError ? start.error.message : "Could not start indexing."}
-            </p>
+            <ErrorState className="mt-2">{start.error instanceof ApiError ? start.error.message : "Could not start indexing."}</ErrorState>
           )}
         </div>
       </Card>

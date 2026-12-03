@@ -7,6 +7,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, ciApi, orgApi, type CiRunRow } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/ci-markdown";
 import { ago } from "@/lib/format";
@@ -15,7 +17,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 
 const PAGE = 30;
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 
 /** Starting an analysis costs AI tokens, so it is a deliberate click, never automatic. */
 export function analysisActionLabel(row: CiRunRow): "Analyze" | "Retry" | "Analyze again" | "Re-run" {
@@ -100,40 +101,33 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
         <label className="sr-only" htmlFor="ci-repo">
           Repository
         </label>
-        <select id="ci-repo" value={repoId} onChange={(e) => setRepoId(e.target.value)} className={field}>
+        <Select id="ci-repo" value={repoId} onChange={(e) => setRepoId(e.target.value)}>
           <option value="">All repositories</option>
           {(repos.data ?? []).map((r) => (
             <option key={r.id} value={r.id}>
               {r.full_name}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="ci-search">
           Search runs
         </label>
-        <input
+        <Input
           id="ci-search"
           type="search"
           placeholder="Search workflow or branch"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className={cn(field, "w-64 max-w-full")}
+          className="w-64 max-w-full"
         />
       </div>
 
-      {list.isPending && <p role="status" className="text-sm text-muted-foreground">Loading runs…</p>}
+      {list.isPending && <LoadingState>Loading runs…</LoadingState>}
       {list.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load CI runs.{" "}
-          <Button size="sm" onClick={() => list.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState onRetry={() => list.refetch()}>Couldn’t load CI runs.</ErrorState>
       )}
       {start.isError && (
-        <p role="alert" className="mb-2 text-sm text-danger">
-          {start.error instanceof ApiError ? start.error.message : "Could not start the analysis."}
-        </p>
+        <ErrorState className="mb-2">{start.error instanceof ApiError ? start.error.message : "Could not start the analysis."}</ErrorState>
       )}
       {list.isSuccess && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">

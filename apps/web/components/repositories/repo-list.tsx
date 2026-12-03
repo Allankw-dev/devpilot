@@ -10,16 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Pager } from "@/components/ui/pager";
+import { Checkbox, Input, Select } from "@/components/ui/input";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { orgApi, type CiState } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { CI_LABEL, INDEX_LABEL } from "@/lib/labels";
 import { filterRepos, hasFilters, languagesOf, NO_FILTERS, paginate, type RepoFilters } from "@/lib/repo-filter";
 import { accessToken } from "@/lib/supabase/token";
-import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 const CI_OPTIONS: CiState[] = ["passing", "failing", "running", "other", "none"];
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 
 export function RepoList() {
   const { org } = useWorkspace();
@@ -67,29 +67,23 @@ export function RepoList() {
       />
 
       {repos.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading repositories…
-        </p>
+        <LoadingState>Loading repositories…</LoadingState>
       )}
       {repos.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-          Couldn’t load repositories.
-          <Button size="sm" onClick={() => repos.refetch()}>
-            Try again
-          </Button>
-        </div>
+        <ErrorState onRetry={() => repos.refetch()}>Couldn’t load repositories.</ErrorState>
       )}
 
       {repos.isSuccess && all.length === 0 && (
-        <Card className="mx-auto max-w-xl p-8 text-center">
-          <h2 className="text-lg font-semibold">No repositories yet</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Connect GitHub and choose which repositories to share, then sync.
-          </p>
-          <Link href="/integrations" className={cn(buttonVariants({ variant: "primary" }), "mt-5")}>
-            Connect GitHub
-          </Link>
-        </Card>
+        <EmptyState
+          title="No repositories yet"
+          action={
+            <Link href="/integrations" className={buttonVariants({ variant: "primary" })}>
+              Connect GitHub
+            </Link>
+          }
+        >
+          Connect GitHub and choose which repositories to share, then sync.
+        </EmptyState>
       )}
 
       {repos.isSuccess && all.length > 0 && (
@@ -98,22 +92,21 @@ export function RepoList() {
             <label className="sr-only" htmlFor="repo-search">
               Search repositories
             </label>
-            <input
+            <Input
               id="repo-search"
               type="search"
               placeholder="Search name or description"
               value={filters.q}
               onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-              className={cn(field, "w-64 max-w-full")}
+              className="w-64 max-w-full"
             />
             <label className="sr-only" htmlFor="repo-language">
               Language
             </label>
-            <select
+            <Select
               id="repo-language"
               value={filters.language}
               onChange={(e) => setFilters({ ...filters, language: e.target.value })}
-              className={field}
             >
               <option value="">All languages</option>
               {languages.map((l) => (
@@ -121,15 +114,14 @@ export function RepoList() {
                   {l}
                 </option>
               ))}
-            </select>
+            </Select>
             <label className="sr-only" htmlFor="repo-ci">
               CI status
             </label>
-            <select
+            <Select
               id="repo-ci"
               value={filters.ci}
               onChange={(e) => setFilters({ ...filters, ci: e.target.value as CiState | "" })}
-              className={field}
             >
               <option value="">Any CI status</option>
               {CI_OPTIONS.map((c) => (
@@ -137,10 +129,9 @@ export function RepoList() {
                   {CI_LABEL[c].text}
                 </option>
               ))}
-            </select>
+            </Select>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={filters.showArchived}
                 onChange={(e) => setFilters({ ...filters, showArchived: e.target.checked })}
               />

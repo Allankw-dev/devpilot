@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { issueApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
@@ -50,24 +52,19 @@ export function RepoIssues({ orgId, repoId }: { orgId: string; repoId: string })
         <label className="sr-only" htmlFor="issue-search">
           Search issues
         </label>
-        <input
+        <Input
           id="issue-search"
           type="search"
           placeholder="Search issue titles"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-64 max-w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
+          className="w-64 max-w-full"
         />
       </div>
 
-      {issues.isPending && <p role="status" className="text-sm text-muted-foreground">Loading issues…</p>}
+      {issues.isPending && <LoadingState>Loading issues…</LoadingState>}
       {issues.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load issues.{" "}
-          <Button size="sm" onClick={() => issues.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState onRetry={() => issues.refetch()}>Couldn’t load issues.</ErrorState>
       )}
       {issues.isSuccess && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">

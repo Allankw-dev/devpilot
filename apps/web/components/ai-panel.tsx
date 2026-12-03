@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { aiApi } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
+import { ErrorState } from "@/components/ui/states";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -34,9 +35,7 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
       <h2 className="text-lg font-medium">AI</h2>
 
       {status.isError && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          Couldn’t load AI status.
-        </p>
+        <ErrorState className="mt-3">Couldn’t load AI status.</ErrorState>
       )}
 
       {ai && !ai.configured && (
@@ -88,9 +87,7 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
                 </p>
               )}
               {test.isError && (
-                <p role="alert" className="text-sm text-danger">
-                  {test.error instanceof Error ? test.error.message : "The test failed."}
-                </p>
+                <ErrorState>{test.error instanceof Error ? test.error.message : "The test failed."}</ErrorState>
               )}
             </div>
           )}

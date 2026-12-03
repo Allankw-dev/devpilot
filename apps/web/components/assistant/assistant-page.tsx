@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { conversationApi, orgApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { canWrite } from "@/lib/labels";
@@ -56,11 +57,9 @@ export function AssistantPage() {
             New conversation
           </Link>
           <Card>
-            {conversations.isPending && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">Loading…</p>}
+            {conversations.isPending && <LoadingState className="px-3 py-3">Loading…</LoadingState>}
             {conversations.isError && (
-              <p role="alert" className="px-3 py-3 text-sm text-danger">
-                Couldn’t load conversations.
-              </p>
+              <ErrorState className="px-3 py-3">Couldn’t load conversations.</ErrorState>
             )}
             {conversations.isSuccess && conversations.data.length === 0 && (
               <p className="px-3 py-3 text-sm text-muted-foreground">No conversations yet.</p>
@@ -86,7 +85,7 @@ export function AssistantPage() {
 
         <section aria-label="Conversation" className="min-w-0">
           {repos.isPending ? (
-            <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+            <LoadingState>Loading…</LoadingState>
           ) : activeId ? (
             <ConversationView key={activeId} orgId={orgId} conversationId={activeId} repos={repoMap} canAsk={canAsk} />
           ) : (

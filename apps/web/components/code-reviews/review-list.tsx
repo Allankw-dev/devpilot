@@ -8,6 +8,8 @@ import { ReviewBadge } from "@/components/review-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, orgApi, reviewApi, type PullRequestRow } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
@@ -15,7 +17,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 
 const PAGE = 30;
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 
 /** Starting a review costs AI tokens, so it is a deliberate click, never automatic. */
 export function reviewActionLabel(row: PullRequestRow): "Review" | "Retry" | "Review again" | "Re-run" {
@@ -84,42 +85,35 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
             <label className="sr-only" htmlFor="review-repo">
               Repository
             </label>
-            <select id="review-repo" value={repoFilter} onChange={(e) => setRepoFilter(e.target.value)} className={field}>
+            <Select id="review-repo" value={repoFilter} onChange={(e) => setRepoFilter(e.target.value)}>
               <option value="">All repositories</option>
               {(repos.data ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.full_name}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         )}
         <label className="sr-only" htmlFor="review-search">
           Search pull requests
         </label>
-        <input
+        <Input
           id="review-search"
           type="search"
           placeholder="Search pull request titles"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className={cn(field, "w-64 max-w-full")}
+          className="w-64 max-w-full"
         />
       </div>
 
-      {list.isPending && <p role="status" className="text-sm text-muted-foreground">Loading pull requests…</p>}
+      {list.isPending && <LoadingState>Loading pull requests…</LoadingState>}
       {list.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load pull requests.{" "}
-          <Button size="sm" onClick={() => list.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState onRetry={() => list.refetch()}>Couldn’t load pull requests.</ErrorState>
       )}
       {start.isError && (
-        <p role="alert" className="mb-2 text-sm text-danger">
-          {start.error instanceof ApiError ? start.error.message : "Could not start the review."}
-        </p>
+        <ErrorState className="mb-2">{start.error instanceof ApiError ? start.error.message : "Could not start the review."}</ErrorState>
       )}
       {list.isSuccess && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">

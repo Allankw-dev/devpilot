@@ -11,6 +11,7 @@ import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, ciApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { canWrite } from "@/lib/labels";
@@ -44,15 +45,13 @@ export function CiPage({ runId }: { runId: string }) {
     </Link>
   );
 
-  if (!org || run.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading run…</p>;
+  if (!org || run.isPending) return <LoadingState>Loading run…</LoadingState>;
   if (run.isError || !run.data) {
     const notFound = run.error instanceof ApiError && run.error.status === 404;
     return (
       <>
         {back}
-        <p role="alert" className="text-sm text-danger">
-          {notFound ? "Run not found in this workspace." : "Couldn’t load this run."}
-        </p>
+        <ErrorState>{notFound ? "Run not found in this workspace." : "Couldn’t load this run."}</ErrorState>
         {!notFound && (
           <Button size="sm" className="mt-2" onClick={() => run.refetch()}>
             Try again
@@ -94,9 +93,7 @@ export function CiPage({ runId }: { runId: string }) {
         }
       />
       {start.isError && (
-        <p role="alert" className="mb-3 text-sm text-danger">
-          {start.error instanceof ApiError ? start.error.message : "Could not start the analysis."}
-        </p>
+        <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the analysis."}</ErrorState>
       )}
       <Card>
         <div className="border-b border-border px-4 py-3">

@@ -8,12 +8,13 @@ import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, membersApi, type Member, type Role } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { assignableRoles, canManageMember, ROLE_HELP, ROLE_LABEL } from "@/lib/roles";
 import { accessToken } from "@/lib/supabase/token";
 
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 export function MembersCard({ orgId }: { orgId: string }) {
@@ -62,14 +63,9 @@ export function MembersCard({ orgId }: { orgId: string }) {
   return (
     <Card>
       <CardHeader title="Members" description="People in this workspace and what they can do." />
-      {members.isPending && <p role="status" className="px-4 py-4 text-sm text-muted-foreground">Loading members…</p>}
+      {members.isPending && <LoadingState className="px-4 py-4">Loading members…</LoadingState>}
       {members.isError && (
-        <p role="alert" className="px-4 py-4 text-sm text-danger">
-          Couldn’t load members.{" "}
-          <Button size="sm" onClick={() => members.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState className="px-4 py-4" onRetry={() => members.refetch()}>Couldn’t load members.</ErrorState>
       )}
 
       {rows.length > 0 && (
@@ -95,19 +91,18 @@ export function MembersCard({ orgId }: { orgId: string }) {
                     <label className="sr-only" htmlFor={`role-${m.user_id}`}>
                       Role of {m.display_name || m.email}
                     </label>
-                    <select
+                    <Select
                       id={`role-${m.user_id}`}
                       value={m.role}
                       disabled={change.isPending}
                       onChange={(e) => change.mutate({ member: m, role: e.target.value as Role })}
-                      className={field}
                     >
                       {options.map((r) => (
                         <option key={r} value={r}>
                           {ROLE_LABEL[r]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <Button
                       size="sm"
                       aria-label={`Remove ${m.display_name || m.email}`}
@@ -141,9 +136,7 @@ export function MembersCard({ orgId }: { orgId: string }) {
       )}
 
       {error && (
-        <p role="alert" className="border-t border-border px-4 py-3 text-sm text-danger">
-          {message(error, "Something went wrong.")}
-        </p>
+        <ErrorState className="border-t border-border px-4 py-3">{message(error, "Something went wrong.")}</ErrorState>
       )}
 
       {grantable.length > 0 ? (
@@ -159,25 +152,25 @@ export function MembersCard({ orgId }: { orgId: string }) {
             <label className="sr-only" htmlFor="member-email">
               Email address
             </label>
-            <input
+            <Input
               id="member-email"
               type="email"
               required
               placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={`${field} w-64 max-w-full`}
+              className="w-64 max-w-full"
             />
             <label className="sr-only" htmlFor="member-role">
               Role
             </label>
-            <select id="member-role" value={role} onChange={(e) => setRole(e.target.value as Role)} className={field}>
+            <Select id="member-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               {grantable.map((r) => (
                 <option key={r} value={r}>
                   {ROLE_LABEL[r]}
                 </option>
               ))}
-            </select>
+            </Select>
             <Button type="submit" variant="primary" disabled={add.isPending || !email.trim()}>
               {add.isPending ? "Adding…" : "Add"}
             </Button>

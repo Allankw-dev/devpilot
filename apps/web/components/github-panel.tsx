@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type GithubInstallation } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 
 /** Connecting GitHub, syncing and disconnecting. Admins only can change anything. */
 export function GithubPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
@@ -37,11 +38,9 @@ export function GithubPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolea
     <section className="mt-10" aria-label="GitHub">
       <h2 className="text-lg font-medium">GitHub</h2>
 
-      {github.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">Loading…</p>}
+      {github.isPending && <LoadingState className="mt-3">Loading…</LoadingState>}
       {github.isError && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          Couldn’t load GitHub status.
-        </p>
+        <ErrorState className="mt-3">Couldn’t load GitHub status.</ErrorState>
       )}
 
       {gh && !gh.configured && (
@@ -124,9 +123,7 @@ export function GithubPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolea
       )}
 
       {mutationError && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {mutationError instanceof Error ? mutationError.message : "Something went wrong."}
-        </p>
+        <ErrorState className="mt-3">{mutationError instanceof Error ? mutationError.message : "Something went wrong."}</ErrorState>
       )}
     </section>
   );

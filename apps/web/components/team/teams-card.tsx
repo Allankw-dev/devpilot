@@ -6,11 +6,12 @@ import { useState } from "react";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, membersApi, teamsApi, type Team } from "@/lib/api";
 import { isAdmin } from "@/lib/roles";
 import { accessToken } from "@/lib/supabase/token";
 
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 function TeamMembers({ orgId, team, admin }: { orgId: string; team: Team; admin: boolean }) {
@@ -49,11 +50,9 @@ function TeamMembers({ orgId, team, admin }: { orgId: string; team: Team; admin:
 
   return (
     <div className="border-t border-border bg-background/40 px-4 py-3">
-      {members.isPending && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
+      {members.isPending && <LoadingState>Loading…</LoadingState>}
       {members.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load this team’s members.
-        </p>
+        <ErrorState>Couldn’t load this team’s members.</ErrorState>
       )}
       {members.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">No one on this team yet.</p>}
       <ul className="space-y-1">
@@ -82,23 +81,21 @@ function TeamMembers({ orgId, team, admin }: { orgId: string; team: Team; admin:
           <label className="sr-only" htmlFor={`add-to-${team.id}`}>
             Add a member to {team.name}
           </label>
-          <select id={`add-to-${team.id}`} value={userId} onChange={(e) => setUserId(e.target.value)} className={field}>
+          <Select id={`add-to-${team.id}`} value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">Choose a member…</option>
             {candidates.map((m) => (
               <option key={m.user_id} value={m.user_id}>
                 {m.display_name || m.email}
               </option>
             ))}
-          </select>
+          </Select>
           <Button type="submit" size="sm" variant="primary" disabled={!userId || add.isPending}>
             Add to team
           </Button>
         </form>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {message(error, "Something went wrong.")}
-        </p>
+        <ErrorState className="mt-2">{message(error, "Something went wrong.")}</ErrorState>
       )}
     </div>
   );
@@ -136,14 +133,9 @@ export function TeamsCard({ orgId }: { orgId: string }) {
   return (
     <Card>
       <CardHeader title="Teams" description="Groups of members, for example “Backend” or “Reviewers”." />
-      {teams.isPending && <p role="status" className="px-4 py-4 text-sm text-muted-foreground">Loading teams…</p>}
+      {teams.isPending && <LoadingState className="px-4 py-4">Loading teams…</LoadingState>}
       {teams.isError && (
-        <p role="alert" className="px-4 py-4 text-sm text-danger">
-          Couldn’t load teams.{" "}
-          <Button size="sm" onClick={() => teams.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState className="px-4 py-4" onRetry={() => teams.refetch()}>Couldn’t load teams.</ErrorState>
       )}
       {teams.isSuccess && rows.length === 0 && (
         <p className="px-4 py-4 text-sm text-muted-foreground">
@@ -187,9 +179,7 @@ export function TeamsCard({ orgId }: { orgId: string }) {
       )}
 
       {error && (
-        <p role="alert" className="border-t border-border px-4 py-3 text-sm text-danger">
-          {message(error, "Something went wrong.")}
-        </p>
+        <ErrorState className="border-t border-border px-4 py-3">{message(error, "Something went wrong.")}</ErrorState>
       )}
 
       {admin && (
@@ -205,13 +195,13 @@ export function TeamsCard({ orgId }: { orgId: string }) {
             <label className="sr-only" htmlFor="team-name">
               Team name
             </label>
-            <input
+            <Input
               id="team-name"
               value={name}
               maxLength={80}
               placeholder="Team name"
               onChange={(e) => setName(e.target.value)}
-              className={`${field} w-64 max-w-full`}
+              className="w-64 max-w-full"
             />
             <Button type="submit" variant="primary" disabled={create.isPending || name.trim().length < 2}>
               {create.isPending ? "Creating…" : "Create"}

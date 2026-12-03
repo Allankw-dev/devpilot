@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AnswerText } from "@/components/answer-text";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, ciApi, type CiRunRow } from "@/lib/api";
 import { analysisToMarkdown, CATEGORY_LABEL } from "@/lib/ci-markdown";
 import { accessToken } from "@/lib/supabase/token";
@@ -25,9 +26,7 @@ export function CiPanel({ orgId, run }: { orgId: string; run: CiRunRow }) {
   const data = analysis.data;
   if (analysis.isError) {
     return (
-      <p role="alert" className="px-4 py-3 text-sm text-danger">
-        {analysis.error instanceof ApiError ? analysis.error.message : "Could not load the analysis."}
-      </p>
+      <ErrorState className="px-4 py-3">{analysis.error instanceof ApiError ? analysis.error.message : "Could not load the analysis."}</ErrorState>
     );
   }
   if (!data) return <p className="px-4 py-3 text-sm text-muted-foreground">No analysis yet.</p>;
@@ -41,9 +40,7 @@ export function CiPanel({ orgId, run }: { orgId: string; run: CiRunRow }) {
   }
   if (data.status === "failed") {
     return (
-      <p role="alert" className="px-4 py-3 text-sm text-danger">
-        The analysis failed: {data.error ?? "unknown error"}
-      </p>
+      <ErrorState className="px-4 py-3">The analysis failed: {data.error ?? "unknown error"}</ErrorState>
     );
   }
 

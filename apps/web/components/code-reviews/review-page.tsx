@@ -12,6 +12,7 @@ import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, reviewApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { canWrite } from "@/lib/labels";
@@ -44,15 +45,13 @@ export function ReviewPage({ prId }: { prId: string }) {
     </Link>
   );
 
-  if (pr.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading pull request…</p>;
+  if (pr.isPending) return <LoadingState>Loading pull request…</LoadingState>;
   if (pr.isError || !pr.data) {
     const notFound = pr.error instanceof ApiError && pr.error.status === 404;
     return (
       <>
         {back}
-        <p role="alert" className="text-sm text-danger">
-          {notFound ? "Pull request not found in this workspace." : "Couldn’t load this pull request."}
-        </p>
+        <ErrorState>{notFound ? "Pull request not found in this workspace." : "Couldn’t load this pull request."}</ErrorState>
         {!notFound && (
           <Button size="sm" className="mt-2" onClick={() => pr.refetch()}>
             Try again
@@ -93,9 +92,7 @@ export function ReviewPage({ prId }: { prId: string }) {
         }
       />
       {start.isError && (
-        <p role="alert" className="mb-3 text-sm text-danger">
-          {start.error instanceof ApiError ? start.error.message : "Could not start the review."}
-        </p>
+        <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the review."}</ErrorState>
       )}
       <Card>
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">

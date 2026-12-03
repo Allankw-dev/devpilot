@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 
 export const MIN_QUESTION = 3;
 export const MAX_QUESTION = 1000;
@@ -39,7 +40,7 @@ export function Composer({
       <label htmlFor="assistant-question" className="sr-only">
         Question
       </label>
-      <textarea
+      <Textarea
         id="assistant-question"
         value={text}
         rows={2}
@@ -53,7 +54,7 @@ export function Composer({
             send();
           }
         }}
-        className="min-h-12 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
+        className="min-h-12 flex-1 resize-none"
       />
       <Button type="submit" variant="primary" disabled={!canSend}>
         {pending ? "Thinking…" : "Ask"}

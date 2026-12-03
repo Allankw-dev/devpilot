@@ -6,6 +6,8 @@ import { useState } from "react";
 import { ApiError, codeApi, type Repo } from "@/lib/api";
 import { lineLink } from "@/lib/github-links";
 import { accessToken } from "@/lib/supabase/token";
+import { Input, Select } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/states";
 
 const PREVIEW_LINES = 12;
 
@@ -38,19 +40,18 @@ export function CodeSearch({ orgId, repos }: { orgId: string; repos: Repo[] }) {
           if (query.trim()) search.mutate();
         }}
       >
-        <input
+        <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           maxLength={500}
           placeholder="Search indexed repositories…"
           aria-label="Search query"
-          className="min-w-64 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+          className="min-w-64 flex-1"
         />
-        <select
+        <Select
           value={repoId}
           onChange={(e) => setRepoId(e.target.value)}
           aria-label="Repository"
-          className="rounded-md border border-border bg-background px-2 py-2 text-sm"
         >
           <option value="">All indexed repositories</option>
           {indexed.map((r) => (
@@ -58,7 +59,7 @@ export function CodeSearch({ orgId, repos }: { orgId: string; repos: Repo[] }) {
               {r.full_name}
             </option>
           ))}
-        </select>
+        </Select>
         <button
           type="submit"
           disabled={search.isPending || !query.trim()}
@@ -69,9 +70,7 @@ export function CodeSearch({ orgId, repos }: { orgId: string; repos: Repo[] }) {
       </form>
 
       {search.isError && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {search.error instanceof ApiError ? search.error.message : "The search failed."}
-        </p>
+        <ErrorState className="mt-3">{search.error instanceof ApiError ? search.error.message : "The search failed."}</ErrorState>
       )}
       {search.isSuccess && search.data.results.length === 0 && (
         <p className="mt-3 text-sm text-muted-foreground">Nothing found.</p>

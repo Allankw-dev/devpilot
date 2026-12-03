@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AssistantAnswer, UserMessage } from "@/components/assistant/message";
 import { Composer } from "@/components/assistant/composer";
 import { Button } from "@/components/ui/button";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, conversationApi, type AssistantMessage, type ConversationDetail, type Repo } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -74,14 +75,12 @@ export function ConversationView({
     bottom.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
   }, [messages.length, pendingQuestion]);
 
-  if (detail.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading conversation…</p>;
+  if (detail.isPending) return <LoadingState>Loading conversation…</LoadingState>;
   if (detail.isError || !detail.data) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
     return (
       <div>
-        <p role="alert" className="text-sm text-danger">
-          {notFound ? "This conversation doesn’t exist, or isn’t yours." : "Couldn’t load this conversation."}
-        </p>
+        <ErrorState>{notFound ? "This conversation doesn’t exist, or isn’t yours." : "Couldn’t load this conversation."}</ErrorState>
         {!notFound && (
           <Button size="sm" className="mt-2" onClick={() => detail.refetch()}>
             Try again
@@ -137,9 +136,7 @@ export function ConversationView({
         {pendingQuestion && (
           <>
             <UserMessage text={pendingQuestion} />
-            <p role="status" className="text-sm text-muted-foreground">
-              Searching the code and writing an answer…
-            </p>
+            <LoadingState>Searching the code and writing an answer…</LoadingState>
           </>
         )}
         <div ref={bottom} />

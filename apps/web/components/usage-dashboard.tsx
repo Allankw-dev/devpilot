@@ -9,6 +9,7 @@ import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
+import { ErrorState } from "@/components/ui/states";
 
 const fmt = new Intl.NumberFormat();
 const RANGES = [7, 14, 30] as const;
@@ -90,9 +91,7 @@ export function UsageDashboard({ orgId }: { orgId: string }) {
       </div>
 
       {usage.isError && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {usage.error instanceof ApiError ? usage.error.message : "Couldn’t load AI usage."}
-        </p>
+        <ErrorState className="mt-3">{usage.error instanceof ApiError ? usage.error.message : "Couldn’t load AI usage."}</ErrorState>
       )}
 
       {data && quotaRecent && (

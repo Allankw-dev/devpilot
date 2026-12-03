@@ -7,7 +7,7 @@ import { CodeSearch } from "@/components/code-search";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { orgApi } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -36,22 +36,21 @@ export function SearchPage() {
         title="Code search"
         description="Find code by meaning, not just by words. Searches the repositories you have indexed."
       />
-      {repos.isPending && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
+      {repos.isPending && <LoadingState>Loading…</LoadingState>}
       {repos.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load your repositories.
-        </p>
+        <ErrorState>Couldn’t load your repositories.</ErrorState>
       )}
       {repos.isSuccess && indexed.length === 0 && (
-        <Card className="mx-auto max-w-xl p-8 text-center">
-          <h2 className="text-lg font-semibold">Index a repository to search it</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Search works on indexed code. Secrets and build output are skipped.
-          </p>
-          <Link href="/repositories" className={`${buttonVariants({ variant: "primary" })} mt-5`}>
-            Go to repositories
-          </Link>
-        </Card>
+        <EmptyState
+          title="Index a repository to search it"
+          action={
+            <Link href="/repositories" className={buttonVariants({ variant: "primary" })}>
+              Go to repositories
+            </Link>
+          }
+        >
+          Search works on indexed code. Secrets and build output are skipped.
+        </EmptyState>
       )}
       {repos.isSuccess && indexed.length > 0 && <CodeSearch orgId={orgId} repos={repos.data} />}
     </>

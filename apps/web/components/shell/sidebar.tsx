@@ -67,7 +67,7 @@ export function Sidebar({
             {collapsed ? (
               gi > 0 && <div className="mx-2 mb-2 border-t border-border" aria-hidden />
             ) : (
-              <p className="px-2.5 pb-1.5 text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">{group}</p>
+              <p className="px-2.5 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
             )}
             <div className="space-y-0.5">
               {NAV_ITEMS.filter((item) => item.group === group).map((item) => {

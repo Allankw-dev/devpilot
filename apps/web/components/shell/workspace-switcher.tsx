@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useWorkspace } from "@/components/shell/workspace-provider";
+import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/states";
 import { authedApi } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 import { cn } from "@/lib/utils";
@@ -71,7 +73,7 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 min-w-56 rounded-md border border-border bg-elevated p-1 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 min-w-56 rounded-md border border-border-strong bg-elevated p-1 shadow-[0_1px_2px_hsl(var(--foreground)/0.12)]">
           <ul role="listbox" aria-label="Workspaces">
             {orgs.map((o) => (
               <li key={o.id} role="option" aria-selected={o.id === org?.id}>
@@ -98,13 +100,13 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
               <Plus className="h-3 w-3" aria-hidden /> New workspace
             </label>
             <div className="flex gap-1">
-              <input
+              <Input
                 id="new-workspace"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={80}
                 placeholder="Name"
-                className="min-w-0 flex-1 rounded-sm border border-border bg-background px-2 py-1 text-sm"
+                className="h-8 min-w-0 flex-1 px-2"
               />
               <button
                 type="submit"
@@ -118,9 +120,7 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
               </button>
             </div>
             {create.isError && (
-              <p role="alert" className="mt-1 text-xs text-danger">
-                {create.error instanceof Error ? create.error.message : "Could not create it."}
-              </p>
+              <ErrorState className="mt-1 text-xs">{create.error instanceof Error ? create.error.message : "Could not create it."}</ErrorState>
             )}
           </form>
         </div>

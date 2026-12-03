@@ -7,7 +7,8 @@ import { useRef, useState } from "react";
 
 import { Composer } from "@/components/assistant/composer";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/states";
 import { ApiError, conversationApi, type Repo } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -49,16 +50,16 @@ export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos
 
   if (indexed.length === 0) {
     return (
-      <Card className="mx-auto max-w-xl p-8 text-center">
-        <h2 className="text-lg font-semibold">Index a repository to start asking</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The assistant answers from your code, so a repository has to be indexed first. Secrets and build output are
-          skipped.
-        </p>
-        <Link href="/repositories" className={`${buttonVariants({ variant: "primary" })} mt-5`}>
-          Go to repositories
-        </Link>
-      </Card>
+      <EmptyState
+          title="Index a repository to start asking"
+          action={
+            <Link href="/repositories" className={buttonVariants({ variant: "primary" })}>
+              Go to repositories
+            </Link>
+          }
+        >
+          The assistant answers from your code, so a repository has to be indexed first. Secrets and build output are skipped.
+        </EmptyState>
     );
   }
 
@@ -73,12 +74,11 @@ export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos
         <label htmlFor="assistant-repo" className="mb-1 block text-sm font-medium">
           Repository
         </label>
-        <select
+        <Select
           id="assistant-repo"
           value={repoId}
           disabled={locked}
           onChange={(e) => setRepoId(e.target.value)}
-          className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
         >
           <option value="">All indexed repositories</option>
           {indexed.map((r) => (
@@ -86,7 +86,7 @@ export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos
               {r.full_name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {canAsk ? (

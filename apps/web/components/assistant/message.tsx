@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { AnswerText } from "@/components/answer-text";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/states";
 import type { AssistantMessage, Repo } from "@/lib/api";
 import { lineLink } from "@/lib/github-links";
 import { cn } from "@/lib/utils";
@@ -54,9 +55,7 @@ export function AssistantAnswer({
       </div>
       <div className="px-4 py-3">
         {regenerating ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Generating this answer again…
-          </p>
+          <LoadingState>Generating this answer again…</LoadingState>
         ) : (
           <AnswerText text={message.content} linkFor={linkFor} />
         )}

@@ -4,6 +4,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { repoApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
@@ -20,15 +21,10 @@ export function RepoCommits({ orgId, repoId }: { orgId: string; repoId: string }
   });
   const rows = commits.data?.pages.flat() ?? [];
 
-  if (commits.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading commits…</p>;
+  if (commits.isPending) return <LoadingState>Loading commits…</LoadingState>;
   if (commits.isError)
     return (
-      <p role="alert" className="text-sm text-danger">
-        Couldn’t load commits.{" "}
-        <Button size="sm" onClick={() => commits.refetch()}>
-          Try again
-        </Button>
-      </p>
+      <ErrorState onRetry={() => commits.refetch()}>Couldn’t load commits.</ErrorState>
     );
   if (rows.length === 0)
     return <p className="text-sm text-muted-foreground">No commits stored yet. Sync GitHub from the Integrations page.</p>;

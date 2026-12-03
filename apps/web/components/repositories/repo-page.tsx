@@ -12,8 +12,8 @@ import { RepoIssues } from "@/components/repositories/repo-issues";
 import { RepoOverview } from "@/components/repositories/repo-overview";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { SectionTabs } from "@/components/ui/section-tabs";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { orgApi } from "@/lib/api";
 import { canWrite } from "@/lib/labels";
 import { parseTab } from "@/lib/repo-filter";
@@ -41,17 +41,12 @@ export function RepoPage({ repoId }: { repoId: string }) {
     </Link>
   );
 
-  if (!org || repos.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading repository…</p>;
+  if (!org || repos.isPending) return <LoadingState>Loading repository…</LoadingState>;
   if (repos.isError)
     return (
       <>
         {back}
-        <p role="alert" className="text-sm text-danger">
-          Couldn’t load this repository.{" "}
-          <Button size="sm" onClick={() => repos.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState onRetry={() => repos.refetch()}>Couldn’t load this repository.</ErrorState>
       </>
     );
   const repo = repos.data.find((r) => r.id === repoId);
@@ -59,9 +54,7 @@ export function RepoPage({ repoId }: { repoId: string }) {
     return (
       <>
         {back}
-        <p role="alert" className="text-sm text-danger">
-          Repository not found in this workspace.
-        </p>
+        <ErrorState>Repository not found in this workspace.</ErrorState>
       </>
     );
 

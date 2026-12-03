@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { AnswerText } from "@/components/answer-text";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, reviewApi, type Finding, type PullRequestRow, type Severity } from "@/lib/api";
 import { findingLink, reviewToMarkdown } from "@/lib/review-markdown";
 import { accessToken } from "@/lib/supabase/token";
@@ -130,9 +131,7 @@ export function ReviewPanel({
   const data = review.data;
   if (review.isError) {
     return (
-      <p role="alert" className="px-4 py-3 text-sm text-danger">
-        {review.error instanceof ApiError ? review.error.message : "Could not load the review."}
-      </p>
+      <ErrorState className="px-4 py-3">{review.error instanceof ApiError ? review.error.message : "Could not load the review."}</ErrorState>
     );
   }
   if (!data) return <p className="px-4 py-3 text-sm text-muted-foreground">No review yet.</p>;
@@ -146,9 +145,7 @@ export function ReviewPanel({
   }
   if (data.status === "failed") {
     return (
-      <p role="alert" className="px-4 py-3 text-sm text-danger">
-        The review failed: {data.error ?? "unknown error"}
-      </p>
+      <ErrorState className="px-4 py-3">The review failed: {data.error ?? "unknown error"}</ErrorState>
     );
   }
 
@@ -216,9 +213,7 @@ export function ReviewPanel({
         </button>
       )}
       {toggle.isError && (
-        <p role="alert" className="text-xs text-danger">
-          Could not update the finding.
-        </p>
+        <ErrorState className="text-xs">Could not update the finding.</ErrorState>
       )}
 
       <p className="border-t border-border pt-3 text-xs text-muted-foreground">

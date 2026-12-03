@@ -10,6 +10,8 @@ import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, workspaceApi, type OrgWithRole } from "@/lib/api";
 import { ROLE_LABEL, isAdmin } from "@/lib/roles";
 import { accessToken } from "@/lib/supabase/token";
@@ -17,7 +19,6 @@ import { applyTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/use-theme";
 import { cn } from "@/lib/utils";
 
-const field = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 function ProfileCard() {
@@ -97,13 +98,13 @@ function WorkspaceForm({ org }: { org: OrgWithRole }) {
             Name
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               id="workspace-name"
               value={name}
               maxLength={80}
               readOnly={!admin}
               onChange={(e) => setName(e.target.value)}
-              className={cn(field, "w-72 max-w-full", !admin && "opacity-70")}
+              className={cn("w-72 max-w-full", !admin && "opacity-70")}
             />
             {admin && (
               <Button type="submit" variant="primary" disabled={!changed || rename.isPending}>
@@ -118,9 +119,7 @@ function WorkspaceForm({ org }: { org: OrgWithRole }) {
           </div>
           {!admin && <p className="mt-1 text-xs text-muted-foreground">Only admins and owners can rename the workspace.</p>}
           {rename.isError && (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {errorText(rename.error, "Could not save the name.")}
-            </p>
+            <ErrorState className="mt-2">{errorText(rename.error, "Could not save the name.")}</ErrorState>
           )}
         </div>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]">
@@ -167,21 +166,19 @@ function DangerCard() {
           Type <strong>{org.name}</strong> to confirm
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             id="confirm-delete"
             value={typed}
             autoComplete="off"
             onChange={(e) => setTyped(e.target.value)}
-            className={cn(field, "w-72 max-w-full")}
+            className="w-72 max-w-full"
           />
           <Button type="submit" className="border-danger text-danger" disabled={typed !== org.name || remove.isPending}>
             {remove.isPending ? "Deleting…" : "Delete workspace"}
           </Button>
         </div>
         {remove.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {errorText(remove.error, "Could not delete the workspace.")}
-          </p>
+          <ErrorState>{errorText(remove.error, "Could not delete the workspace.")}</ErrorState>
         )}
       </form>
     </Card>

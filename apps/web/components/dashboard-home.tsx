@@ -20,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { aiApi, ApiError, authedApi, dashboardApi, type DashboardData } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
@@ -33,7 +35,7 @@ const CHART_COLORS = { commits: "hsl(var(--primary))", prs: "hsl(var(--border-st
 function StatCard({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: string }) {
   return (
     <div className="bg-card px-4 py-3">
-      <p className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className={cn("mt-1.5 text-4xl font-light leading-none tracking-tight tabular-nums", tone)}>{fmt.format(value)}</p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -114,13 +116,13 @@ function CreateWorkspace() {
         <label htmlFor="first-workspace" className="sr-only">
           Workspace name
         </label>
-        <input
+        <Input
           id="first-workspace"
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={80}
           placeholder="Workspace name"
-          className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+          className="flex-1"
         />
         <button
           type="submit"
@@ -131,9 +133,7 @@ function CreateWorkspace() {
         </button>
       </form>
       {create.isError && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {create.error instanceof Error ? create.error.message : "Could not create it."}
-        </p>
+        <ErrorState className="mt-2">{create.error instanceof Error ? create.error.message : "Could not create it."}</ErrorState>
       )}
     </Card>
   );
@@ -185,9 +185,7 @@ function AiCallsChart({ orgId, days }: { orgId: string; days: number }) {
       {usage.isPending ? (
         <p className="px-4 py-10 text-sm text-muted-foreground">Loading…</p>
       ) : usage.isError ? (
-        <p role="alert" className="px-4 py-10 text-sm text-danger">
-          Couldn’t load AI usage.
-        </p>
+        <ErrorState className="px-4 py-10">Couldn’t load AI usage.</ErrorState>
       ) : empty ? (
         <p className="px-4 py-10 text-sm text-muted-foreground">No AI requests in the last {days} days.</p>
       ) : (
@@ -253,35 +251,25 @@ export function DashboardHome() {
       />
 
       {dash.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading your dashboard…
-        </p>
+        <LoadingState>Loading your dashboard…</LoadingState>
       )}
       {dash.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
+        <ErrorState onRetry={() => dash.refetch()}>
           {dash.error instanceof ApiError ? dash.error.message : "Couldn’t load the dashboard."}
-          <button
-            type="button"
-            onClick={() => dash.refetch()}
-            className="rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-muted"
-          >
-            Try again
-          </button>
-        </div>
+        </ErrorState>
       )}
 
       {data && !data.github_connected && (
-        <Card className="mx-auto max-w-xl p-8 text-center">
-          <h2 className="text-lg font-semibold">Connect GitHub to get started</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            DevPilot reads your repositories, pull requests, issues and CI runs (read-only), then
-            the AI can review pull requests, explain failed builds and answer questions about your
-            code.
-          </p>
-          <Link href="/integrations" className={cn(buttonVariants({ variant: "primary" }), "mt-5")}>
-            Connect GitHub
-          </Link>
-        </Card>
+        <EmptyState
+          title="Connect GitHub to get started"
+          action={
+            <Link href="/integrations" className={buttonVariants({ variant: "primary" })}>
+              Connect GitHub
+            </Link>
+          }
+        >
+          DevPilot reads your repositories, pull requests, issues and CI runs (read-only), then the AI can review pull requests, explain failed builds and answer questions about your code.
+        </EmptyState>
       )}
 
       {data && data.github_connected && (

@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { auditApi } from "@/lib/api";
 import { actorLabel, describeAudit } from "@/lib/audit";
 import { ago } from "@/lib/format";
@@ -32,14 +33,10 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
       <CardHeader title="Audit log" description="Who did what in this workspace, newest first. Entries can’t be edited or deleted." />
       <div className="px-4 py-3">
         {log.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading…
-          </p>
+          <LoadingState>Loading…</LoadingState>
         )}
         {log.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn’t load the audit log.
-          </p>
+          <ErrorState>Couldn’t load the audit log.</ErrorState>
         )}
         {log.isSuccess && entries.length === 0 && (
           <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
@@ -68,9 +65,7 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
           </div>
         )}
         {log.isFetchNextPageError && (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            Couldn’t load older entries.
-          </p>
+          <ErrorState className="mt-2">Couldn’t load older entries.</ErrorState>
         )}
       </div>
     </Card>

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo } from "react";
 
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, authedApi, type Me, type OrgWithRole } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 import { pickWorkspace, useWorkspaceStore } from "@/lib/workspace";
@@ -61,16 +62,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   if (me.isError || !value) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
-        <p role="alert" className="text-danger">
+        <ErrorState onRetry={() => me.refetch()}>
           {me.error instanceof Error ? me.error.message : "Couldn’t load your account."}
-        </p>
-        <button
-          type="button"
-          onClick={() => me.refetch()}
-          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted"
-        >
-          Try again
-        </button>
+        </ErrorState>
       </div>
     );
   }

@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { UsageDashboard } from "@/components/usage-dashboard";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { aiApi, analyticsApi, ApiError, type Analytics } from "@/lib/api";
 import { formatPercent, formatSeconds } from "@/lib/duration";
 import { accessToken } from "@/lib/supabase/token";
@@ -136,11 +137,9 @@ export function AnalyticsPage() {
         }
       />
 
-      {stats.isPending && <p role="status" className="text-sm text-muted-foreground">Loading analytics…</p>}
+      {stats.isPending && <LoadingState>Loading analytics…</LoadingState>}
       {stats.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {stats.error instanceof ApiError ? stats.error.message : "Couldn’t load analytics."}
-        </p>
+        <ErrorState>{stats.error instanceof ApiError ? stats.error.message : "Couldn’t load analytics."}</ErrorState>
       )}
 
       {a && (
