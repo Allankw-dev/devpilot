@@ -74,8 +74,21 @@ review detail, sign-in, landing page. These are screenshots of sample data, not 
 | Sign-in page and landing page with illustration | in code |
 | Dashboard, repositories, team, assistant, review pages | restyled through the shared tokens and components; looked at |
 | CI analysis, code search, settings, integrations, analytics details | restyled through the tokens; **not looked at yet** |
-| Form fields | still use the hairline `border`; should move to `border-strong` (3:1) through one shared Input component. Native selects and checkboxes are unstyled |
+| Form fields | **done**: `components/ui/input.tsx` (`Input`, `Select`, `Textarea`, `Checkbox`, `Field`) draws every field with `border-strong` (3:1), a red border when `aria-invalid`, and a drawn arrow on native selects. All 24 hand-styled controls now use it |
+| Loading, error and empty states | **done**: `components/ui/states.tsx` (`LoadingState`, `ErrorState` with an optional Try again, `EmptyState`). Pages no longer hand-roll their own |
+| Top bar and drawer | **done**: the top bar had a blur (against rule 1) and is now solid; the phone breadcrumb keeps the page title; the phone menu takes focus when it opens and returns it on Escape; nav group names are sentence case (rule 9) |
 | Figma | foundations, components and three screens exist but show the **earlier monochrome direction** (no cobalt, no serif, no ink sidebar). Update it when the Figma tool allowance returns |
+
+## Shared components
+
+Use these instead of styling a control or a state by hand.
+
+| Component | File | Use |
+|---|---|---|
+| `Input`, `Textarea`, `Select`, `Checkbox` | `components/ui/input.tsx` | every form control |
+| `Field` | `components/ui/input.tsx` | label above a control, with optional hint |
+| `LoadingState`, `ErrorState`, `EmptyState` | `components/ui/states.tsx` | a request running, a request failed, nothing here yet |
+| `Button`, `Badge`, `Card`, `Pager`, `Segmented`, `SectionTabs` | `components/ui/` | as before |
 
 ## Working on a screen
 

@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Design pass 3: shared controls and states (2026-12-03)
+
+- Followed the open items in `docs/DESIGN.md`. Added `components/ui/input.tsx` (Input, Textarea, Select,
+  Checkbox, Field) and `components/ui/states.tsx` (LoadingState, ErrorState, EmptyState). Six files each
+  defined their own `field` class with the faint hairline border; all 24 raw controls and about 30 hand-written
+  loading, error and empty blocks now use the shared components. No behavior, API call or copy changed.
+- Rule fixes found while reading: the sticky top bar used `backdrop-blur-sm` (rule 1) and is now solid; the
+  sidebar group names and the dashboard stat labels were all-caps and are now sentence case (rule 9); the
+  workspace popover used `shadow-lg` and now uses the one soft shadow.
+- Usability: the phone breadcrumb hid the page title first and now hides the parents instead; the phone menu
+  moves focus into the drawer and returns it to the menu button on Escape; the sign-in form uses the shared
+  Field, Input and Button; the dashboard and workspace error blocks gained the same Try again as the rest.
+- Looked at in headless Chromium with a temporary preview page (not committed): sidebar, fields, invalid
+  field, disabled select, loading, error and empty states in light, dark and phone width; the phone drawer;
+  the sign-in page. The seeded-data screens were not re-captured.
+- Verified: ESLint clean, `tsc` clean, 268 tests pass (15 new: form controls, states, app shell), the
+  production build passes (19 routes), `npm audit --omit=dev` 0.
+- **Not** verified: pages with real data after this change, Safari and Firefox, a full keyboard tab trap in
+  the phone drawer (focus moves in and back, but Tab can still leave it), CI, code search, settings and
+  integrations pages by eye. The Figma file still shows pass 1.
+
 ## Design pass 2 (2026-11-27)
 
 - Feedback: the all-black, no-accent direction of pass 1 was gloomy and flat. Changed course: warm paper

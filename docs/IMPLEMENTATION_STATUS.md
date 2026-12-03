@@ -11,10 +11,10 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 796 passed, 15 skipped (the skipped ones need PostgreSQL); re-run 2026-11-26 |
+| API on SQLite | 797 passed, 15 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
 | API on PostgreSQL 16 + pgvector | 809 passed, 2 skipped (run 2026-11-26 on a local PostgreSQL 16.15 with pgvector 0.6.0; includes the concurrent-limit test); `alembic upgrade head`, `alembic check` and a 0009 downgrade/upgrade round trip pass |
-| Web (Vitest) | 253 passed (re-run 2026-11-26) |
-| Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-11-26) |
+| Web (Vitest) | 268 passed in 35 files (re-run 2026-12-03) |
+| Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
 | Load tests | **not run** |
 
@@ -136,7 +136,7 @@ Milestones A and B, with tests:
 - [ ] Switch on **private vulnerability reporting** and **Discussions** in the GitHub repository
       settings (`SECURITY.md` and the issue chooser link to them; this cannot be done from the code)
 - [ ] Docs the brief names that don't exist yet: `DATABASE.md`, a threat model in `docs/SECURITY.md`,
-      `SCALABILITY.md`, `OPERATIONS.md`, `AI_SYSTEM.md`
+      `SCALABILITY.md`, `AI_SYSTEM.md` (`OPERATIONS.md` exists)
 - [ ] Dependabot for the Python dependencies (they are pinned in `requirements.lock`, which it doesn't read)
 - [ ] Plugin SDK, plugin examples, good-first-issue labels, public discussions
 

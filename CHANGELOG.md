@@ -7,6 +7,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+### Changed
+
+- Web: one shared set of form controls and loading, error and empty states (`components/ui/input.tsx`,
+  `components/ui/states.tsx`). Fields have a visible 3:1 border, native selects have a drawn arrow, and
+  invalid fields turn red. The top bar no longer uses a blur, nav group names are sentence case, the phone
+  breadcrumb keeps the page title, and the phone menu manages keyboard focus.
+
 ### Added
 
 - Audit log: member, team, GitHub-connection and AI-work actions are recorded and shown to admins and
