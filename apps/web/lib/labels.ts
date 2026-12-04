@@ -16,6 +16,7 @@ export const INDEX_LABEL: Record<string, string> = {
   running: "Indexing",
   ready: "Indexed",
   failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 /** People other than viewers can start reviews, analyses and indexing. */

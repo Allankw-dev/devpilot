@@ -129,6 +129,7 @@ Whoever may start an index (member and above) may stop one, and it is written to
   before results are written). Batches already saved stay saved, so **Re-index** continues from them.
 - Cancelling twice is fine and answers 200. Cancelling an index that has already finished answers
   409. The status shows as `cancelled`; a cancelled index can be started again.
+- In the app: a **Cancel** button appears next to a queued or running index on the repository overview, for members and above.
 - A cancel and the final save cannot overlap: on PostgreSQL the last check locks the row until the
   result is committed, so you get either "cancelled" or "finished", never a mix.
 

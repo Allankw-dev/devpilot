@@ -7,17 +7,24 @@ import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 const WAITING_FOR_WORKER_MS = 90_000;
+const cellButton = "rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted disabled:opacity-50";
 
 export function IndexCell({
   repo,
   canIndex,
   busy,
   onStart,
+  onCancel,
+  cancelling,
+  cancelError,
 }: {
   repo: Repo;
   canIndex: boolean;
   busy: boolean;
   onStart: () => void;
+  onCancel: () => void;
+  cancelling: boolean;
+  cancelError?: string | null;
 }) {
   const { index } = repo;
   const now = useNow();
@@ -33,8 +40,10 @@ export function IndexCell({
     running: { tone: "neutral", text: "Indexing…", detail: `${index.files} files` },
     ready: { tone: "success", text: "Indexed", detail: `${index.chunks.toLocaleString()} chunks · ${ago(index.indexed_at)}` },
     failed: { tone: "danger", text: "Failed", detail: "" },
+    cancelled: { tone: "neutral", text: "Cancelled", detail: "" },
   } as const;
-  const shown = status[index.status];
+  // A status this version does not know yet (a newer server) shows as its own name, never a crash.
+  const shown = status[index.status] ?? { tone: "neutral", text: index.status, detail: "" };
 
   const action = index.status === "none" ? "Index" : index.status === "failed" ? "Retry" : "Re-index";
 
@@ -44,13 +53,13 @@ export function IndexCell({
         <Badge tone={shown.tone}>{shown.text}</Badge>
         {shown.detail && <span className="text-xs text-muted-foreground">{shown.detail}</span>}
         {canIndex && !active && (
-          <button
-            type="button"
-            onClick={onStart}
-            disabled={busy || repo.default_branch === null}
-            className="rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted disabled:opacity-50"
-          >
+          <button type="button" onClick={onStart} disabled={busy || repo.default_branch === null} className={cellButton}>
             {action}
+          </button>
+        )}
+        {canIndex && active && (
+          <button type="button" onClick={onCancel} disabled={cancelling} className={cellButton}>
+            Cancel
           </button>
         )}
       </div>
@@ -60,6 +69,11 @@ export function IndexCell({
           title={index.error}
         >
           {index.error}
+        </p>
+      )}
+      {cancelError && (
+        <p role="alert" className="text-xs text-danger">
+          {cancelError}
         </p>
       )}
       {waitingTooLong && (

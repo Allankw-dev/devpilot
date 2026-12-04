@@ -15,6 +15,7 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, ciApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { canWrite } from "@/lib/labels";
+import { cancelErrorMessage } from "@/lib/cancel";
 import { accessToken } from "@/lib/supabase/token";
 
 export function CiPage({ runId }: { runId: string }) {
@@ -38,6 +39,16 @@ export function CiPage({ runId }: { runId: string }) {
       void queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-runs"] });
     },
   });
+
+  const cancel = useMutation({
+    mutationFn: async () => ciApi.cancel(await accessToken(), orgId, runId),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-run", runId] });
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-analysis", runId] });
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-runs"] });
+    },
+  });
+  const cancelMessage = cancel.isError ? cancelErrorMessage(cancel.error) : null;
 
   const back = (
     <Link href="/ci-cd" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -85,9 +96,16 @@ export function CiPage({ runId }: { runId: string }) {
               </a>
             )}
             {canAnalyze && row.analyzable && (
-              <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
-                {active ? "Analyzing…" : label}
-              </Button>
+              <>
+                <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
+                  {active ? "Analyzing…" : label}
+                </Button>
+                {active && (
+                  <Button size="sm" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                    Cancel
+                  </Button>
+                )}
+              </>
             )}
           </>
         }
@@ -95,6 +113,7 @@ export function CiPage({ runId }: { runId: string }) {
       {start.isError && (
         <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the analysis."}</ErrorState>
       )}
+      {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
       <Card>
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">AI analysis</h2>

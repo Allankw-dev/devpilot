@@ -12,6 +12,7 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, ciApi, orgApi, type CiRunRow } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/ci-markdown";
 import { ago } from "@/lib/format";
+import { cancelErrorMessage } from "@/lib/cancel";
 import { accessToken } from "@/lib/supabase/token";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function analysisActionLabel(row: CiRunRow): "Analyze" | "Retry" | "Analy
   const a = row.analysis;
   if (!a) return "Analyze";
   if (a.status === "failed") return "Retry";
+  if (a.status === "cancelled") return "Analyze";
   return a.stale ? "Analyze again" : "Re-run";
 }
 
@@ -39,6 +41,7 @@ function AnalysisSummary({ row }: { row: CiRunRow }) {
   if (a.status === "queued" || a.status === "running")
     return <span className="text-xs text-muted-foreground">{a.status === "queued" ? "Queued…" : "Reading logs…"}</span>;
   if (a.status === "failed") return <span className="text-xs text-danger">Analysis failed</span>;
+  if (a.status === "cancelled") return <span className="text-xs text-muted-foreground">Analysis cancelled</span>;
   return (
     <span className="text-xs">
       <span className="font-semibold">{a.category ? CATEGORY_LABEL[a.category] : "Unclear"}</span>
@@ -77,6 +80,11 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
       ciApi.start(await accessToken(), orgId, v.row.id, v.force),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-runs"] }),
   });
+  const cancel = useMutation({
+    mutationFn: async (row: CiRunRow) => ciApi.cancel(await accessToken(), orgId, row.id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "ci-runs"] }),
+  });
+  const cancelMessage = cancel.isError ? cancelErrorMessage(cancel.error) : null;
   const rows = list.data?.pages.flat() ?? [];
 
   return (
@@ -139,6 +147,8 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
         </p>
       )}
 
+      {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
+
       {rows.length > 0 && (
         <Card>
           <ul className="divide-y divide-border">
@@ -172,14 +182,26 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
                     </Link>
                   )}
                   {canAnalyze && row.analyzable && (
-                    <Button
-                      size="sm"
-                      variant={label === "Re-run" ? "outline" : "primary"}
-                      onClick={() => start.mutate({ row, force: label === "Re-run" })}
-                      disabled={active || (start.isPending && start.variables?.row.id === row.id)}
-                    >
-                      {active ? "Analyzing…" : label}
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant={label === "Re-run" ? "outline" : "primary"}
+                        onClick={() => start.mutate({ row, force: label === "Re-run" })}
+                        disabled={active || (start.isPending && start.variables?.row.id === row.id)}
+                      >
+                        {active ? "Analyzing…" : label}
+                      </Button>
+                      {active && (
+                        <Button
+                          size="sm"
+                          aria-label={`Cancel analysis of ${row.name ?? "workflow"} #${row.run_number ?? "?"}`}
+                          onClick={() => cancel.mutate(row)}
+                          disabled={cancel.isPending && cancel.variables?.id === row.id}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </>
                   )}
                 </li>
               );

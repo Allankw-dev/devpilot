@@ -341,6 +341,8 @@ export function DashboardHome() {
                       </>
                     ) : r.status === "failed" ? (
                       "failed"
+                    ) : r.status === "cancelled" ? (
+                      "cancelled"
                     ) : (
                       "in progress"
                     )}

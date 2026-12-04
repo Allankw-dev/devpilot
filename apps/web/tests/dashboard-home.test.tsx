@@ -121,6 +121,20 @@ describe("<DashboardHome>", () => {
     expect(document.querySelector('a[href^="/orgs/"]')).toBeNull(); // the old page is gone
   });
 
+  it("says a cancelled review was cancelled, not that it is in progress", async () => {
+    dashboardGet.mockResolvedValue(
+      data({
+        recent_reviews: [
+          { id: "r2", pull_request_id: "p2", repository: "acme/web", number: 9, title: "Add dark mode",
+            status: "cancelled", open_findings: 0, serious_findings: 0, finished_at: new Date().toISOString() },
+        ],
+      }),
+    );
+    renderWithQuery(<DashboardHome />);
+    expect(await screen.findByText(/acme\/web #9 ·\s*cancelled/)).toBeInTheDocument();
+    expect(screen.queryByText(/in progress/)).not.toBeInTheDocument();
+  });
+
   it("explains empty lists instead of leaving blanks", async () => {
     dashboardGet.mockResolvedValue(
       data({ recent_pull_requests: [], recent_reviews: [], activity: [{ day: "2026-11-17", commits: 0, pull_requests_opened: 0 }] }),

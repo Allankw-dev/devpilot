@@ -76,7 +76,8 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 while it is queued or running (member and above; audited as `review.cancelled`). A queued review
 never starts. A running one stops before the AI call or, if the call is already under way, throws
 its result away instead of saving it. Cancelling twice answers 200, cancelling a finished review
-answers 409, and a cancelled review can be started again with **Review**.
+answers 409, and a cancelled review can be started again with **Review**. In the app, **Cancel** appears next to
+"Reviewing…" in the list and on the review page, for members and above.
 
 ## Troubleshooting
 
