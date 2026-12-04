@@ -11,8 +11,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 797 passed, 15 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
-| API on PostgreSQL 16 + pgvector | 809 passed, 2 skipped (run 2026-11-26 on a local PostgreSQL 16.15 with pgvector 0.6.0; includes the concurrent-limit test); `alembic upgrade head`, `alembic check` and a 0009 downgrade/upgrade round trip pass |
+| API on SQLite | 855 passed, 16 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
+| API on PostgreSQL 16 + pgvector | 869 passed, 2 skipped (run 2026-12-03 on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker; includes the concurrent-limit and cancel-versus-save lock tests); `alembic upgrade head` on a fresh database, `alembic check` and a 0010 downgrade/upgrade round trip pass |
 | Web (Vitest) | 268 passed in 35 files (re-run 2026-12-03) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -121,7 +121,9 @@ Milestones A and B, with tests:
       concurrent connections on PostgreSQL; optional daily cap per workspace
 - [x] Audit log (member, team, GitHub, indexing, review, CI and AI-connection actions) with an
       admin-only API and a card on the Team page
-- [ ] Cancelling running jobs and cancelling queued ones (milestone C)
+- [x] Cancelling queued and running jobs (milestone C): indexing, reviews and CI analyses, with the
+      `cancelled` status, three audited API routes and tests for the races (migration 0010)
+- [ ] Cancel buttons in the web app (the API is ready; the web does not show `cancelled` yet)
 - [ ] Audit log retention and export; audit entries for the rest of the write routes as they appear
 - [ ] Limits for indexing (embedding calls) and a provider-wide concurrency limit
 - [ ] PostgreSQL row-level security, statement timeouts, rate limits beyond the AI features (later)

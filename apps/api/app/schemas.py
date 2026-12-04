@@ -146,7 +146,7 @@ class ClaimRequest(BaseModel):
 class IndexOut(BaseModel):
     """Code-index state of one repository. status is none until it is first indexed."""
 
-    status: str  # none | queued | running | ready | failed
+    status: str  # none | queued | running | ready | failed | cancelled
     files: int
     chunks: int
     skipped_files: int
@@ -366,7 +366,7 @@ class ReviewStart(BaseModel):
 
 class ReviewBriefOut(BaseModel):
     id: uuid.UUID
-    status: str  # queued | running | ready | failed
+    status: str  # queued | running | ready | failed | cancelled
     risk: str | None
     open_findings: int
     serious_findings: int  # open critical or high
@@ -419,7 +419,7 @@ class CiAnalysisStart(BaseModel):
 
 class CiAnalysisBriefOut(BaseModel):
     id: uuid.UUID
-    status: str  # queued | running | ready | failed
+    status: str  # queued | running | ready | failed | cancelled
     category: str | None
     confidence: str | None
     finished_at: datetime | None
@@ -456,7 +456,7 @@ class CiEvidenceOut(BaseModel):
 class CiAnalysisOut(BaseModel):
     id: uuid.UUID
     run_id: uuid.UUID  # our workflow run record
-    status: str  # queued | running | ready | failed
+    status: str  # queued | running | ready | failed | cancelled
     summary: str | None
     category: str | None
     confidence: str | None
@@ -523,7 +523,7 @@ class DashboardReviewOut(BaseModel):
     repository: str
     number: int
     title: str
-    status: str  # queued | running | ready | failed
+    status: str  # queued | running | ready | failed | cancelled
     open_findings: int
     serious_findings: int  # critical or high
     finished_at: datetime | None

@@ -69,6 +69,14 @@ Logs are **not stored**. Only the short quotes that back the answer are kept.
 | `CI_MAX_OUTPUT_TOKENS` | 4096 | analysis size, including the model's hidden reasoning |
 | `CI_RATE_LIMIT_PER_MINUTE` | 5 | analyses one person can start a minute (see `docs/USAGE.md`) |
 
+## Cancelling
+
+`POST /api/v1/orgs/{org}/ci-runs/{run}/analysis/cancel` stops the latest analysis of a run while it
+is queued or running (member and above; audited as `ci_analysis.cancelled`). A queued analysis never
+starts. A running one stops between log downloads or before the AI call and, if the call is already
+under way, throws its result away instead of saving it. Cancelling twice answers 200, cancelling a
+finished analysis answers 409, and a cancelled analysis can be started again with **Analyze**.
+
 ## Troubleshooting
 
 | You see | Likely cause |

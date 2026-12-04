@@ -43,6 +43,7 @@ from app.services.indexing.chunker import Chunk, chunk_file, embedding_text
 from app.services.indexing.filters import FileRules, clean_path
 from app.services.indexing.languages import language_of
 from app.services.indexing.secretscan import contains_secret
+from app.services.job_control import JobCancelled, ensure_owned
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -129,7 +130,7 @@ def request_index(db: Session, repo_id: uuid.UUID, user_id: uuid.UUID | None) ->
             .where(
                 RepositoryIndex.repo_id == repo_id,
                 or_(
-                    RepositoryIndex.status.in_(("ready", "failed")),
+                    RepositoryIndex.status.in_(("ready", "failed", "cancelled")),
                     (RepositoryIndex.status == "queued")
                     & (RepositoryIndex.queued_at < now - STALE_QUEUED),
                     (RepositoryIndex.status == "running")
@@ -180,7 +181,11 @@ def _finish(
 ) -> None:
     db.execute(
         update(RepositoryIndex)
-        .where(RepositoryIndex.repo_id == repo_id, RepositoryIndex.run_id == run_id)
+        .where(
+            RepositoryIndex.repo_id == repo_id,
+            RepositoryIndex.run_id == run_id,
+            RepositoryIndex.status.in_(("queued", "running")),  # never undo a cancel or a result
+        )
         .values(
             status=status,
             error=error[:500] if error else None,
@@ -265,9 +270,9 @@ def run_index(
     final_attempt: bool = True,
     clock: Callable[[], float] = time.monotonic,
 ) -> str:
-    """Run one index job. Returns "ready", "failed", "skipped" (not ours or already done) or
-    "busy" (this run is marked running by a worker that may be dead; try again after the
-    heartbeat goes stale).
+    """Run one index job. Returns "ready", "failed", "cancelled" (cancelled while running),
+    "skipped" (not ours, cancelled before it started, or already done) or "busy" (this run is
+    marked running by a worker that may be dead; try again after the heartbeat goes stale).
 
     A transient problem leaves the run queued and raises TransientIndexError so the job queue
     can retry later, unless `final_attempt` is set, in which case it is recorded as failed.
@@ -279,8 +284,12 @@ def run_index(
                 return "busy"
             return "skipped"
         try:
-            _index(db, github, get_llm, settings, repo_id, clock)
+            _index(db, github, get_llm, settings, repo_id, run_id, clock)
             return "ready"
+        except JobCancelled:
+            db.rollback()
+            logger.info("Indexing of repository %s was cancelled", repo_id)
+            return "cancelled"
         except Exception as exc:
             db.rollback()
             problem = (
@@ -306,9 +315,15 @@ def _index(
     get_llm: Callable[[], LLMService],
     settings: Settings,
     repo_id: uuid.UUID,
+    run_id: uuid.UUID,
     clock: Callable[[], float],
 ) -> None:
     started = clock()
+
+    def still_ours(*, lock: bool = False) -> None:
+        """Stop (JobCancelled) if this job was cancelled while we were working."""
+        ensure_owned(db, RepositoryIndex, RepositoryIndex.repo_id, repo_id, run_id, lock=lock)
+
     limits = IndexLimits.from_settings(settings)
     rules = FileRules(limits.max_file_bytes, limits.extra_excludes)
 
@@ -339,7 +354,9 @@ def _index(
         f.path: f for f in db.scalars(select(IndexedFile).where(IndexedFile.repo_id == repo_id))
     }
     if sha is None:  # empty repository
+        still_ours()
         _remove_paths(db, repo_id, set(stored))
+        still_ours(lock=True)  # held until _complete commits: a cancel can't land in between
         _complete(db, index, None, model, files=0, skipped=0)
         return
 
@@ -357,6 +374,7 @@ def _index(
         nonlocal pending, pending_chunks
         if not pending:
             return
+        still_ours()  # before spending embedding tokens
         texts = [embedding_text(f.path, c) for f in pending for c in f.chunks]
         vectors = llm.embed(texts, "document", ctx).vectors if texts else []
         if any(len(v) != EMBEDDING_COLUMN_DIMENSIONS for v in vectors):
@@ -364,6 +382,7 @@ def _index(
                 f"The embedding model returns the wrong vector size (need "
                 f"{EMBEDDING_COLUMN_DIMENSIONS}). Check GEMINI_EMBEDDING_MODEL."
             )
+        still_ours()  # cancelled while the model was working: drop this batch
         vec = iter(vectors)
         for f in pending:
             db.execute(
@@ -453,7 +472,9 @@ def _index(
                     raise TransientIndexError("Indexing is taking long; it will continue.")
     flush()
 
+    still_ours()
     _remove_paths(db, repo_id, set(stored) - seen)
+    still_ours(lock=True)  # held until _complete commits: a cancel can't land in between
     _complete(db, index, sha, model, files=len(seen), skipped=skipped_files)
 
 

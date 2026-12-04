@@ -26,6 +26,7 @@ from app.db.models import (
     ReviewFinding,
 )
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
+from app.services.job_control import JobCancelled, ensure_owned
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -145,7 +146,11 @@ def _finish(
 ) -> None:
     db.execute(
         update(PullRequestReview)
-        .where(PullRequestReview.id == review_id, PullRequestReview.run_id == run_id)
+        .where(
+            PullRequestReview.id == review_id,
+            PullRequestReview.run_id == run_id,
+            PullRequestReview.status.in_(("queued", "running")),  # never undo a cancel or a result
+        )
         .values(
             status=status,
             error=error[:500] if error else None,
@@ -211,8 +216,9 @@ def run_review(
     *,
     final_attempt: bool = True,
 ) -> str:
-    """Run one review job. Returns "ready", "failed", "skipped" or "busy" (the run is marked
-    running by a worker that may be dead; try again after its heartbeat goes stale). A
+    """Run one review job. Returns "ready", "failed", "cancelled" (cancelled while running),
+    "skipped" (not ours, cancelled before it started, or already done) or "busy" (the run is
+    marked running by a worker that may be dead; try again after its heartbeat goes stale). A
     transient problem raises TransientReviewError unless `final_attempt`."""
     with factory() as db:
         if not claim_review(db, review_id, run_id):
@@ -221,8 +227,12 @@ def run_review(
                 return "busy"
             return "skipped"
         try:
-            _review(db, github, get_llm, settings, review_id)
+            _review(db, github, get_llm, settings, review_id, run_id)
             return "ready"
+        except JobCancelled:
+            db.rollback()
+            logger.info("Review %s was cancelled", review_id)
+            return "cancelled"
         except Exception as exc:
             db.rollback()
             problem = (
@@ -249,6 +259,7 @@ def _review(
     get_llm: Callable[[], LLMService],
     settings: Settings,
     review_id: uuid.UUID,
+    run_id: uuid.UUID,
 ) -> None:
     review = db.get(PullRequestReview, review_id)
     pr = db.get(PullRequest, review.pr_id) if review else None
@@ -275,6 +286,7 @@ def _review(
     )
     review.heartbeat_at = datetime.now(UTC)
     db.commit()
+    ensure_owned(db, PullRequestReview, PullRequestReview.id, review_id, run_id)  # before the model
 
     result = review_diff(
         llm,
@@ -289,6 +301,8 @@ def _review(
         max_findings=settings.review_max_findings,
     )
 
+    # Held until the commit below: a cancel can't land between this check and the save.
+    ensure_owned(db, PullRequestReview, PullRequestReview.id, review_id, run_id, lock=True)
     db.execute(delete(ReviewFinding).where(ReviewFinding.review_id == review.id))
     db.add_all(
         ReviewFinding(

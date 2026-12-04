@@ -7,6 +7,14 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+### Added
+
+- Cancel queued or running background jobs: `POST .../repos/{repo}/index/cancel`,
+  `.../pull-requests/{pr}/review/cancel` and `.../ci-runs/{run}/analysis/cancel`. Member role, audited,
+  idempotent (cancelling twice is fine, cancelling a finished job answers 409). A cancelled job is
+  marked `cancelled`, a late worker does nothing, and a running job stops at its next check and
+  saves nothing more. New migration 0010 adds the `cancelled` status.
+
 ### Changed
 
 - Web: one shared set of form controls and loading, error and empty states (`components/ui/input.tsx`,

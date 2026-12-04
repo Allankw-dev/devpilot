@@ -26,6 +26,7 @@ from app.services.ci.pipeline import (
     is_analyzable,
     request_analysis,
 )
+from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
 
 logger = logging.getLogger(__name__)
@@ -246,3 +247,32 @@ def start_analysis(
     db.commit()
     response.status_code = status.HTTP_202_ACCEPTED
     return queued
+
+
+@router.post("/orgs/{org_id}/ci-runs/{run_pk}/analysis/cancel", response_model=CiAnalysisOut)
+def cancel_analysis(run_pk: uuid.UUID, ctx: MemberCtx, db: DbSession) -> CiAnalysisOut:
+    """Stop the latest analysis of a run while it is queued or running. Whoever may start one
+    may stop one. Cancelling twice is fine; cancelling a finished analysis is a conflict."""
+    run = _run_in_org(db, ctx.org.id, run_pk)
+    latest = _latest(db, run.id)
+    outcome = (
+        cancel_job(db, CiAnalysis, CiAnalysis.id, latest.id) if latest is not None else "finished"
+    )
+    if latest is None or outcome == "finished":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "There is nothing to cancel: no analysis of this run is queued or running",
+        )
+    if outcome == "cancelled":
+        record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="ci_analysis.cancelled",
+            target_type="workflow_run",
+            target_id=run.id,
+            details={},
+        )
+        db.commit()
+    db.refresh(latest)
+    return _analysis_out(latest, run)
