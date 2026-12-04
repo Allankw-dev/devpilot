@@ -291,7 +291,7 @@ class RepositoryIndex(Base):
     __tablename__ = "repository_indexes"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued', 'running', 'ready', 'failed')", name="status_valid"
+            "status IN ('queued', 'running', 'ready', 'failed', 'cancelled')", name="status_valid"
         ),
     )
 
@@ -369,7 +369,7 @@ class PullRequestReview(Base):
     __tablename__ = "pull_request_reviews"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued', 'running', 'ready', 'failed')", name="status_valid"
+            "status IN ('queued', 'running', 'ready', 'failed', 'cancelled')", name="status_valid"
         ),
     )
 
@@ -446,7 +446,7 @@ class CiAnalysis(Base):
     __tablename__ = "ci_analyses"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued', 'running', 'ready', 'failed')", name="status_valid"
+            "status IN ('queued', 'running', 'ready', 'failed', 'cancelled')", name="status_valid"
         ),
         CheckConstraint(
             "category IS NULL OR category IN ("

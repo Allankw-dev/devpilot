@@ -21,6 +21,7 @@ from app.schemas import IndexOut, SearchHit, SearchOut, SearchRequest
 from app.services.audit import record_audit
 from app.services.indexing.pipeline import abort_request, request_index
 from app.services.indexing.retrieval import search_hits
+from app.services.job_control import cancel_job
 from app.services.llm import CallContext, LLMError, LLMService
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,32 @@ def start_index(
     )
     db.commit()
     return queued
+
+
+@router.post("/orgs/{org_id}/repos/{repo_id}/index/cancel", response_model=IndexOut)
+def cancel_index(repo_id: uuid.UUID, ctx: MemberCtx, db: DbSession) -> IndexOut:
+    """Stop an index that is queued or running. Whoever may start one may stop one. Cancelling
+    twice is fine; cancelling an index that has already finished is a conflict. Files already
+    saved by a running index stay saved, and re-indexing continues from them."""
+    repo = _repo_in_org(db, ctx.org.id, repo_id)
+    outcome = cancel_job(db, RepositoryIndex, RepositoryIndex.repo_id, repo.id)
+    if outcome == "finished":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "There is nothing to cancel: this repository is not being indexed",
+        )
+    if outcome == "cancelled":
+        record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="repository.index_cancelled",
+            target_type="repository",
+            target_id=repo.id,
+            details={"repository": repo.full_name},
+        )
+        db.commit()
+    return index_out(db.get(RepositoryIndex, repo.id, populate_existing=True))
 
 
 @router.post("/orgs/{org_id}/search", response_model=SearchOut)

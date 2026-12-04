@@ -21,6 +21,9 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `review.requested` | a pull request review is started | `number`, `force` |
 | `review.finding_updated` | a finding is marked fixed, dismissed and so on | `status` |
 | `ci_analysis.requested` | a failed CI run is analysed | `force` |
+| `repository.index_cancelled` | a queued or running index is cancelled | `repository` |
+| `review.cancelled` | a queued or running review is cancelled | `number` |
+| `ci_analysis.cancelled` | a queued or running analysis is cancelled | none |
 | `ai.connection_tested` | an admin runs "Test AI connection" | none |
 
 Each entry also stores who did it, what it was about (`target_type`, `target_id`), when, and the

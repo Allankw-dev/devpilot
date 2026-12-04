@@ -76,6 +76,7 @@ export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos
         </label>
         <Select
           id="assistant-repo"
+          wrapperClassName="block w-full"
           value={repoId}
           disabled={locked}
           onChange={(e) => setRepoId(e.target.value)}

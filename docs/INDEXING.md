@@ -117,6 +117,21 @@ Vectors from different models can not be compared. If you change `GEMINI_EMBEDDI
 The database column is 768 dimensions and `EMBEDDING_DIMENSIONS` must stay 768. Using a model or
 size that does not fit needs a new migration and re-indexing every repository.
 
+## Cancelling
+
+`POST /api/v1/orgs/{org}/repos/{repo}/index/cancel` stops an index that is queued or running.
+Whoever may start an index (member and above) may stop one, and it is written to the audit log
+(`repository.index_cancelled`).
+
+- A queued index never starts: a worker that picks the message up later finds it was cancelled and
+  does nothing.
+- A running index stops at its next check (before each batch is sent for embedding, and again
+  before results are written). Batches already saved stay saved, so **Re-index** continues from them.
+- Cancelling twice is fine and answers 200. Cancelling an index that has already finished answers
+  409. The status shows as `cancelled`; a cancelled index can be started again.
+- A cancel and the final save cannot overlap: on PostgreSQL the last check locks the row until the
+  result is committed, so you get either "cancelled" or "finished", never a mix.
+
 ## Troubleshooting
 
 | You see | Likely cause |

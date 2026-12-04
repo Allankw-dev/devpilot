@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Job cancellation, milestone C (2026-12-03)
+
+- Indexing, reviews and CI analyses share one row shape (status, owning `run_id`, heartbeat), so one
+  small module (`app/services/job_control.py`) cancels all three: a single conditional UPDATE that
+  only touches queued or running rows and clears `run_id`, plus `ensure_owned`, which a running
+  worker calls between steps. If the row is no longer its own it raises `JobCancelled` and writes
+  nothing. Nothing is revoked in Redis: a message that arrives later finds a cancelled row and does
+  nothing, which also fits at-least-once delivery.
+- The last check before saving results locks the row (`FOR UPDATE`), so a cancel cannot land between
+  "still mine" and "saved": the cancel either wins (nothing saved) or finds the job finished (409).
+  The `_finish` helpers now only change queued or running rows, so a late failure can no longer
+  overwrite a cancel or a finished result.
+- Written test-first: 58 tests (the same 19 rules for all three kinds of job, plus one index-only
+  race and one PostgreSQL-only lock test). Before trusting them I broke each safeguard on purpose
+  (8 cases) and 4 went unnoticed, so I added tests for those; then all 8 were caught.
+- Verified on PostgreSQL 16 with pgvector 0.6.0: all migrations apply to a fresh database,
+  `alembic check` shows no drift, the 0010 downgrade/upgrade round trip works, and the whole API
+  suite passes. The lock test fails when `FOR UPDATE` is removed.
+- Not done: Cancel buttons and the `cancelled` badge in the web app (next branch); cancelling a
+  Celery task that is mid-call to the AI provider (the result is discarded instead, so the tokens of
+  that one call are still spent); sync jobs and the Ask/chat requests are not cancellable.
+
 ## Design pass 3: shared controls and states (2026-12-03)
 
 - Followed the open items in `docs/DESIGN.md`. Added `components/ui/input.tsx` (Input, Textarea, Select,

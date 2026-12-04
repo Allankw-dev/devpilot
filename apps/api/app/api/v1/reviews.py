@@ -26,6 +26,7 @@ from app.schemas import (
     ReviewStart,
 )
 from app.services.audit import record_audit
+from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.review.pipeline import abort_review, request_review
 from app.services.review.review import SEVERITY_RANK
@@ -263,6 +264,42 @@ def start_review(
     db.commit()
     response.status_code = status.HTTP_202_ACCEPTED
     return queued
+
+
+@router.post("/orgs/{org_id}/pull-requests/{pr_id}/review/cancel", response_model=ReviewOut)
+def cancel_review(pr_id: uuid.UUID, ctx: MemberCtx, db: DbSession) -> ReviewOut:
+    """Stop the latest review of a pull request while it is queued or running. Whoever may start
+    one may stop one. Cancelling twice is fine; cancelling a finished review is a conflict."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    latest = db.scalars(
+        select(PullRequestReview)
+        .where(PullRequestReview.pr_id == pr.id)
+        .order_by(PullRequestReview.queued_at.desc())
+        .limit(1)
+    ).first()
+    outcome = (
+        cancel_job(db, PullRequestReview, PullRequestReview.id, latest.id)
+        if latest is not None
+        else "finished"
+    )
+    if latest is None or outcome == "finished":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "There is nothing to cancel: no review of this pull request is queued or running",
+        )
+    if outcome == "cancelled":
+        record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="review.cancelled",
+            target_type="pull_request",
+            target_id=pr.id,
+            details={"number": pr.number},
+        )
+        db.commit()
+    db.refresh(latest)
+    return _review_out(db, latest, pr)
 
 
 @router.patch("/orgs/{org_id}/review-findings/{finding_id}", response_model=FindingOut)

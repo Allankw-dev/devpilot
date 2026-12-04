@@ -23,6 +23,7 @@ from app.db.models import CiAnalysis, GithubInstallation, Repository, WorkflowRu
 from app.services.ci.analysis import JobInput, analyze_failure
 from app.services.ci.logs import build_excerpt
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
+from app.services.job_control import JobCancelled, ensure_owned
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -143,7 +144,11 @@ def _finish(
 ) -> None:
     db.execute(
         update(CiAnalysis)
-        .where(CiAnalysis.id == analysis_id, CiAnalysis.run_id == run_id)
+        .where(
+            CiAnalysis.id == analysis_id,
+            CiAnalysis.run_id == run_id,
+            CiAnalysis.status.in_(("queued", "running")),  # never undo a cancel or a result
+        )
         .values(
             status=status,
             error=error[:500] if error else None,
@@ -209,8 +214,9 @@ def run_analysis(
     *,
     final_attempt: bool = True,
 ) -> str:
-    """Run one analysis job. Returns "ready", "failed", "skipped" or "busy" (the job is marked
-    running by a worker that may be dead; try again after its heartbeat goes stale). A
+    """Run one analysis job. Returns "ready", "failed", "cancelled" (cancelled while running),
+    "skipped" (not ours, cancelled before it started, or already done) or "busy" (the job is
+    marked running by a worker that may be dead; try again after its heartbeat goes stale). A
     transient problem raises TransientCiError unless `final_attempt`."""
     with factory() as db:
         if not claim_analysis(db, analysis_id, run_id):
@@ -219,8 +225,12 @@ def run_analysis(
                 return "busy"
             return "skipped"
         try:
-            _analyze(db, github, get_llm, settings, analysis_id)
+            _analyze(db, github, get_llm, settings, analysis_id, run_id)
             return "ready"
+        except JobCancelled:
+            db.rollback()
+            logger.info("CI analysis %s was cancelled", analysis_id)
+            return "cancelled"
         except Exception as exc:
             db.rollback()
             problem = exc if isinstance(exc, CiFailed | TransientCiError) else classify(exc)
@@ -260,7 +270,12 @@ def _analyze(
     get_llm: Callable[[], LLMService],
     settings: Settings,
     analysis_id: uuid.UUID,
+    run_id: uuid.UUID,
 ) -> None:
+    def still_ours(*, lock: bool = False) -> None:
+        """Stop (JobCancelled) if this job was cancelled while we were working."""
+        ensure_owned(db, CiAnalysis, CiAnalysis.id, analysis_id, run_id, lock=lock)
+
     analysis = db.get(CiAnalysis, analysis_id)
     run = db.get(WorkflowRun, analysis.workflow_run_id) if analysis else None
     repo = db.get(Repository, run.repo_id) if run else None
@@ -315,6 +330,7 @@ def _analyze(
         inputs.append(JobInput(name, conclusion, steps, excerpt))
         analysis.heartbeat_at = datetime.now(UTC)
         db.commit()
+        still_ours()  # between log downloads
 
     if not any(j.excerpt is not None for j in inputs):
         why = "; ".join(f"{j.name}: {j.problem}" for j in inputs)
@@ -326,6 +342,7 @@ def _analyze(
             )
         raise CiFailed(f"No log could be read for this run ({why}).{hint}")
 
+    still_ours()  # before spending tokens
     result = analyze_failure(
         llm,
         repository=repo.full_name,
@@ -339,6 +356,7 @@ def _analyze(
         max_output_tokens=settings.ci_max_output_tokens,
     )
 
+    still_ours(lock=True)  # held until the commit below: a cancel can't land in between
     head = run.head_sha or ""
     analysis.status = "ready"
     analysis.head_sha = head if _SHA.match(head) else None

@@ -183,7 +183,7 @@ function AiCallsChart({ orgId, days }: { orgId: string; days: number }) {
     <Card>
       <CardHeader title="AI provider calls" description="Requests sent to the AI provider per day, retries included" />
       {usage.isPending ? (
-        <p className="px-4 py-10 text-sm text-muted-foreground">Loading…</p>
+        <LoadingState className="px-4 py-10">Loading…</LoadingState>
       ) : usage.isError ? (
         <ErrorState className="px-4 py-10">Couldn’t load AI usage.</ErrorState>
       ) : empty ? (

@@ -70,6 +70,14 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 | `REVIEW_MAX_FINDINGS` | 25 | findings kept per review |
 | `REVIEW_RATE_LIMIT_PER_MINUTE` | 5 | reviews one person can start a minute (see `docs/USAGE.md`) |
 
+## Cancelling
+
+`POST /api/v1/orgs/{org}/pull-requests/{pr}/review/cancel` stops the latest review of a pull request
+while it is queued or running (member and above; audited as `review.cancelled`). A queued review
+never starts. A running one stops before the AI call or, if the call is already under way, throws
+its result away instead of saving it. Cancelling twice answers 200, cancelling a finished review
+answers 409, and a cancelled review can be started again with **Review**.
+
 ## Troubleshooting
 
 | You see | Likely cause |
