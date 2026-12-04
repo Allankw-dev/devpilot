@@ -12,6 +12,7 @@ import { Input, Select } from "@/components/ui/input";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, orgApi, reviewApi, type PullRequestRow } from "@/lib/api";
 import { ago } from "@/lib/format";
+import { cancelErrorMessage } from "@/lib/cancel";
 import { accessToken } from "@/lib/supabase/token";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function reviewActionLabel(row: PullRequestRow): "Review" | "Retry" | "Re
   const r = row.review;
   if (!r) return "Review";
   if (r.status === "failed") return "Retry";
+  if (r.status === "cancelled") return "Review";
   return r.stale ? "Review again" : "Re-run";
 }
 
@@ -59,6 +61,11 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
       reviewApi.start(await accessToken(), orgId, v.row.id, v.force),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "pull-requests"] }),
   });
+  const cancel = useMutation({
+    mutationFn: async (row: PullRequestRow) => reviewApi.cancel(await accessToken(), orgId, row.id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "pull-requests"] }),
+  });
+  const cancelMessage = cancel.isError ? cancelErrorMessage(cancel.error) : null;
   const rows = list.data?.pages.flat() ?? [];
 
   return (
@@ -121,6 +128,8 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
         </p>
       )}
 
+      {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
+
       {rows.length > 0 && (
         <Card>
           <ul className="divide-y divide-border">
@@ -147,14 +156,26 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
                     </Link>
                   )}
                   {canReview && (
-                    <Button
-                      size="sm"
-                      variant={label === "Re-run" ? "outline" : "primary"}
-                      onClick={() => start.mutate({ row, force: label === "Re-run" })}
-                      disabled={active || (start.isPending && start.variables?.row.id === row.id)}
-                    >
-                      {active ? "Reviewing…" : label}
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant={label === "Re-run" ? "outline" : "primary"}
+                        onClick={() => start.mutate({ row, force: label === "Re-run" })}
+                        disabled={active || (start.isPending && start.variables?.row.id === row.id)}
+                      >
+                        {active ? "Reviewing…" : label}
+                      </Button>
+                      {active && (
+                        <Button
+                          size="sm"
+                          aria-label={`Cancel review of ${row.title}`}
+                          onClick={() => cancel.mutate(row)}
+                          disabled={cancel.isPending && cancel.variables?.id === row.id}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </>
                   )}
                 </li>
               );

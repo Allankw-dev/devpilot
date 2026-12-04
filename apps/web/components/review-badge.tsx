@@ -7,6 +7,7 @@ export function ReviewBadge({ row }: { row: PullRequestRow }) {
   if (r.status === "queued" || r.status === "running")
     return <span className="text-xs text-muted-foreground">{r.status === "queued" ? "Queued…" : "Reviewing…"}</span>;
   if (r.status === "failed") return <span className="text-xs text-danger">Review failed</span>;
+  if (r.status === "cancelled") return <span className="text-xs text-muted-foreground">Review cancelled</span>;
   return (
     <span className="text-xs">
       <span className={cn("font-semibold", r.risk === "high" && "text-danger", r.risk === "low" && "text-success")}>

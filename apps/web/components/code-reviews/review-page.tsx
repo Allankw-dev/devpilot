@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { reviewActionLabel } from "@/components/code-reviews/review-list";
 import { PageHeader } from "@/components/page-header";
+import { cancelErrorMessage } from "@/lib/cancel";
 import { ReviewBadge } from "@/components/review-badge";
 import { ReviewPanel } from "@/components/review-panel";
 import { useWorkspace } from "@/components/shell/workspace-provider";
@@ -38,6 +39,16 @@ export function ReviewPage({ prId }: { prId: string }) {
       void queryClient.invalidateQueries({ queryKey: ["org", orgId, "pull-requests"] });
     },
   });
+
+  const cancel = useMutation({
+    mutationFn: async () => reviewApi.cancel(await accessToken(), orgId, prId),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "pull-request", prId] });
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "review", prId] });
+      void queryClient.invalidateQueries({ queryKey: ["org", orgId, "pull-requests"] });
+    },
+  });
+  const cancelMessage = cancel.isError ? cancelErrorMessage(cancel.error) : null;
 
   const back = (
     <Link href="/code-reviews" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -84,9 +95,16 @@ export function ReviewPage({ prId }: { prId: string }) {
               Open on GitHub
             </a>
             {canReview && (
-              <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
-                {active ? "Reviewing…" : label}
-              </Button>
+              <>
+                <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
+                  {active ? "Reviewing…" : label}
+                </Button>
+                {active && (
+                  <Button size="sm" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                    Cancel
+                  </Button>
+                )}
+              </>
             )}
           </>
         }
@@ -94,6 +112,7 @@ export function ReviewPage({ prId }: { prId: string }) {
       {start.isError && (
         <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the review."}</ErrorState>
       )}
+      {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
       <Card>
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">AI review</h2>

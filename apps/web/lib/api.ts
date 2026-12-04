@@ -101,7 +101,10 @@ export interface GithubStatus {
 
 export type CiState = "passing" | "failing" | "running" | "other" | "none";
 
-export type IndexStatus = "none" | "queued" | "running" | "ready" | "failed";
+/** How far a background job (index, review, CI analysis) has got. */
+export type JobStatus = "queued" | "running" | "ready" | "failed" | "cancelled";
+
+export type IndexStatus = "none" | JobStatus;
 
 export interface RepoIndex {
   status: IndexStatus;
@@ -272,6 +275,8 @@ export interface AskResult {
 export const codeApi = {
   startIndex: (token: string, orgId: string, repoId: string) =>
     authed<RepoIndex>(`/orgs/${orgId}/repos/${repoId}/index`, token, { method: "POST" }),
+  cancelIndex: (token: string, orgId: string, repoId: string) =>
+    authed<RepoIndex>(`/orgs/${orgId}/repos/${repoId}/index/cancel`, token, { method: "POST" }),
   ask: (token: string, orgId: string, body: { question: string; repository_id?: string }) =>
     authed<AskResult>(`/orgs/${orgId}/ask`, token, { method: "POST", body: JSON.stringify(body) }),
   search: (token: string, orgId: string, body: { query: string; repository_id?: string }) =>
@@ -302,7 +307,7 @@ export interface Finding {
 
 export interface ReviewBrief {
   id: string;
-  status: "queued" | "running" | "ready" | "failed";
+  status: JobStatus;
   risk: "low" | "medium" | "high" | null;
   open_findings: number;
   serious_findings: number; // open critical or high
@@ -329,7 +334,7 @@ export interface PullRequestRow {
 export interface Review {
   id: string;
   pull_request_id: string;
-  status: "queued" | "running" | "ready" | "failed";
+  status: JobStatus;
   risk: "low" | "medium" | "high" | null;
   summary: string | null;
   notes: string | null; // what was and was not reviewed
@@ -376,6 +381,8 @@ export const reviewApi = {
       method: "POST",
       body: JSON.stringify({ force }),
     }),
+  cancel: (token: string, orgId: string, prId: string) =>
+    authed<Review>(`/orgs/${orgId}/pull-requests/${prId}/review/cancel`, token, { method: "POST" }),
   setFinding: (token: string, orgId: string, findingId: string, status: "open" | "dismissed") =>
     authed<Finding>(`/orgs/${orgId}/review-findings/${findingId}`, token, {
       method: "PATCH",
@@ -397,7 +404,7 @@ export type CiCategory =
 
 export interface CiAnalysisBrief {
   id: string;
-  status: "queued" | "running" | "ready" | "failed";
+  status: JobStatus;
   category: CiCategory | null;
   confidence: "high" | "medium" | "low" | null;
   finished_at: string | null;
@@ -424,7 +431,7 @@ export interface CiRunRow {
 export interface CiAnalysis {
   id: string;
   run_id: string;
-  status: "queued" | "running" | "ready" | "failed";
+  status: JobStatus;
   summary: string | null;
   category: CiCategory | null;
   confidence: "high" | "medium" | "low" | null;
@@ -446,6 +453,8 @@ export interface CiAnalysis {
 }
 
 export const ciApi = {
+  cancel: (token: string, orgId: string, runId: string) =>
+    authed<CiAnalysis>(`/orgs/${orgId}/ci-runs/${runId}/analysis/cancel`, token, { method: "POST" }),
   list: (token: string, orgId: string, state: "failed" | "all", opts: PageOptions = {}) =>
     authed<CiRunRow[]>(`/orgs/${orgId}/ci-runs${query({ state, ...opts })}`, token),
   run: (token: string, orgId: string, runId: string) =>
@@ -492,7 +501,7 @@ export interface DashboardData {
     repository: string;
     number: number;
     title: string;
-    status: "queued" | "running" | "ready" | "failed";
+    status: JobStatus;
     open_findings: number;
     serious_findings: number;
     finished_at: string | null;
@@ -505,7 +514,7 @@ export interface DashboardData {
     conclusion: string | null;
     html_url: string | null;
     updated_at: string | null;
-    analysis_status: "queued" | "running" | "ready" | "failed" | null;
+    analysis_status: JobStatus | null;
   }[];
   open_issues: {
     id: string;

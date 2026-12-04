@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Web: **Cancel** buttons for queued or running indexes, reviews and CI analyses (members and above), and a
+  "cancelled" status everywhere a job status is shown. A status the web does not know yet is now shown by
+  name instead of breaking the page.
 - Cancel queued or running background jobs: `POST .../repos/{repo}/index/cancel`,
   `.../pull-requests/{pr}/review/cancel` and `.../ci-runs/{run}/analysis/cancel`. Member role, audited,
   idempotent (cancelling twice is fine, cancelling a finished job answers 409). A cancelled job is

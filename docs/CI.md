@@ -75,7 +75,8 @@ Logs are **not stored**. Only the short quotes that back the answer are kept.
 is queued or running (member and above; audited as `ci_analysis.cancelled`). A queued analysis never
 starts. A running one stops between log downloads or before the AI call and, if the call is already
 under way, throws its result away instead of saving it. Cancelling twice answers 200, cancelling a
-finished analysis answers 409, and a cancelled analysis can be started again with **Analyze**.
+finished analysis answers 409, and a cancelled analysis can be started again with **Analyze**. In the app, **Cancel** appears next to
+"Analyzing…" in the list and on the run page, for members and above.
 
 ## Troubleshooting
 

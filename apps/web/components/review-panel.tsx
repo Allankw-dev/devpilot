@@ -143,6 +143,9 @@ export function ReviewPanel({
       </p>
     );
   }
+  if (data.status === "cancelled") {
+    return <p className="px-4 py-3 text-sm text-muted-foreground">This review was cancelled.</p>;
+  }
   if (data.status === "failed") {
     return (
       <ErrorState className="px-4 py-3">The review failed: {data.error ?? "unknown error"}</ErrorState>

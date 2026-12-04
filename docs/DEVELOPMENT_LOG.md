@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Cancel buttons in the web app (2026-12-03)
+
+- Cancel buttons for a queued or running index (repository overview), review and CI analysis (list and
+  detail pages), for members and above, using the new API routes. A job cancelled from elsewhere is
+  shown as "cancelled" with a plain way to start again; the result panels say it was cancelled instead of
+  showing an empty result; the dashboard no longer calls a cancelled review "in progress".
+- A found risk, fixed: `IndexCell` looked its status up in a fixed table, so the first `cancelled` from the
+  API would have thrown and broken the page. It now shows an unknown status by name. This is why the web PR
+  should merge soon after the API PR.
+- A 409 on cancel (the job had just finished) is not shown as an error; the list refreshes and shows how it
+  ended. Other failures are shown.
+- Written test-first (27 new tests); then 7 deliberate breaks of the code, all caught. Looked at the index cell
+  in every state, light and dark, in headless Chromium with a temporary preview page (not committed).
+- Verified: ESLint and `tsc` clean, 295 web tests pass, production build passes, `npm audit --omit=dev` 0.
+- Not verified: the list and page buttons in a browser with real data (they use the shared Button and are
+  covered by tests only); the end-to-end flow against a running API and worker.
+
 ## Job cancellation, milestone C (2026-12-03)
 
 - Indexing, reviews and CI analyses share one row shape (status, owning `run_id`, heartbeat), so one

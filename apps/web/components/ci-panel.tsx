@@ -38,6 +38,9 @@ export function CiPanel({ orgId, run }: { orgId: string; run: CiRunRow }) {
       </p>
     );
   }
+  if (data.status === "cancelled") {
+    return <p className="px-4 py-3 text-sm text-muted-foreground">This analysis was cancelled.</p>;
+  }
   if (data.status === "failed") {
     return (
       <ErrorState className="px-4 py-3">The analysis failed: {data.error ?? "unknown error"}</ErrorState>
