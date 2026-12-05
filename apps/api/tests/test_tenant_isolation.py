@@ -6,8 +6,10 @@ organization's rows. They run as an unprivileged role (a superuser skips row-lev
 they need PostgreSQL (`TEST_DATABASE_URL`) and a database user allowed to create that role.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -110,6 +112,72 @@ def test_health_says_whether_isolation_is_enforced(engine: Engine, rls_enforced:
     else:
         expected = "enforced" if rls_enforced else "not_enforced"
     assert body["row_level_security"] == expected
+
+
+# ---------- the Docker setup that makes the unprivileged role the default ----------
+
+REPO = Path(__file__).resolve().parents[3]
+ROLE_SCRIPT = REPO / "infra" / "db" / "init" / "01-app-role.sql"
+
+
+def test_docker_creates_the_role_the_env_example_asks_for() -> None:
+    """If these three drift apart, a fresh install breaks, so one test ties them together."""
+    script = ROLE_SCRIPT.read_text()
+    compose = (REPO / "docker-compose.yml").read_text()
+    env_example = (REPO / ".env.example").read_text()
+    role = re.search(r"^DATABASE_ROLE=(\w+)\s*$", env_example, re.M)
+    assert role, ".env.example should set DATABASE_ROLE (not leave it commented out)"
+    assert f"CREATE ROLE {role.group(1)} " in script
+    assert "NOSUPERUSER" in script and "NOBYPASSRLS" in script
+    assert "./infra/db/init:/docker-entrypoint-initdb.d" in compose
+
+
+@needs_rls
+def test_the_role_script_can_run_twice_and_gives_the_app_role_what_it_needs(
+    admin_engine: Engine, rls_enforced: bool
+) -> None:
+    if not rls_enforced:
+        pytest.skip("the database user cannot create roles")
+    sql = ROLE_SCRIPT.read_text()
+    with admin_engine.begin() as conn:
+        # Default privileges outlive the tables in a database, so start from none: otherwise a
+        # leftover from an earlier run would make this pass even if the script stopped granting them.
+        conn.exec_driver_sql(
+            "DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'devpilot_app') THEN "
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM devpilot_app; "
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM devpilot_app; "
+            "END IF; END $$"
+        )
+        conn.exec_driver_sql(sql)
+        conn.exec_driver_sql(sql)  # Docker runs it once, but people will run it by hand too
+        privileged = conn.execute(
+            text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'devpilot_app'")
+        ).scalar()
+        assert privileged is False
+
+        def can(table: str, action: str) -> bool:
+            return bool(
+                conn.execute(
+                    text("SELECT has_table_privilege('devpilot_app', :t, :a)"),
+                    {"t": table, "a": action},
+                ).scalar()
+            )
+
+        assert can("conversations", "INSERT") and can("conversations", "DELETE")
+        conn.exec_driver_sql("CREATE TABLE zz_created_later (id int)")  # as a later migration would
+        assert can("zz_created_later", "SELECT") and can("zz_created_later", "INSERT")
+        conn.exec_driver_sql("DROP TABLE zz_created_later")
+
+
+@needs_rls
+def test_a_missing_database_role_fails_with_a_message_that_says_what_to_do(
+    admin_engine: Engine,
+) -> None:
+    broken = create_engine(admin_engine.url)
+    _run_as_role(broken, "devpilot_no_such_role")
+    with pytest.raises(RuntimeError, match=r"DATABASE_ROLE.*devpilot_no_such_role.*SELF_HOSTING"):
+        broken.connect()
+    broken.dispose()
 
 
 # ---------- two organizations' worth of data ----------

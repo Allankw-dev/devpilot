@@ -56,8 +56,16 @@ def _run_as_role(engine: Engine, role: str) -> None:
 
     @event.listens_for(engine, "connect")
     def _set_role(dbapi_connection: Any, _record: Any) -> None:
-        dbapi_connection.execute(f'SET ROLE "{role}"')
-        dbapi_connection.commit()
+        try:
+            dbapi_connection.execute(f'SET ROLE "{role}"')
+            dbapi_connection.commit()
+        except Exception as exc:
+            dbapi_connection.rollback()
+            raise RuntimeError(
+                f"DATABASE_ROLE is set to '{role}', but the database would not switch to it "
+                "(the role does not exist, or the login user may not use it). Create it as in "
+                "docs/SELF_HOSTING.md step 6, or remove DATABASE_ROLE from .env and restart."
+            ) from exc
 
 
 def get_session_factory() -> sessionmaker[Session]:
