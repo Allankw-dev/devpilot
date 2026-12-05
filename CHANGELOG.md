@@ -9,6 +9,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- New Docker installs run the API as an unprivileged database role by default: the database container
+  creates `devpilot_app` on first start (`infra/db/init/01-app-role.sql`) and `.env.example` sets
+  `DATABASE_ROLE`, so row-level security is enforced out of the box. An existing database adds the role
+  with one command (`docs/SELF_HOSTING.md` step 6). A missing role now fails with a message that says
+  what to do.
 - Tenant isolation enforced by PostgreSQL itself (row-level security, migration 0011): 21
   organization-owned tables, so a route that forgets its organization filter cannot leak another
   organization's data. It applies when the API connects as an unprivileged role: set `DATABASE_ROLE`

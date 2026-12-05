@@ -113,8 +113,9 @@ a user up before any organization is known), `webhook_deliveries` and `rate_coun
 organization data). A test fails when a table is added without deciding which list it belongs to.
 
 **It only works if the API connects as an unprivileged role.** PostgreSQL skips every policy for a
-superuser and for a role with `BYPASSRLS`, and the stock Docker image's user is a superuser. Set
-`DATABASE_ROLE` to an unprivileged role (see [`SELF_HOSTING.md`](SELF_HOSTING.md) step 6). Then check:
+superuser and for a role with `BYPASSRLS`, and the stock Docker image's user is a superuser. The
+Docker setup now creates one (`devpilot_app`) on first start and `.env.example` sets `DATABASE_ROLE` to it;
+for an existing database see [`SELF_HOSTING.md`](SELF_HOSTING.md) step 6. Then check:
 `/api/v1/health` shows `row_level_security`: `enforced`, `not_enforced` (the policies exist but this
 connection skips them, or the migration has not run) or `not_applicable` (not PostgreSQL).
 

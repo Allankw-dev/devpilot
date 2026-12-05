@@ -42,7 +42,8 @@ clash with other tools:
 | PostgreSQL | 15433 |
 | Redis | 6380 |
 
-Check both are healthy: `docker compose ps` should show `healthy` for `db` and `redis`.
+Check both are healthy: `docker compose ps` should show `healthy` for `db` and `redis`. The first start
+of the database also creates an unprivileged role the API runs as (step 6).
 
 ## 2. Fill in `.env`
 
@@ -110,28 +111,29 @@ Open <http://localhost:3001>.
 4. On **Integrations**, click **Test AI connection** (admins only). It sends one tiny prompt.
 5. On **Repositories**, index one, then ask a question on **Assistant**.
 
-## 6. Turn on database-enforced tenant isolation (recommended)
+## 6. Database-enforced tenant isolation
 
-DevPilot can have PostgreSQL itself refuse to show one organization's rows to another (see
-[`SECURITY.md`](SECURITY.md)). The stock Docker database user is a superuser, which skips that, so make
-the API act as an unprivileged role. Run this once, after `alembic upgrade head`:
+DevPilot has PostgreSQL itself refuse to show one organization's rows to another (see
+[`SECURITY.md`](SECURITY.md)). That only works if the API connects as an unprivileged role, because
+PostgreSQL skips these rules for a superuser, which is what the Docker image's database user is.
+
+**A new install needs nothing.** The first time `docker compose up -d` creates the database, it runs
+`infra/db/init/01-app-role.sql`, which creates the role `devpilot_app`, and `.env.example` already sets
+`DATABASE_ROLE=devpilot_app`. Check it: <http://localhost:8001/api/v1/health> should show
+`"row_level_security": "enforced"`.
+
+**A database that already existed** (created before this was added) did not run that script, because
+Docker only runs it on an empty volume. Add the role by hand, once, after `alembic upgrade head`:
 
 ```powershell
-@"
-CREATE ROLE devpilot_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
-GRANT USAGE ON SCHEMA public TO devpilot_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO devpilot_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO devpilot_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE devpilot IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO devpilot_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE devpilot IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO devpilot_app;
-GRANT devpilot_app TO devpilot;
-"@ | docker compose exec -T db psql -U devpilot -d devpilot
+Get-Content infra\db\init\01-app-role.sql | docker compose exec -T db psql -U devpilot -d devpilot
 ```
 
-Then add `DATABASE_ROLE=devpilot_app` to `.env` and restart the API **and the worker**. Migrations keep
-running as the login user. Check that it took effect: <http://localhost:8001/api/v1/health> should show
-`"row_level_security": "enforced"`. On a managed database, use your own login user in place of
-`devpilot` in the `ALTER DEFAULT PRIVILEGES` lines (the user that runs the migrations).
+Then add `DATABASE_ROLE=devpilot_app` to your `.env` and restart the API **and the worker**. The script
+is safe to run again. Migrations keep running as the login user. On a managed database, run the script
+as the user that runs your migrations.
+
+To turn it off, remove `DATABASE_ROLE` and restart; the API then behaves as it did before.
 
 ## What leaves your machine
 
@@ -164,6 +166,7 @@ Restart the API, the worker and the web app. Read the newest entries of
 
 | You see | Likely cause |
 |---|---|
+| Every request fails and the log says `DATABASE_ROLE is set to ... but the database would not switch to it` | your database was created before the role existed: run the command in step 6, or remove `DATABASE_ROLE` from `.env` |
 | API can't connect to the database | `docker compose ps`; the database is on port **15433**, so make sure `DATABASE_URL` in `.env` says 15433 |
 | 503 "Authentication is not configured" | `SUPABASE_URL` is empty; set it and restart the API |
 | Sign-in page loads but nothing works | `apps\web\.env.local` is missing, or was changed after `npm run dev` started: restart it |

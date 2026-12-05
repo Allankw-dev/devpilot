@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Unprivileged database role by default in Docker (2026-12-03)
+
+- The Docker database container now runs `infra/db/init/01-app-role.sql` on first start (an empty volume):
+  it creates `devpilot_app` (no login, not a superuser, no BYPASSRLS), grants it the tables and sequences
+  that exist, and sets default privileges so tables the migrations create later are usable too.
+  `.env.example` sets `DATABASE_ROLE=devpilot_app`, so a new install is enforced without a step.
+- An existing database does not rerun init scripts, so the same file doubles as the one-line recipe in
+  `docs/SELF_HOSTING.md` step 6 (it is safe to run again). A missing role would otherwise show up as
+  unexplained 500s, so the switch now fails with a message that names `DATABASE_ROLE` and the doc step.
+- Written test-first. A test ties the script, the compose mount and `.env.example` together (a fresh
+  install breaks if they drift), a PostgreSQL test runs the script twice and checks the role's rights,
+  including on a table created afterwards, and one checks the missing-role message. 5 deliberate breaks
+  of the script, mount, env default and message: the first run missed one (default privileges outlive the
+  tables, so an earlier run made the test pass for free); the test now resets them first and all 5 are caught.
+- Simulated a first start on a brand-new PostgreSQL 16 cluster (UTF-8, as the real image creates): init
+  script as the entrypoint would run it, `alembic upgrade head`, then the API with `DATABASE_ROLE`: it acts
+  as `devpilot_app`, reports `enforced`, a session with no identity sees 0 organizations and the same
+  session as its user sees 1.
+- Not verified: an actual `docker compose up` (no Docker in this environment). `.gitattributes` now pins
+  `infra/db/init/*.sql` to LF line endings so a Windows checkout cannot hand the Linux container a CRLF copy;
+  I did not test a CRLF copy, so that is a precaution, not a proven failure.
+
 ## Row-level security (2026-12-03)
 
 - Added database-enforced tenant isolation (`app/db/tenancy.py`, migration 0011). One policy per table on
