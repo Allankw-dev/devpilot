@@ -22,6 +22,11 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     engine = create_engine(get_settings().database_url)
     with engine.connect() as connection:
+        if connection.dialect.name == "postgresql":
+            # Migrations act across organizations. Without this, FORCE ROW LEVEL SECURITY would
+            # make a data migration see no rows. (Session-level, on this migration connection only.)
+            connection.exec_driver_sql("SELECT set_config('app.system', 'on', false)")
+            connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()

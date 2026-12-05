@@ -21,6 +21,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import TokenVerifier, get_token_verifier
 from app.db import models  # noqa: F401
 from app.db.session import Base, get_db
+from app.db.tenancy import apply_rls
 from app.main import app
 from app.services.github.client import GitHubClient
 from tests.github_helpers import (
@@ -37,11 +38,81 @@ AUDIENCE = "authenticated"
 
 ON_POSTGRES = os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql")
 
+# On PostgreSQL the whole suite runs as this role: a plain, unprivileged role, so row-level security
+# is really enforced (a superuser skips it, which would make every isolation test pass for free).
+RLS_TEST_ROLE = "devpilot_rls_test"
+
+
+def _make_rls_role(admin: Engine) -> bool:
+    """Create the unprivileged role the suite runs as. False if the database user can't (it needs
+    to be a superuser), in which case the suite runs unrestricted and the isolation tests skip."""
+    try:
+        with admin.begin() as conn:
+            conn.execute(text(f"DROP OWNED BY {RLS_TEST_ROLE}")) if _role_exists(conn) else None
+            conn.execute(text(f"DROP ROLE IF EXISTS {RLS_TEST_ROLE}"))
+            conn.execute(text(f"CREATE ROLE {RLS_TEST_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS"))
+            conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {RLS_TEST_ROLE}"))
+        return True
+    except Exception:
+        return False
+
+
+def _drop_all_cascade(admin: Engine) -> None:
+    """drop_all can't drop a table that another table's row-level-security policy refers to."""
+    with admin.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table.name}" CASCADE'))
+
+
+def _role_exists(conn: Any) -> bool:
+    return bool(conn.execute(text(f"SELECT 1 FROM pg_roles WHERE rolname = '{RLS_TEST_ROLE}'")).scalar())
+
 
 @pytest.fixture
-def engine() -> Iterator[Engine]:
+def admin_engine() -> Iterator[Engine | None]:
+    """A connection with full rights (to build and tear down the schema), on PostgreSQL only."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        yield None
+        return
+    admin = create_engine(url)
+    with admin.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    yield admin
+    admin.dispose()
+
+
+@pytest.fixture
+def rls_enforced(engine: Engine) -> bool:
+    return engine.dialect.name == "postgresql" and bool(getattr(engine, "_rls_enforced", False))
+
+
+@pytest.fixture
+def engine(admin_engine: Engine | None) -> Iterator[Engine]:
     """SQLite in memory by default; set TEST_DATABASE_URL to run the suite on Postgres."""
     url = os.environ.get("TEST_DATABASE_URL")
+    if url and admin_engine is not None:
+        _drop_all_cascade(admin_engine)
+        Base.metadata.create_all(admin_engine)
+        enforced = _make_rls_role(admin_engine)
+        if enforced:
+            with admin_engine.begin() as conn:
+                apply_rls(conn)
+                conn.execute(text(f"GRANT ALL ON ALL TABLES IN SCHEMA public TO {RLS_TEST_ROLE}"))
+                conn.execute(text(f"GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO {RLS_TEST_ROLE}"))
+        eng = create_engine(url)
+        if enforced:
+
+            @event.listens_for(eng, "connect")
+            def _as_unprivileged(dbapi_conn: Any, _: Any) -> None:
+                dbapi_conn.execute(f"SET ROLE {RLS_TEST_ROLE}")
+                dbapi_conn.commit()
+
+        eng._rls_enforced = enforced  # type: ignore[attr-defined]
+        yield eng
+        eng.dispose()
+        _drop_all_cascade(admin_engine)
+        return
     if url:
         eng = create_engine(url)
     else:
@@ -53,9 +124,6 @@ def engine() -> Iterator[Engine]:
         def _fk_on(dbapi_conn: Any, _: Any) -> None:
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
-    if eng.dialect.name == "postgresql":  # the embedding column needs pgvector
-        with eng.begin() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.drop_all(eng)
     Base.metadata.create_all(eng)
     yield eng
@@ -65,7 +133,8 @@ def engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def db(engine: Engine) -> Iterator[Session]:
-    with sessionmaker(bind=engine, expire_on_commit=False)() as session:
+    """A session as a background worker has it: it sees every organization (system mode)."""
+    with sessionmaker(bind=engine, expire_on_commit=False, info={"system": True})() as session:
         yield session
 
 
@@ -170,18 +239,26 @@ def gh_client(gh_settings: Settings, fake_github: FakeGitHub) -> GitHubClient:
 
 @pytest.fixture
 def session_factory(engine: Engine) -> sessionmaker[Session]:
+    """What background work and webhooks use (system mode). Requests get plain sessions below."""
+    return sessionmaker(bind=engine, expire_on_commit=False, info={"system": True})
+
+
+@pytest.fixture
+def request_session_factory(engine: Engine) -> sessionmaker[Session]:
+    """What a web request gets: no organization or user until the request establishes one."""
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 
 @pytest.fixture
 def client(
     session_factory: sessionmaker[Session],
+    request_session_factory: sessionmaker[Session],
     verifier: TokenVerifier,
     gh_settings: Settings,
     gh_client: GitHubClient,
 ) -> Iterator[TestClient]:
     def _get_db() -> Iterator[Session]:
-        with session_factory() as session:
+        with request_session_factory() as session:
             yield session
 
     app.dependency_overrides[get_db] = _get_db

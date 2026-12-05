@@ -110,6 +110,29 @@ Open <http://localhost:3001>.
 4. On **Integrations**, click **Test AI connection** (admins only). It sends one tiny prompt.
 5. On **Repositories**, index one, then ask a question on **Assistant**.
 
+## 6. Turn on database-enforced tenant isolation (recommended)
+
+DevPilot can have PostgreSQL itself refuse to show one organization's rows to another (see
+[`SECURITY.md`](SECURITY.md)). The stock Docker database user is a superuser, which skips that, so make
+the API act as an unprivileged role. Run this once, after `alembic upgrade head`:
+
+```powershell
+@"
+CREATE ROLE devpilot_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO devpilot_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO devpilot_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO devpilot_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE devpilot IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO devpilot_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE devpilot IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO devpilot_app;
+GRANT devpilot_app TO devpilot;
+"@ | docker compose exec -T db psql -U devpilot -d devpilot
+```
+
+Then add `DATABASE_ROLE=devpilot_app` to `.env` and restart the API **and the worker**. Migrations keep
+running as the login user. Check that it took effect: <http://localhost:8001/api/v1/health> should show
+`"row_level_security": "enforced"`. On a managed database, use your own login user in place of
+`devpilot` in the `ALTER DEFAULT PRIVILEGES` lines (the user that runs the migrations).
+
 ## What leaves your machine
 
 DevPilot never sends code anywhere you didn't configure.

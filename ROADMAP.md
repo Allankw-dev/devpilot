@@ -18,7 +18,8 @@ and roles. GitHub access is read-only.
   concurrent requests can't get past, with an optional daily cap per workspace.
 - Security basics, part 3: cancelling jobs is done in the API (the web buttons are next), and enforcing the
   web Content-Security-Policy once it has been checked in a browser.
-- PostgreSQL row-level security as a second layer behind the existing organization checks.
+- Row-level security is in (enforced when the API runs as an unprivileged role); next: a safer Docker default
+  role and, later, per-organization context for background jobs.
 - Dockerfiles for the API and web app, and a documented production deployment.
 
 ## Next: more of the product

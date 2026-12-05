@@ -90,6 +90,47 @@ curl.exe -I http://localhost:3001/login
 The first shows the security headers and a generated `x-request-id`; the second shows your own id
 echoed back; the third shows the web app's headers (no `X-Frame-Options` in development).
 
+## Tenant isolation in the database (row-level security)
+
+The API already scopes every query to the caller's organization. Row-level security is a second lock
+in PostgreSQL itself: even if a route forgets its `WHERE org_id = ...` or mixes up an id, the
+database refuses to show or change another organization's rows. The code is `app/db/tenancy.py`,
+turned on by migration `0011`.
+
+**How it works.** A request tells the database who it acts for with three settings that last for one
+transaction: the organization (`app.org_id`, set once membership is verified), the user
+(`app.user_id`, so someone can list their own organizations) and `app.system` (background jobs,
+webhooks and migrations, which act across organizations). Each protected table has one policy that
+compares its rows to those settings. A setting nobody set reads as NULL, so a request that forgot to
+say who it is sees nothing. Tables without their own `org_id` (a review finding, a code chunk) are
+visible only if their parent is: finding, review, pull request, repository, installation,
+organization.
+
+**What it protects.** 21 tables: everything that holds organization data, including repositories,
+pull requests, reviews, code chunks, CI analyses, conversations, memberships, teams, audit logs and
+AI usage. Three tables are exempt on purpose and say why in `EXEMPT_TABLES`: `users` (sign-in looks
+a user up before any organization is known), `webhook_deliveries` and `rate_counters` (no
+organization data). A test fails when a table is added without deciding which list it belongs to.
+
+**It only works if the API connects as an unprivileged role.** PostgreSQL skips every policy for a
+superuser and for a role with `BYPASSRLS`, and the stock Docker image's user is a superuser. Set
+`DATABASE_ROLE` to an unprivileged role (see [`SELF_HOSTING.md`](SELF_HOSTING.md) step 6). Then check:
+`/api/v1/health` shows `row_level_security`: `enforced`, `not_enforced` (the policies exist but this
+connection skips them, or the migration has not run) or `not_applicable` (not PostgreSQL).
+
+**What it does not do.**
+
+- It is not a defense against SQL injection or a stolen database login: anyone who can run
+  arbitrary SQL can also set the settings. It defends against application bugs.
+- Background jobs, webhooks and migrations run in system mode, so for them the code's own scoping
+  is the only lock.
+- Cross-organization facts cannot be looked up from a request any more. Where the code needed one,
+  it now lets a unique index decide (an organization address, a GitHub installation already
+  connected elsewhere).
+- Measured cost: on 24,000 synthetic code chunks with the HNSW index, the retrieval query took a
+  median of about 2 ms with and without the policies, and still used the index. That is one machine
+  and a small dataset, not a load test.
+
 ## Known limitations
 
 - The web CSP is report-only and allows inline scripts (above).
@@ -97,7 +138,7 @@ echoed back; the third shows the web app's headers (no `X-Frame-Options` in deve
   not limit sign-in attempts (sign-in happens at Supabase).
 - The AI usage limits use fixed windows (up to twice the limit across a boundary), and the workspace
   cap counts requests, not model calls.
-- Organization isolation is enforced in application code only; there is no PostgreSQL row-level security.
+- Row-level security applies only if the API connects as an unprivileged database role (`DATABASE_ROLE`); a superuser skips it (above). Jobs and webhooks run in system mode.
 - The audit log is not tamper-proof (someone with database access can change it), has no retention
   setting and no export, and records job requests when accepted, not when they finish.
 - Only a connection timeout exists on the database; there is no statement timeout.

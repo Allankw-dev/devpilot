@@ -11,8 +11,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 855 passed, 16 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
-| API on PostgreSQL 16 + pgvector | 869 passed, 2 skipped (run 2026-12-03 on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker; includes the concurrent-limit and cancel-versus-save lock tests); `alembic upgrade head` on a fresh database, `alembic check` and a 0010 downgrade/upgrade round trip pass |
+| API on SQLite | 866 passed, 25 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
+| API on PostgreSQL 16 + pgvector | 889 passed, 2 skipped (run 2026-12-03 on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check` and 0010 and 0011 downgrade/upgrade round trips pass |
 | Web (Vitest) | 295 passed in 37 files (re-run 2026-12-03) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -43,7 +43,10 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] Playwright end-to-end tests
 - [x] Team page: members, roles (with the same rules the server enforces), teams, leave workspace
 - [ ] Invitations: you can only add people who have already signed in once
-- [ ] PostgreSQL row-level security (tenant isolation is enforced in code and tested)
+- [x] PostgreSQL row-level security: 21 organization-owned tables (migration 0011), enforced when the API
+      connects as an unprivileged role (`DATABASE_ROLE`); `/health` reports whether it is enforced
+- [ ] Row-level security for background jobs and webhooks (they run in system mode, protected by the code's
+      own scoping), and a `DATABASE_ROLE` default in the Docker setup (the stock user is a superuser)
 - [ ] Docker images for the API and web app
 - [x] AI provider fallback (Copilot-written, merged on main): Groq/OpenRouter through an OpenAI-compatible
       provider, used when the main provider's quota is spent
@@ -126,7 +129,7 @@ Milestones A and B, with tests:
 - [x] Cancel buttons and the `cancelled` status in the web app (repository overview, code reviews, CI/CD; members and above)
 - [ ] Audit log retention and export; audit entries for the rest of the write routes as they appear
 - [ ] Limits for indexing (embedding calls) and a provider-wide concurrency limit
-- [ ] PostgreSQL row-level security, statement timeouts, rate limits beyond the AI features (later)
+- [ ] Statement timeouts, rate limits beyond the AI features (later)
 - [ ] Metrics, tracing, queue-depth and worker health, Sentry, dependency scanning in CI
 
 ## Open source and community: partly done

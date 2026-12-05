@@ -14,6 +14,7 @@ from app.core.roles import Role, at_least
 from app.core.security import AuthError, AuthUnavailable, TokenVerifier, get_token_verifier
 from app.db.models import Membership, Organization, User
 from app.db.session import get_db, get_session_factory
+from app.db.tenancy import set_org, set_user
 from app.jobs.dispatch import Jobs
 from app.services.github.client import GitHubClient
 from app.services.indexing.retrieval import Retriever, search_hits
@@ -46,7 +47,9 @@ def get_current_user(
     except AuthError as exc:
         unauthorized.detail = str(exc)
         raise unauthorized from exc
-    return sync_user(db, claims)
+    user = sync_user(db, claims)
+    set_user(db, user.id)
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -72,6 +75,7 @@ def get_org_context(org_id: uuid.UUID, user: CurrentUser, db: DbSession) -> OrgC
     ).first()
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found")
+    set_org(db, org_id)  # membership is verified: from here the database shows only this org
     return OrgContext(org=row[0], membership=row[1], user=user)
 
 

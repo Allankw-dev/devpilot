@@ -9,6 +9,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Tenant isolation enforced by PostgreSQL itself (row-level security, migration 0011): 21
+  organization-owned tables, so a route that forgets its organization filter cannot leak another
+  organization's data. It applies when the API connects as an unprivileged role: set `DATABASE_ROLE`
+  (setup in `docs/SELF_HOSTING.md`). `/health` now reports `row_level_security`.
 - Web: **Cancel** buttons for queued or running indexes, reviews and CI analyses (members and above), and a
   "cancelled" status everywhere a job status is shown. A status the web does not know yet is now shown by
   name instead of breaking the page.
