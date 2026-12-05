@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -19,6 +20,7 @@ from app.api.deps import (
 from app.core.config import Settings, get_settings
 from app.core.roles import Role, at_least
 from app.db.models import GithubConnectRequest, GithubInstallation, Membership
+from app.db.tenancy import set_org
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
     ClaimRequest,
@@ -140,6 +142,8 @@ def claim_installation(
     membership = db.get(Membership, (pending.org_id, user.id))
     if membership is None or not at_least(Role(membership.role), Role.admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Requires admin role")
+    # This user is an admin of that organization: from here the database shows only its rows.
+    set_org(db, pending.org_id)
 
     # 2. Prove this user can access the installation they are claiming.
     try:
@@ -165,7 +169,10 @@ def claim_installation(
             "GitHub did not accept the authorization. Start again from your organization page.",
         ) from exc
 
-    # 3. Link it (one GitHub installation belongs to exactly one organization).
+    # 3. Link it. One GitHub installation belongs to exactly one organization. Two ways to say no:
+    # if the database does not hide other organizations' rows (no row-level security enforced), we
+    # see the owner here; if it does hide them, the row is invisible and the unique index on
+    # installation_id refuses the insert when we save (below), which is also race-free.
     installation = db.scalar(
         select(GithubInstallation).where(GithubInstallation.installation_id == body.installation_id)
     )
@@ -195,7 +202,14 @@ def claim_installation(
         target_id=body.installation_id,
         details={"account": installation.account_login},
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That GitHub installation is already connected to another organization",
+        ) from None
 
     if begin_sync(db, installation.id):
         db.refresh(installation)

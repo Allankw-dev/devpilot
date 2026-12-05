@@ -3,6 +3,37 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Row-level security (2026-12-03)
+
+- Added database-enforced tenant isolation (`app/db/tenancy.py`, migration 0011). One policy per table on
+  three per-transaction settings (organization, user, system); tables without their own `org_id` follow
+  their parent, so a code chunk is visible only if its repository, installation and organization are. A
+  setting nobody set reads as NULL, so a forgotten context shows nothing. Every transaction re-applies the
+  session's identity (SQLAlchemy `after_begin`), the settings are transaction-local so a pooled connection
+  never carries one over, and `FORCE ROW LEVEL SECURITY` binds the table owner too.
+- It only works as an unprivileged role: PostgreSQL skips policies for superusers, and the stock Docker
+  user is one. `DATABASE_ROLE` runs every connection as `SET ROLE`; `/health` reports `row_level_security`
+  (`enforced`, `not_enforced`, `not_applicable`). The setup SQL in the docs was run, including a table
+  created after the role setup.
+- Written test-first. The whole API suite now runs as an unprivileged role on PostgreSQL, which found
+  three real problems: creating an organization wrote its audit entry before any organization context
+  existed; the "slug already taken" and "GitHub installation already connected elsewhere" checks looked
+  at other organizations' rows, which a request can no longer see (now an insert with a SAVEPOINT retry,
+  and the unique index). The SQLite run then caught a worse one in my first fix: without row hiding
+  (SQLite, or PostgreSQL as a superuser) removing the explicit conflict check would have let one
+  organization overwrite another's installation. The explicit check is back, with the index as the
+  fallback.
+- 8 deliberate breaks of the isolation code (policy ignores the organization, reads-only policy, no
+  system mode, no FORCE, no re-apply after commit, connection-wide settings, one child table left open,
+  context never set) were all caught. A guard test fails when a table is added without an isolation
+  decision.
+- Measured: on 24,000 synthetic code chunks with the real HNSW index, the retrieval query's median was
+  about 1.9 ms with the policies bypassed and 2.0 ms enforced, and the plan still used the index. One
+  machine, a small dataset: not a load test.
+- Not done: background jobs and webhooks run in system mode (code scoping only); the stock Docker setup
+  still connects as a superuser until `DATABASE_ROLE` is set; the suite was not run on PostgreSQL as a
+  superuser (the SQLite run covers the same unhidden-rows logic); no run on the Docker image itself.
+
 ## Cancel buttons in the web app (2026-12-03)
 
 - Cancel buttons for a queued or running index (repository overview), review and CI analysis (list and

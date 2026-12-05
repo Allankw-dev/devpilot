@@ -4,10 +4,12 @@ import uuid
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.roles import Role, rank
 from app.db.models import Membership, Organization, Team, TeamMember, User
+from app.db.tenancy import set_org
 
 
 def slugify(name: str) -> str:
@@ -15,18 +17,28 @@ def slugify(name: str) -> str:
     return (slug or "org")[:90]
 
 
-def unique_slug(db: Session, name: str) -> str:
-    base = slugify(name)
-    slug = base
-    while db.scalar(select(Organization.id).where(Organization.slug == slug)) is not None:
-        slug = f"{base}-{secrets.token_hex(2)}"
-    return slug
-
-
 def create_org(db: Session, user: User, name: str) -> Organization:
-    org = Organization(name=name, slug=unique_slug(db, name), created_by=user.id)
-    db.add(org)
-    db.flush()
+    # A slug is unique across every organization, but another organization's row is invisible to
+    # this request (row-level security), so we cannot look first. We try, and let the unique index
+    # say no: a taken slug undoes only that insert (a SAVEPOINT) and we try a suffixed one.
+    base = slugify(name)
+    for attempt in range(6):
+        slug = base if attempt == 0 else f"{base}-{secrets.token_hex(2)}"
+        org = Organization(name=name, slug=slug, created_by=user.id)
+        try:
+            with db.begin_nested():
+                db.add(org)
+                db.flush()
+            break
+        except IntegrityError:
+            continue
+    else:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Could not find a free address for that name. Try another."
+        )
+    # The creator is the new organization's first owner, so the rest of this request (its
+    # membership, its audit entry) may act inside it.
+    set_org(db, org.id)
     db.add(Membership(org_id=org.id, user_id=user.id, role=Role.owner.value))
     db.flush()
     return org

@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     index_exclude: Annotated[list[str], NoDecode] = []
 
     database_url: str = "postgresql+psycopg://devpilot:devpilot@localhost:5432/devpilot"
+    # Run every database connection as this role (SET ROLE). It must be an unprivileged role (not a
+    # superuser, not BYPASSRLS) for row-level security to apply; see docs/SECURITY.md.
+    database_role: str | None = None
     db_connect_timeout_seconds: int = 5  # so a database that is down fails fast, not after minutes
     redis_url: str = "redis://localhost:6379/0"
 

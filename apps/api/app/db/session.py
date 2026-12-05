@@ -1,6 +1,8 @@
+import re
 from collections.abc import Iterator
+from typing import Any
 
-from sqlalchemy import Engine, MetaData, create_engine
+from sqlalchemy import Engine, MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -20,10 +22,13 @@ class Base(DeclarativeBase):
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
+_system_factory: sessionmaker[Session] | None = None
+
+_ROLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 
 
 def get_engine() -> Engine:
-    global _engine, _session_factory
+    global _engine, _session_factory, _system_factory
     if _engine is None:
         settings = get_settings()
         connect_args: dict[str, int] = {}
@@ -32,15 +37,36 @@ def get_engine() -> Engine:
         _engine = create_engine(
             settings.database_url, pool_pre_ping=True, connect_args=connect_args
         )
+        if settings.database_role and settings.database_url.startswith("postgresql"):
+            _run_as_role(_engine, settings.database_role)
+        # Web requests start with no organization, user or system flag: they must establish who
+        # they act for (see app.db.tenancy). Background work acts across organizations.
         _session_factory = sessionmaker(bind=_engine, expire_on_commit=False)
+        _system_factory = sessionmaker(
+            bind=_engine, expire_on_commit=False, info={"system": True}
+        )
     return _engine
 
 
+def _run_as_role(engine: Engine, role: str) -> None:
+    """Make every new connection act as `role`, so row-level security applies even when the login
+    user is a superuser (the default of the stock Docker image) and would otherwise skip it."""
+    if not _ROLE_NAME.match(role):
+        raise ValueError("DATABASE_ROLE must be a plain role name (letters, digits, underscore)")
+
+    @event.listens_for(engine, "connect")
+    def _set_role(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.execute(f'SET ROLE "{role}"')
+        dbapi_connection.commit()
+
+
 def get_session_factory() -> sessionmaker[Session]:
-    """For background work that needs its own session outside a request."""
+    """For background work (jobs, webhooks) that needs its own session outside a request. These
+    sessions act across organizations ("system" mode), so use them only where there is no
+    signed-in user; a request must use `get_db`."""
     get_engine()
-    assert _session_factory is not None
-    return _session_factory
+    assert _system_factory is not None
+    return _system_factory
 
 
 def get_db() -> Iterator[Session]:
@@ -48,3 +74,7 @@ def get_db() -> Iterator[Session]:
     assert _session_factory is not None
     with _session_factory() as session:
         yield session
+
+
+# Registers the hook that gives every transaction its organization/user/system identity.
+from app.db import tenancy as _tenancy  # noqa: E402,F401

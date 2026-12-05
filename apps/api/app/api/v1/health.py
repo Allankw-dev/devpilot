@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
+from app.db.tenancy import rls_status
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
@@ -31,6 +32,10 @@ class HealthResponse(BaseModel):
     environment: str
     database: Status
     redis: Status
+    # Whether the database really applies tenant isolation to this connection (see app.db.tenancy).
+    # "not_enforced" means the API connects as a superuser or BYPASSRLS role, or the migration has
+    # not been applied: the code's own scoping still works, but the database lock is off.
+    row_level_security: Literal["enforced", "not_enforced", "not_applicable", "unknown"]
 
 
 class LiveResponse(BaseModel):
@@ -103,10 +108,18 @@ def health(
     if not healthy:
         response.status_code = 503
 
+    rls: Literal["enforced", "not_enforced", "not_applicable", "unknown"] = "unknown"
+    if db_status == "ok":
+        try:
+            rls = rls_status(db)
+        except Exception:
+            logger.debug("row-level security check failed", exc_info=True)
+
     return HealthResponse(
         status="ok" if healthy else "degraded",
         product=settings.product_name,
         environment=settings.environment,
         database=db_status,
         redis=redis_status,
+        row_level_security=rls,
     )

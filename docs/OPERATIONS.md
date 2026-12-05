@@ -11,7 +11,7 @@ All under `/api/v1`, with no sign-in needed.
 |---|---|---|---|
 | `/health/live` | nothing but that the process answers | 200 | a supervisor deciding whether to restart the API |
 | `/health/ready` | PostgreSQL and Redis | 200 `ready`, 503 `not_ready` | a load balancer deciding whether to send traffic |
-| `/health` | PostgreSQL and Redis, plus product and environment | 200 `ok`, 503 `degraded` | the status panel in the web app |
+| `/health` | PostgreSQL and Redis, plus product, environment and whether row-level security is enforced | 200 `ok`, 503 `degraded` | the status panel in the web app |
 
 Liveness deliberately ignores the database and Redis: if it didn't, a database outage would make a
 supervisor restart perfectly healthy API processes.
@@ -65,6 +65,7 @@ One JSON object per line:
 | `ENVIRONMENT` | `development` | `production` turns on HSTS and switches off the API docs |
 | `LOG_LEVEL` | `INFO` | `DEBUG` also shows probes and health-check tracebacks |
 | `DB_CONNECT_TIMEOUT_SECONDS` | `5` | how long a database connection attempt may take |
+| `DATABASE_ROLE` | none | run every database connection as this unprivileged role, so row-level security applies (`/health` shows `row_level_security`) |
 | `AI_ORG_DAILY_REQUEST_LIMIT` | `0` | cap on Ask, review and CI requests per workspace per UTC day; 0 is no cap |
 
 ## Tables that grow

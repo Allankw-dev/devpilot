@@ -14,6 +14,10 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   Wrap them with `untrusted()` in prompts (see `docs/AI.md`).
 - Any write action to GitHub requires explicit user approval.
 - No hardcoded demo data in the dashboard. Everything comes from the DB.
+- A new table needs a tenant-isolation decision: add it to `PROTECTED_TABLES` (via `_DIRECT` or
+  `_CHILD_OF`) or to `EXEMPT_TABLES` with a reason in `app/db/tenancy.py`; a test fails until you do.
+  Its migration must run `rls_statements()` (idempotent). A request cannot see other organizations'
+  rows, so never check cross-organization facts by querying; let a unique index decide.
 - Every feature ships with tests. Run ruff, mypy, pytest and web lint/typecheck/build before finishing.
 - Work in small phases. Don't build features outside the current phase.
 - Pin dependencies and record them in `docs/VERSIONS.md`.
