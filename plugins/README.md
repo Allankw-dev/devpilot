@@ -14,6 +14,11 @@ cd apps\api
 python -m app.plugins validate ..\..\plugins\examples\word-count
 ```
 
-**Status:** the manifest format, permission list, validator and example are in. DevPilot does not
-*run* plugins yet, because that needs the sandbox described in the spec. Nothing here executes
-third-party code inside the API.
+Run one tool of a plugin from the command line (development only, see the spec for the safer Docker runner):
+
+```powershell
+'{"text": "a b c"}' | python -m app.plugins run ..\..\plugins\examples\word-count --tool word_count --input - --runner subprocess
+```
+
+**Status:** the manifest format, permissions, validator, host client, runners and example are in. DevPilot's API
+and worker do not run plugins yet. Nothing here executes third-party code inside the API.
