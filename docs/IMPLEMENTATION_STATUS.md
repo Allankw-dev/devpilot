@@ -145,7 +145,11 @@ Milestones A and B, with tests:
 - [ ] Docs the brief names that don't exist yet: `DATABASE.md`, a threat model in `docs/SECURITY.md`,
       `SCALABILITY.md`, `AI_SYSTEM.md` (`OPERATIONS.md` exists)
 - [ ] Dependabot for the Python dependencies (they are pinned in `requirements.lock`, which it doesn't read)
-- [ ] Plugin SDK, plugin examples, good-first-issue labels, public discussions
+- [x] Plugin manifest v1 (strict, closed permission list, no command line), validator
+      (`python -m app.plugins validate`), Python helper, `word-count` example and spec (`docs/PLUGINS.md`)
+- [ ] Running plugins: the isolated execution service, install and settings, signing, a Node.js helper,
+      more examples, the plugin directory page
+- [ ] Good-first-issue labels, public discussions
 
 ## Known issues
 

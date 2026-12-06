@@ -1,0 +1,30 @@
+{
+  "manifest_version": 1,
+  "id": "acme.word-count",
+  "name": "Word count",
+  "version": "1.0.0",
+  "description": "A minimal example: a tool that counts the words, characters and lines in some text.",
+  "author": { "name": "DevPilot examples", "url": "https://github.com/Allankw-dev/devpilot" },
+  "license": "Apache-2.0",
+  "compatibility": { "devpilot": ">=0.1.0,<0.2.0" },
+  "runtime": {
+    "type": "process",
+    "language": "python",
+    "entrypoint": "main.py",
+    "protocol": "jsonrpc-stdio/1"
+  },
+  "extensions": [
+    {
+      "type": "tool",
+      "id": "word_count",
+      "name": "Word count",
+      "description": "Counts the words, characters and lines in a piece of text.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "text": { "type": "string", "description": "The text to count." } },
+        "required": ["text"]
+      }
+    }
+  ],
+  "permissions": []
+}

@@ -5,6 +5,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.version import __version__
 
 
 def create_app() -> FastAPI:
@@ -15,7 +16,7 @@ def create_app() -> FastAPI:
     docs = not settings.is_production
     app = FastAPI(
         title=settings.product_name,
-        version="0.1.0",
+        version=__version__,
         docs_url="/docs" if docs else None,
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,

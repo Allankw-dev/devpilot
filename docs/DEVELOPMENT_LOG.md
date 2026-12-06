@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Plugin foundations (2026-12-03)
+
+- First slice of the plugin ecosystem from the brief, deliberately without running any plugin: running a
+  stranger's code needs the sandbox, which does not exist yet, and "never in the privileged process" is a
+  rule of the brief. What exists: a strict manifest (`app/plugins/manifest.py`), a closed permission list
+  with `network:<host>` per named host (`permissions.py`), plain `X.Y.Z` versions and explicit ranges
+  (`versions.py`), a folder loader that distrusts the files (`loader.py`), `python -m app.plugins validate`,
+  a one-file Python helper speaking JSON lines over stdin/stdout (`plugins/sdk/python`), the `word-count`
+  example and `docs/PLUGINS.md`.
+- Design choices that matter for safety: a manifest cannot supply a command line (the host picks the
+  interpreter from `runtime.language`); unknown and repeated JSON keys are errors, so a typo cannot mean
+  "no permissions"; no wildcard, address, port or internal host in `network:`; no permission to modify a
+  repository at all; the entry file must stay inside the plugin folder, symlinks included; an unexpected
+  crash in a handler is logged for the author but never sent to the caller.
+- Written test-first (99 tests: manifest rules, loader, example plugin run as a real subprocess speaking the
+  protocol, and a test that fails if `docs/PLUGINS.md` forgets a permission or extension type). 17 deliberate
+  breaks of the safeguards were all caught. The README's example commands were run exactly as written.
+- Found while writing: the validator reports one problem per field, not every problem; the doc says so.
+- Not verified: Windows (the tests keep `SYSTEMROOT` in the plugin's environment because a stripped one can
+  stop Python starting there, but I could not run it); the Node.js option is in the manifest but there is no
+  Node helper or example yet. Not built: the execution service, install and settings, signing, the directory
+  page. The PostgreSQL suite was not re-run in full for this change (no database code changed); a smoke run of
+  150 tests, including the isolation and health tests, passes.
+
 ## Unprivileged database role by default in Docker (2026-12-03)
 
 - The Docker database container now runs `infra/db/init/01-app-role.sql` on first start (an empty volume):

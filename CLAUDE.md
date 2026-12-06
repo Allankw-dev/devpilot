@@ -14,6 +14,9 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   Wrap them with `untrusted()` in prompts (see `docs/AI.md`).
 - Any write action to GitHub requires explicit user approval.
 - No hardcoded demo data in the dashboard. Everything comes from the DB.
+- Plugin code never runs inside the API process (`docs/PLUGINS.md`). `app/plugins` only reads and validates
+  what a plugin declares; running one is the isolated execution service's job. Adding a permission means
+  adding it to `docs/PLUGINS.md` too (a test checks).
 - A new table needs a tenant-isolation decision: add it to `PROTECTED_TABLES` (via `_DIRECT` or
   `_CHILD_OF`) or to `EXEMPT_TABLES` with a reason in `app/db/tenancy.py`; a test fails until you do.
   Its migration must run `rls_statements()` (idempotent). A request cannot see other organizations'

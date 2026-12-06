@@ -9,6 +9,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Plugin foundations: a strict manifest format (`plugin.json`) with a closed permission list and no way to
+  name a command line, a validator (`python -m app.plugins validate <folder>`), a one-file Python helper, a
+  working `word-count` example and the specification in `docs/PLUGINS.md`. DevPilot does not run plugins
+  yet; that needs the isolated execution service.
+
+### Added
+
 - New Docker installs run the API as an unprivileged database role by default: the database container
   creates `devpilot_app` on first start (`infra/db/init/01-app-role.sql`) and `.env.example` sets
   `DATABASE_ROLE`, so row-level security is enforced out of the box. An existing database adds the role
