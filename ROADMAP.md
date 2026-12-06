@@ -36,7 +36,8 @@ and roles. GitHub access is read-only.
 - Coordinated agents with explicit per-agent permissions, cost ceilings and human approval for every
   write to a repository.
 - Automations: triggers, conditions, approval steps and run history.
-- Plugin SDK with a manifest, permissions and out-of-process execution.
+- Plugins: the manifest, permissions, validator and a Python helper are in (`docs/PLUGINS.md`); next the
+  isolated execution service that actually runs them, install and settings, signing, a Node.js helper.
 - Billing and plan limits, GitLab and Bitbucket adapters.
 - Observability (metrics, tracing), load tests with published results, backup and restore tests.
 
