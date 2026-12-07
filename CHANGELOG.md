@@ -9,6 +9,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Plugin host library: a client that talks to a plugin process and kills it on a missed deadline, an
+  oversized or flooding output, a bad reply or an imposter; a locked-down Docker command (no network, read-only,
+  no capabilities, non-root, limits, no environment) and a development runner; `python -m app.plugins run`.
+  Not connected to the API or worker yet; the Docker command is tested as a command, not run against Docker.
 - Plugin foundations: a strict manifest format (`plugin.json`) with a closed permission list and no way to
   name a command line, a validator (`python -m app.plugins validate <folder>`), a one-file Python helper, a
   working `word-count` example and the specification in `docs/PLUGINS.md`. DevPilot does not run plugins

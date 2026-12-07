@@ -3,6 +3,31 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Plugin host: running a plugin in a box (2026-12-03)
+
+- `app/plugins/host`: `PluginClient` (protocol client), `Limits`, `SubprocessRunner` (development) and
+  `DockerRunner`, plus `python -m app.plugins run`. The client assumes the plugin is hostile: deadlines on every
+  wait, bounded line reads, a per-call output cap, strict reply checks, a handshake that must match the manifest,
+  and a kill of the whole process group at the first violation.
+- Decisions: the Docker command is a pure function (`DockerRunner.command`) so every isolation flag can be
+  asserted without Docker; a plugin that asks for `network:<host>` is refused (fail closed) because per-host
+  filtering needs an egress proxy that does not exist; the development runner refuses any plugin with
+  permissions because it cannot enforce them, and says "NOT a security boundary" every time it is used; protocol
+  v1 gives a plugin no way to call back, so it sees only the input the host sends; plugin messages and logs never
+  reach the person who made the call. The CLI reads the tool input from standard input (`--input -`) because
+  PowerShell's quoting of JSON arguments to native programs differs between versions and I could not test it.
+- Written test-first (40 tests; many run real plugin processes that hang, drip, flood, lie, crash, leak or hog
+  memory and disk). 24 deliberate breaks of the limits, the runners and the Docker flags: the first run missed 2
+  (my flood test tripped the protocol check first; the deadline check was masked by the empty-queue path), I
+  added tests for a blank-line flood and a slow drip, and 23 of 24 are now caught. The remaining one, the
+  explicit deadline check, is masked by the empty-queue path almost every time; telling them apart needs an
+  injectable clock. The slow-drip test still proves the behavior, it just does not prove which line did it.
+- Verified here: the real-process tests on Linux (as root, so limits root cannot dodge were used: memory, file
+  size; the CPU and process-count limits were not tested). Not verified: any real Docker run (none is installed
+  here), gVisor, macOS or Windows (on Windows the development runner has deadlines and output caps but no
+  memory, CPU or file-size limits, and the tests that need them skip). Not built: wiring to the API and a
+  worker, install and settings, the egress proxy, a reviewed seccomp profile, image digests, signing.
+
 ## Plugin foundations (2026-12-03)
 
 - First slice of the plugin ecosystem from the brief, deliberately without running any plugin: running a

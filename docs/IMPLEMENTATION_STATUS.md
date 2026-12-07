@@ -11,8 +11,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 867 passed, 27 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
-| API on PostgreSQL 16 + pgvector | 892 passed, 2 skipped (run 2026-12-03 on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check` and 0010 and 0011 downgrade/upgrade round trips pass |
+| API on SQLite | 1006 passed, 27 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
+| API on PostgreSQL 16 + pgvector | 892 passed, 2 skipped (full run 2026-12-03, before the plugin branches, on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; a 190-test smoke run (all plugin tests, health, organizations, isolation) passed after; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check` and 0010 and 0011 downgrade/upgrade round trips pass |
 | Web (Vitest) | 295 passed in 37 files (re-run 2026-12-03) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -147,8 +147,11 @@ Milestones A and B, with tests:
 - [ ] Dependabot for the Python dependencies (they are pinned in `requirements.lock`, which it doesn't read)
 - [x] Plugin manifest v1 (strict, closed permission list, no command line), validator
       (`python -m app.plugins validate`), Python helper, `word-count` example and spec (`docs/PLUGINS.md`)
-- [ ] Running plugins: the isolated execution service, install and settings, signing, a Node.js helper,
-      more examples, the plugin directory page
+- [x] Plugin host library (`app/plugins/host`): protocol client with deadlines and size caps that kills a
+      misbehaving plugin, a locked-down Docker command (tested as a command only), a development runner, and
+      `python -m app.plugins run`
+- [ ] Running plugins from the app: wiring to the API and a worker, install and settings, the egress proxy,
+      signing, a Node.js helper, more examples, the plugin directory page, a real-Docker test in CI
 - [ ] Good-first-issue labels, public discussions
 
 ## Known issues

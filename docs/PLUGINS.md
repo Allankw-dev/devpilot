@@ -3,10 +3,12 @@
 DevPilot can be extended by the community: tools, agents, language analyzers, Git providers, workflow
 triggers and actions, notifiers, model providers and repository-intelligence extensions.
 
-**Status.** The manifest format, the permission list, the validator and a working example exist and are
-tested. DevPilot does **not run plugins yet**: running a stranger's code safely needs the isolated
-execution service (a sandbox) described below, and nothing here runs third-party code inside the API.
-This document is the contract both sides are being built against.
+**Status.** The manifest format, the permission list, the validator, a Python helper and an example exist and are
+tested. So does the *host side*: a client that talks to a plugin process and cuts it off when it misbehaves,
+a locked-down Docker command for running it, and a development runner. **None of it is connected to the
+API or the worker yet**, so installing and running a plugin from the app is not possible today. The Docker
+command has been tested as a command (every flag asserted) but, in development so far, never run against a real
+Docker. You can try a plugin from the command line (see below).
 
 ## A plugin in one minute
 
@@ -109,8 +111,6 @@ host refuses it on any other.
 
 ## How plugins run
 
-*Planned; none of this runs yet.*
-
 A plugin is a **separate process**, never code loaded into the API. The host starts it from `runtime.language`
 and `runtime.entrypoint`, and talks to it over standard input and output, one JSON message per line
 (`jsonrpc-stdio/1`):
@@ -122,14 +122,54 @@ and `runtime.entrypoint`, and talks to it over standard input and output, one JS
 | `{"id": 3, "method": "shutdown"}` | `{"id": 3, "result": {}}`, then the plugin exits |
 
 Errors look like `{"id": 2, "error": {"code": -32000, "message": "..."}}`. Codes: `-32700` not JSON, `-32600`
-not a valid request, `-32601` unknown method, `-32602` bad parameters, `-32000` the plugin itself said no. A
-request line is limited to 1 MB. Standard output carries the protocol and nothing else; standard error is for
-logs. The Python helper in [`plugins/sdk/python`](../plugins/sdk/python) implements all of this in one file.
+not a valid request, `-32601` unknown method, `-32602` bad parameters, `-32000` the plugin itself said no.
+Standard output carries the protocol and nothing else; standard error is for logs. The Python helper in
+[`plugins/sdk/python`](../plugins/sdk/python) implements all of this in one file. In version 1 of the protocol a
+plugin only *answers*: it cannot call back into DevPilot, so it sees only the input the host chooses to send.
 
-The isolated execution service will run every plugin with: a non-root user, CPU, memory, disk and time limits,
-a temporary directory that is deleted afterwards, **no DevPilot credentials in its environment**, no access to
-the host's files or the Docker socket, and network access only to the hosts it declared. Calls that touch
-DevPilot data go back through the API, which authorizes each one.
+### The host side (`app/plugins/host`)
+
+`PluginClient` starts a plugin through a runner and treats everything it sends as hostile:
+
+- every wait has a **deadline** (`startup_seconds`, `call_seconds`), so a plugin that hangs or drips data forever
+  cannot hang the host; one call at a time per plugin;
+- one message may not exceed `max_message_bytes` (read in bounded pieces, so an endless line cannot fill memory)
+  and one call may not produce more than `max_output_bytes_per_call`, empty lines included;
+- a reply must be a JSON object answering *that* request, with exactly one of `result` or `error`, and the plugin
+  must introduce itself as the plugin and protocol the manifest declares;
+- the host only ever asks for a tool the manifest declares;
+- at the first violation (`timeout`, `oversize_message`, `output_flood`, `invalid_json`, `protocol`, `crashed`)
+  the process and anything it started is **killed**, and the caller gets a `PluginViolation`. An error the
+  plugin reports itself arrives as a `PluginToolError` with its message cut to 500 characters;
+- what a plugin writes to standard error is kept (the last 64 KB) for its author and the logs, and never shown
+  to the person who made the call.
+
+Default limits (`Limits`): 10 s to start, 30 s per call, 256 MB memory, 10 MB largest file, 64 open files, 64
+processes, half a CPU, 1 MB per message, 4 MB of output per call.
+
+### Runners
+
+| Runner | For | What it does |
+|---|---|---|
+| `DockerRunner` | real use | a locked-down container, below |
+| `SubprocessRunner` | developing a plugin on your own machine | an empty environment, a throwaway working folder, memory, CPU-time and file-size limits (Linux and macOS), deadlines. **Not a security boundary**: the plugin runs as you, with your files and network. It refuses any plugin that asks for permissions rather than pretend to enforce them |
+
+The Docker command (`DockerRunner.command`; each line is asserted by a test): no network at all
+(`--network none`), a read-only root filesystem, `--cap-drop ALL`, `no-new-privileges`, a non-root user
+(`65534`), memory with no swap, process, CPU and open-file limits, a small non-executable scratch space,
+exactly two **read-only** mounts (the plugin and the helper library), **no environment of ours** (only three
+fixed variables), no credentials, no Docker socket, and `--pull never` so nothing is fetched at run time.
+Setting `runtime="runsc"` runs it under gVisor, a much stronger boundary, if it is installed. A plugin that asks
+for `network:<host>` is **refused**, because letting through only the declared hosts needs an egress proxy that
+does not exist yet; until then no plugin gets any network.
+
+Try one from the command line (from `apps\api`):
+
+```powershell
+'{"text": "a b c"}' | python -m app.plugins run ..\..\plugins\examples\word-count --tool word_count --input - --runner subprocess
+```
+
+`--runner docker` is the default and needs Docker and the `python:3.12-slim` image already pulled.
 
 ## Install, configure, remove
 
@@ -144,16 +184,29 @@ never shown again. Removing a plugin deletes its settings and revokes everything
 | A manifest that asks to run an arbitrary command | there is no field for one | enforced (validator) |
 | A typo or hidden key that changes meaning | unknown and repeated keys are errors | enforced |
 | Asking for more power than listed | closed permission list | enforced |
-| Reaching internal services through `network:` | no wildcards, addresses, ports or internal names | enforced (the sandbox must still filter real connections) |
+| Reaching internal services through `network:` | no wildcards, addresses, ports or internal names | enforced |
 | A path that escapes the plugin folder | relative-path rule, symlink check | enforced |
 | An oversized manifest or schema | 256 KB and 20 KB limits | enforced |
-| A plugin that is incompatible with this DevPilot | explicit version range | enforced (check at install) |
-| Plugin code running with the API's privileges | separate process in a sandbox | **not built** |
-| Network access beyond the declared hosts | sandbox network rules | **not built** |
-| A plugin acting without a person's say-so | per-call authorization and approvals | **not built** |
+| A plugin that is incompatible with this DevPilot | explicit version range | check available; not yet applied at install |
+| A plugin that hangs, drips data, floods output or sends huge lines | deadlines and size caps, then kill | enforced and tested with real misbehaving processes |
+| A plugin that lies about who it is, or answers the wrong request | handshake and reply checks | enforced and tested |
+| A plugin reading our secrets from the environment | empty environment (dev runner); three fixed variables (Docker) | enforced and tested |
+| Plugin code running with the API's privileges | separate process; locked-down Docker container | command tested; **never run against a real Docker in development** |
+| Network access | no network at all; plugins asking for `network:` are refused | enforced by refusal (no egress proxy yet) |
+| A plugin touching the host's files | read-only mounts of the plugin and helper only | command tested |
+| A plugin acting without a person's say-so | per-call authorization and approvals | **not built** (protocol v1 gives a plugin no way to act: it only answers) |
 | A malicious plugin in a directory | signing, review, reporting | **not built** |
+| A container escape | gVisor (`runtime="runsc"`) as an option | **not evaluated** |
 
 ## Not done yet
 
-The execution service, installation and the settings form, the plugin directory page, signing and
-verification, the Node.js helper, and more examples (an analyzer, a notifier). See [`ROADMAP.md`](../ROADMAP.md).
+- Connecting the host to the API and a worker: where installed plugins are stored, running a call as a job, usage and
+  cost accounting, a pool of warm processes, concurrency limits per organization.
+- Installing and configuring from the app (the permission summary, the settings form, encrypted secrets), removal.
+- The egress proxy that would allow `network:<host>`, a reviewed seccomp profile, image pinning by digest, and
+  an evaluation of gVisor or a microVM.
+- Running the Docker command against a real Docker in CI, and the development runner's limits on Windows (it has
+  deadlines and output caps there, but no memory, CPU or file-size limits).
+- Signing and verification, the plugin directory page, the Node.js helper and more examples.
+
+See [`ROADMAP.md`](../ROADMAP.md).
