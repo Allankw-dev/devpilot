@@ -406,3 +406,17 @@ def test_the_status_check_tells_enforced_from_bypassed(
         assert rls_status(db) == "enforced"
     with sessionmaker(bind=admin_engine)() as db:  # the test database's owner skips the policies
         assert rls_status(db) == "not_enforced"
+
+
+def test_migrations_name_the_tables_they_turn_row_level_security_on_for() -> None:
+    """Without `only=`, rls_statements() names every table the models know today, including ones
+    a later migration creates, so the migration would fail on a fresh database."""
+    from pathlib import Path
+
+    versions = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+    for migration in sorted(versions.glob("*.py")):
+        for line in migration.read_text().splitlines():
+            if "rls_statements(" in line or "rls_off_statements(" in line:
+                if line.lstrip().startswith(("from ", "import ", "def ", "#")):
+                    continue
+                assert "only=" in line, f"{migration.name}: {line.strip()}"

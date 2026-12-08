@@ -3,6 +3,36 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Dependency graph: imports, impact and import cycles (2026-12-08)
+
+- Indexing now records each file's imports (`code_imports`, migration 0012) and the API serves a
+  repository graph and a per-file view with impact analysis (`/graph`, `/graph/file`). The extractor
+  (`relationships.py`) parses Python with `ast` and scans JavaScript and TypeScript with a comment-aware
+  tokenizer plus bounded regular expressions; resolution and queries are in `graph.py`. See
+  `docs/INDEXING.md`.
+- Decisions: store the raw import text and resolve it when the graph is read, so a file added or removed
+  cannot leave a stale answer; an absolute Python import is looked up from each directory above the importing
+  file instead of by path suffix, so `import json` cannot land on an unrelated `utils/json.py`; a file whose
+  text is unchanged is re-read for imports without any embedding when `RELATIONS_VERSION` moves on, so existing
+  indexes fill in on the next run at no AI cost; cycles use an iterative Tarjan search (a 5,000-file chain does
+  not overflow the stack); the JavaScript scan caps what a statement can span, so a file made of `export`
+  keywords is scanned in linear time (tested).
+- Found by running the migrations on a real database: migration 0011 built its statements from the live
+  table registry, so registering `code_imports` made 0011 fail on a fresh database (the table does not exist
+  yet at that revision). `rls_statements()` and `rls_off_statements()` now take `only=`, 0011 lists the 21
+  tables that existed then, 0012 names its own table, `CLAUDE.md` says so, and a test fails if a migration
+  calls them without `only=`. Databases already at 0011 are unaffected.
+- Verified: ruff, mypy; API on SQLite 1043 passed, 27 skipped (was 1006 passed); API on PostgreSQL 16 with
+  pgvector 0.6.0 (a sandbox, not Docker), as the unprivileged role: 1068 passed, 2 skipped; on a fresh database
+  `alembic upgrade head`, `alembic check`, 0012 to 0011 and back, and a full downgrade to base and up all pass;
+  row-level security is on, forced, with its policy on `code_imports`.
+- Not verified: the web app (no UI for this yet), a real repository (the tests index small synthetic ones), and
+  timing on a large repository: the graph is read into memory per request (about one row per import statement),
+  so a repository near `INDEX_MAX_FILES` should be measured before this is called fast.
+- Open: a web page (file explorer with imports and impact), using the graph inside Ask so "what could break if I
+  change X" cites the importing files, Go, Java and other languages, tsconfig path aliases, and a cache if the
+  per-request read proves slow.
+
 ## Plugin host: running a plugin in a box (2026-12-03)
 
 - `app/plugins/host`: `PluginClient` (protocol client), `Limits`, `SubprocessRunner` (development) and

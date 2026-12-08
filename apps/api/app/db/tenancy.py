@@ -31,6 +31,7 @@ What it does NOT do
 """
 
 import uuid
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from sqlalchemy import Connection, event, text
@@ -76,6 +77,7 @@ _CHILD_OF: dict[str, str] = {
     "repository_indexes": "repositories",
     "indexed_files": "repositories",
     "code_chunks": "repositories",
+    "code_imports": "repositories",
     "pull_request_reviews": "pull_requests",
     "review_findings": "pull_request_reviews",
     "ci_analyses": "workflow_runs",
@@ -128,10 +130,17 @@ PROTECTED_TABLES: dict[str, str] = {
 }
 
 
-def rls_statements() -> list[str]:
-    """Idempotent SQL that turns isolation on. Safe to run again after a change to a rule."""
+def rls_statements(only: Iterable[str] | None = None) -> list[str]:
+    """Idempotent SQL that turns isolation on. Safe to run again after a change to a rule.
+
+    A migration must pass `only=` with the tables that existed when it was written: without it
+    the statements cover every table the models know today, including ones a later migration
+    creates, and the migration would fail on a fresh database."""
+    wanted = None if only is None else set(only)
     statements: list[str] = []
     for table, rule in _rules().items():
+        if wanted is not None and table not in wanted:
+            continue
         expression = f"({rule}) OR {_SYSTEM}"
         statements += [
             f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
@@ -144,9 +153,12 @@ def rls_statements() -> list[str]:
     return statements
 
 
-def rls_off_statements() -> list[str]:
+def rls_off_statements(only: Iterable[str] | None = None) -> list[str]:
+    wanted = None if only is None else set(only)
     statements: list[str] = []
     for table in _rules():
+        if wanted is not None and table not in wanted:
+            continue
         statements += [
             f"DROP POLICY IF EXISTS {POLICY} ON {table}",
             f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY",

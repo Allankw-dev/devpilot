@@ -9,6 +9,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Dependency graph: indexing now records which files import which (Python, JavaScript, TypeScript), and two
+  read-only API routes return a repository summary (most depended-on files, outside packages, files that
+  import each other in a circle) and a per-file view with impact analysis, every file that could be affected
+  if it changes. Existing indexes fill in on their next run without any embedding. Migration 0012.
+
+### Added
+
 - Plugin host library: a client that talks to a plugin process and kills it on a missed deadline, an
   oversized or flooding output, a bad reply or an imposter; a locked-down Docker command (no network, read-only,
   no capabilities, non-root, limits, no environment) and a development runner; `python -m app.plugins run`.
@@ -37,6 +44,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
   idempotent (cancelling twice is fine, cancelling a finished job answers 409). A cancelled job is
   marked `cancelled`, a late worker does nothing, and a running job stops at its next check and
   saves nothing more. New migration 0010 adds the `cancelled` status.
+
+### Fixed
+
+- Migration 0011 no longer reads the live table list, so adding a table can no longer break it on a fresh
+  database; `rls_statements()` takes `only=` and a test enforces it.
 
 ### Changed
 

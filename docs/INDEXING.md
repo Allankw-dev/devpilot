@@ -40,7 +40,8 @@ long index occupies a server thread. Use the worker for anything real.
 1. The job is claimed atomically, so a duplicate or stale delivery does nothing.
 2. The repository snapshot (default branch tip) is downloaded as one archive and read in memory.
    It is never written to disk and nothing in it is executed.
-3. Files are filtered (below), split into chunks, and each chunk is embedded.
+3. Files are filtered (below), split into chunks, and each chunk is embedded. The import statements
+   of Python, JavaScript and TypeScript files are read from the same snapshot (see the dependency graph below).
 4. Progress is saved in batches. If the run is interrupted (rate limit, crash, timeout) the next run
    continues where it stopped.
 5. Re-indexing is cheap: each file's content hash is remembered and unchanged files are skipped.
@@ -54,6 +55,30 @@ up to 6 times. Failures that will not pass (wrong API key, no access) stop with 
 Chunk text, its file path and line range, a symbol name where one was found, and its embedding vector.
 This is repository content. It is removed when the repository or the GitHub connection is removed, and
 it is only ever returned to members of the organization that owns the repository.
+
+## Dependency graph
+
+While indexing, DevPilot also records which files import which, for Python, JavaScript and TypeScript
+(`app/services/indexing/relationships.py`). Only the import text is stored (`app.db.models`, `./api`),
+never the code around it. Nothing is executed: Python is parsed, not run, and JavaScript is scanned.
+
+Which file an import points at is worked out when the graph is read (`graph.py`), not stored, because
+adding or deleting a file changes what an older import means. Two read-only routes serve it to any
+member of the organization, viewers included:
+
+- `GET /orgs/{org}/repos/{repo}/graph`: the most depended-on files, the outside packages in use, files
+  that import each other in a circle, and counts.
+- `GET /orgs/{org}/repos/{repo}/graph/file?path=...`: what one file imports, which files import it, and
+  every file that could be affected if it changes, directly or through other files, nearest first.
+
+What it cannot see: other languages, imports built at run time, and path aliases other than `@/` and `~/`
+(they are listed as external packages). A file in an unread language answers `analyzed: false`, so an empty
+list is never mistaken for "nothing depends on this". The impact list is evidence from import statements,
+not a guarantee of what will break. Python's standard library shows up among the external packages, because
+an import statement alone cannot tell `os` from `fastapi`.
+
+An index made before this feature gets its imports on the next run without embedding anything again: a file
+whose text is unchanged is read again only when its stored extractor version is out of date.
 
 ## What is left out
 

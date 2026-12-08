@@ -328,6 +328,9 @@ class IndexedFile(Base):
     content_hash: Mapped[str] = mapped_column(String(64))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     chunks_skipped: Mapped[int] = mapped_column(Integer, default=0)  # looked like secrets
+    # Which version of the import extractor last read this file (0 = never). A file whose text is
+    # unchanged is read again, without embedding anything, when the extractor version moves on.
+    relations_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class CodeChunk(Base):
@@ -362,6 +365,27 @@ class CodeChunk(Base):
 
 # ---------- pull request reviews ----------
 
+
+
+class CodeImport(Base):
+    """One import statement found in an indexed file: the text written after `import` or `from`,
+    never the code around it. Which file it points to is worked out when the graph is read (see
+    app/services/indexing/graph.py), because adding or deleting a file changes what an older
+    import means. Removed with the repository; only returned to members of the owning organization.
+    """
+
+    __tablename__ = "code_imports"
+    __table_args__ = (Index("ix_code_imports_repo_id_path", "repo_id", "path"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    repo_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("repositories.id", ondelete="CASCADE")
+    )
+    path: Mapped[str] = mapped_column(String(500))  # the file that imports
+    spec: Mapped[str] = mapped_column(String(300))  # e.g. "app.db.models", ".utils", "./api"
+    names: Mapped[str | None] = mapped_column(String(500))  # python: "a,b" in `from x import a, b`
+    line: Mapped[int] = mapped_column(Integer)
+    language: Mapped[str] = mapped_column(String(30))
 
 class PullRequestReview(Base):
     """One AI review of one pull request. Nothing here is ever posted to GitHub."""
