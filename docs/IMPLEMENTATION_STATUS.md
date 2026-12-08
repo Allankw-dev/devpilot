@@ -11,8 +11,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1006 passed, 27 skipped (the skipped ones need PostgreSQL); re-run 2026-12-03 |
-| API on PostgreSQL 16 + pgvector | 892 passed, 2 skipped (full run 2026-12-03, before the plugin branches, on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; a 190-test smoke run (all plugin tests, health, organizations, isolation) passed after; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check` and 0010 and 0011 downgrade/upgrade round trips pass |
+| API on SQLite | 1043 passed, 27 skipped (the skipped ones need PostgreSQL); run 2026-12-08 on the dependency-graph branch |
+| API on PostgreSQL 16 + pgvector | 1068 passed, 2 skipped (full run 2026-12-08 on the dependency-graph branch, on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
 | Web (Vitest) | 295 passed in 37 files (re-run 2026-12-03) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -24,7 +24,7 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 ## Brief phase 1: foundation and UI: partly done
 
 - [x] Monorepo (`apps/api`, `apps/web`; the brief suggests `backend/` and `frontend/`, we keep ours)
-- [x] FastAPI, PostgreSQL, SQLAlchemy 2, Alembic (9 migrations, `alembic check` in CI)
+- [x] FastAPI, PostgreSQL, SQLAlchemy 2, Alembic (12 migrations, `alembic check` in CI)
 - [x] Supabase authentication, organizations, roles (owner, admin, member, viewer), teams
 - [x] Docker Compose for the database and Redis
 - [x] Design system (`docs/DESIGN.md`): warm paper light theme by default, warm charcoal dark theme, ink sidebar, cobalt accent (status colors only for status), Instrument Serif titles with IBM Plex Sans and Mono; tokens, shared components, sign-in and landing pages with illustration are in code; most pages checked in a headless browser with sample data, CI analysis, code search, settings and integrations not yet
@@ -72,6 +72,10 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Ask with answers that cite real files, citations checked against retrieved code
 - [x] Assistant page: saved private conversations, a repository choice per conversation, example
       questions, sources with line links, copy answer, generate the latest answer again
+- [x] Dependency graph (Python, JavaScript, TypeScript): imports are stored while indexing; API routes give a
+      repository summary (most depended-on files, outside packages, import cycles) and a per-file view with
+      impact analysis (`docs/INDEXING.md`)
+- [ ] Web page for the dependency graph, and using it inside Ask; other languages, tsconfig path aliases
 - [ ] Streaming and a Stop button. Answers are checked against the code only after the full text
       exists, so they are returned whole, not token by token
 - [ ] Follow-up questions that use earlier answers: each question is answered from the code on its own

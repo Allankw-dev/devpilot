@@ -10,6 +10,9 @@ Design points worth knowing:
   or stale job delivery does nothing, and a dead worker's run can be taken over.
 - Nothing from the repository is executed. The snapshot is streamed and read in memory only;
   links, devices and odd paths are ignored; sizes are capped before anything is decompressed.
+- Imports are read from the same snapshot (`relationships.py`), so the dependency graph needs no
+  extra download. A file whose text is unchanged is read again, without any embedding, only when
+  the extractor's version moved on.
 - Credentials never go to the AI provider: files that usually hold them are skipped, and any
   chunk that looks like a credential is dropped before embedding.
 """
@@ -33,6 +36,7 @@ from app.core.config import Settings
 from app.db.models import (
     EMBEDDING_COLUMN_DIMENSIONS,
     CodeChunk,
+    CodeImport,
     GithubInstallation,
     IndexedFile,
     Repository,
@@ -42,6 +46,12 @@ from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimi
 from app.services.indexing.chunker import Chunk, chunk_file, embedding_text
 from app.services.indexing.filters import FileRules, clean_path
 from app.services.indexing.languages import language_of
+from app.services.indexing.relationships import (
+    RELATIONS_VERSION,
+    RawImport,
+    extract_imports,
+    names_column,
+)
 from app.services.indexing.secretscan import contains_secret
 from app.services.job_control import JobCancelled, ensure_owned
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
@@ -65,6 +75,7 @@ FLUSH_CHUNKS = 64  # embed and save once this many chunks are waiting...
 FLUSH_FILES = 25  # ...or this many files
 CHUNKER_VERSION = 1  # bump to force every file to be re-chunked
 DELETE_BATCH = 500
+RELATIONS_COMMIT_EVERY = 200  # files whose imports are re-read without a re-embed
 
 
 class IndexFailed(Exception):
@@ -257,6 +268,27 @@ class _Pending:
     language: str | None
     chunks: list[Chunk]
     skipped: int  # chunks dropped because they looked like credentials
+    imports: list[RawImport]
+
+
+def _replace_imports(
+    db: Session, repo_id: uuid.UUID, path: str, language: str | None, found: list[RawImport]
+) -> None:
+    """Swap a file's stored imports for what it says now (no commit: the caller's batch does it)."""
+    db.execute(delete(CodeImport).where(CodeImport.repo_id == repo_id, CodeImport.path == path))
+    if language is None:
+        return
+    db.add_all(
+        CodeImport(
+            repo_id=repo_id,
+            path=path,
+            spec=i.spec,
+            names=names_column(i.names),
+            line=i.line,
+            language=language,
+        )
+        for i in found
+    )
 
 
 def run_index(
@@ -369,6 +401,7 @@ def _index(
     running_chunks = 0
     skipped_files = 0
     unpacked = 0
+    relations_pending = 0
 
     def flush() -> None:
         nonlocal pending, pending_chunks
@@ -401,6 +434,7 @@ def _index(
                 )
                 for c in f.chunks
             )
+            _replace_imports(db, repo_id, f.path, f.language, f.imports)
             db.merge(
                 IndexedFile(
                     repo_id=repo_id,
@@ -408,6 +442,7 @@ def _index(
                     content_hash=f.content_hash,
                     chunk_count=len(f.chunks),
                     chunks_skipped=f.skipped,
+                    relations_version=RELATIONS_VERSION,
                 )
             )
         index.files_indexed = len(seen)
@@ -451,9 +486,22 @@ def _index(
                 known = reuse.get(path)
                 if known is not None and known.content_hash == digest:
                     running_chunks += known.chunk_count
+                    if known.relations_version != RELATIONS_VERSION:
+                        # Nothing to embed, but the imports were never read (an index made before
+                        # the dependency graph existed) or the reader improved: read them now.
+                        language = language_of(path)
+                        found = extract_imports(text, language)
+                        _replace_imports(db, repo_id, path, language, found)
+                        known.relations_version = RELATIONS_VERSION
+                        relations_pending += 1
+                        if relations_pending >= RELATIONS_COMMIT_EVERY:
+                            still_ours()
+                            db.commit()
+                            relations_pending = 0
                     continue
 
-                chunks = chunk_file(text, language_of(path))
+                language = language_of(path)
+                chunks = chunk_file(text, language)
                 kept = [c for c in chunks if not contains_secret(c.text)]
                 running_chunks += len(kept)
                 if running_chunks > limits.max_chunks:
@@ -462,7 +510,14 @@ def _index(
                         "Exclude folders with INDEX_EXCLUDE or raise INDEX_MAX_CHUNKS."
                     )
                 pending.append(
-                    _Pending(path, digest, language_of(path), kept, len(chunks) - len(kept))
+                    _Pending(
+                        path,
+                        digest,
+                        language,
+                        kept,
+                        len(chunks) - len(kept),
+                        extract_imports(text, language),
+                    )
                 )
                 pending_chunks += len(kept)
                 if pending_chunks >= FLUSH_CHUNKS or len(pending) >= FLUSH_FILES:
@@ -492,6 +547,9 @@ def _remove_paths(db: Session, repo_id: uuid.UUID, paths: set[str]) -> None:
     for i in range(0, len(listed), DELETE_BATCH):
         batch = listed[i : i + DELETE_BATCH]
         db.execute(delete(CodeChunk).where(CodeChunk.repo_id == repo_id, CodeChunk.path.in_(batch)))
+        db.execute(
+            delete(CodeImport).where(CodeImport.repo_id == repo_id, CodeImport.path.in_(batch))
+        )
         db.execute(
             delete(IndexedFile).where(IndexedFile.repo_id == repo_id, IndexedFile.path.in_(batch))
         )

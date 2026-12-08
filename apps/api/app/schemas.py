@@ -306,6 +306,73 @@ class SearchOut(BaseModel):
     results: list[SearchHit]
 
 
+# ---------- dependency graph ----------
+
+
+class GraphHotspot(BaseModel):
+    path: str
+    imported_by: int  # how many other files import it
+
+
+class GraphExternal(BaseModel):
+    name: str
+    files: int  # how many files use it
+
+
+class GraphCycle(BaseModel):
+    files: list[str]
+    size: int
+    truncated: bool  # `files` shows only the first few of a large cycle
+
+
+class GraphSummaryOut(BaseModel):
+    index_status: str  # none, queued, running, ready, failed or cancelled
+    commit_sha: str | None  # the snapshot this graph describes
+    indexed_files: int
+    analyzed_files: int  # indexed files in a language whose imports are read
+    languages: list[str]  # the languages whose imports are read
+    internal_links: int  # file-to-file imports found
+    unresolved_links: int  # look like a path inside the repository, but no indexed file matches
+    hotspots: list[GraphHotspot]
+    external: list[GraphExternal]
+    cycle_count: int
+    cycles: list[GraphCycle]
+
+
+class GraphImportOut(BaseModel):
+    spec: str  # as written in the file
+    line: int
+    kind: Literal["internal", "external", "unresolved"]
+    path: str | None  # the file it points at (internal only)
+
+
+class GraphImporterOut(BaseModel):
+    path: str
+    line: int
+
+
+class GraphImpactFile(BaseModel):
+    path: str
+    depth: int  # 1 = imports the file itself, 2 = imports a file that does, and so on
+
+
+class GraphImpactOut(BaseModel):
+    direct: int
+    total: int
+    files: list[GraphImpactFile]
+    truncated: bool
+
+
+class GraphFileOut(BaseModel):
+    path: str
+    language: str | None
+    analyzed: bool  # False: its language is not read, so empty lists mean "unknown", not "none"
+    commit_sha: str | None
+    imports: list[GraphImportOut]
+    imported_by: list[GraphImporterOut]
+    impact: GraphImpactOut
+
+
 # ---------- questions about code ----------
 
 

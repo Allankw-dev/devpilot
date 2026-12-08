@@ -19,7 +19,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   adding it to `docs/PLUGINS.md` too (a test checks).
 - A new table needs a tenant-isolation decision: add it to `PROTECTED_TABLES` (via `_DIRECT` or
   `_CHILD_OF`) or to `EXEMPT_TABLES` with a reason in `app/db/tenancy.py`; a test fails until you do.
-  Its migration must run `rls_statements()` (idempotent). A request cannot see other organizations'
+  Its migration must run `rls_statements(only=[...])` naming just the table(s) it creates
+  (without `only=` it would also name tables that later migrations create, and fail on a fresh database). A request cannot see other organizations'
   rows, so never check cross-organization facts by querying; let a unique index decide.
 - Every feature ships with tests. Run ruff, mypy, pytest and web lint/typecheck/build before finishing.
 - Work in small phases. Don't build features outside the current phase.
