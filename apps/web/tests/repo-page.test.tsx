@@ -62,6 +62,7 @@ describe("<RepoPage>", () => {
     expect(screen.getByRole("link", { name: /Commits/ })).toHaveAttribute("href", "/repositories/repo-1?tab=commits");
     expect(nav).toHaveTextContent("Pull requests2");
     expect(nav).toHaveTextContent("Issues3");
+    expect(screen.getByRole("link", { name: "Dependencies" })).toHaveAttribute("href", "/repositories/repo-1?tab=dependencies");
   });
 
   it("falls back to the overview for an unknown tab", async () => {

@@ -740,3 +740,43 @@ export const conversationApi = {
       { method: "POST" },
     ),
 };
+
+// ---------- dependency graph ----------
+
+export type GraphLinkKind = "internal" | "external" | "unresolved";
+
+export interface GraphSummary {
+  index_status: IndexStatus;
+  commit_sha: string | null; // the snapshot the graph describes
+  indexed_files: number;
+  analyzed_files: number; // indexed files in a language whose imports are read
+  languages: string[];
+  internal_links: number;
+  unresolved_links: number;
+  hotspots: { path: string; imported_by: number }[];
+  external: { name: string; files: number }[];
+  cycle_count: number;
+  cycles: { files: string[]; size: number; truncated: boolean }[];
+}
+
+export interface GraphFile {
+  path: string;
+  language: string | null;
+  analyzed: boolean; // false: its language is not read, so empty lists mean "unknown"
+  commit_sha: string | null;
+  imports: { spec: string; line: number; kind: GraphLinkKind; path: string | null }[];
+  imported_by: { path: string; line: number }[];
+  impact: {
+    direct: number;
+    total: number;
+    files: { path: string; depth: number }[];
+    truncated: boolean;
+  };
+}
+
+export const graphApi = {
+  summary: (token: string, orgId: string, repoId: string) =>
+    authed<GraphSummary>(`/orgs/${orgId}/repos/${repoId}/graph`, token),
+  file: (token: string, orgId: string, repoId: string, path: string) =>
+    authed<GraphFile>(`/orgs/${orgId}/repos/${repoId}/graph/file${query({ path })}`, token),
+};
