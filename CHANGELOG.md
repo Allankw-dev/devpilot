@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- A Dependencies tab on the repository page: key figures, the most depended-on files, outside packages, circular
+  imports, and a per-file view of what it imports, who imports it and what a change to it could reach, with line
+  links to the indexed commit on GitHub.
 - Dependency graph: indexing now records which files import which (Python, JavaScript, TypeScript), and two
   read-only API routes return a repository summary (most depended-on files, outside packages, files that
   import each other in a circle) and a per-file view with impact analysis, every file that could be affected

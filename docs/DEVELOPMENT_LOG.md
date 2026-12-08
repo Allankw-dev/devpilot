@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Dependencies tab (2026-12-08)
+
+- The repository page has a Dependencies tab (`?tab=dependencies`, `&file=path` for one file; both bookmarkable)
+  that shows the dependency graph from the previous entry: a key-figures strip, the most depended-on files,
+  outside packages, circular imports, and a per-file view (imports, imported by, what a change could reach) with
+  every line number linking to that line at the indexed commit on GitHub, not the branch, which may have moved.
+- Wording is part of the feature: the tab says what it was read from (languages, commit) and what it cannot see;
+  a file in an unread language says "unknown, not empty" instead of "no dependencies"; the impact list says it is
+  where to start looking, not a guarantee; an unknown path explains why (skipped files are not indexed) and offers
+  no pointless retry; before indexing, while indexing, or with no readable files, a plain note replaces the graph.
+- Follows `docs/DESIGN.md`: one bordered strip of figures with light-weight numbers, lists instead of card grids,
+  mono for paths and line numbers, no new colors (amber only for "file not found" and the unread-language note).
+- Verified: web lint, typecheck, `npm run build`; Vitest 317 passed in 39 files (was 295 in 37), including 22 new
+  tests for the helpers and the tab (states, links, honest wording, lookup form, 404, retry).
+- Not verified: it has not been opened in a browser against a real API (needs Supabase sign-in and an indexed
+  repository), so spacing and wrapping of long paths are untested by eye; no keyboard or screen-reader pass beyond
+  the roles the tests query.
+
 ## Dependency graph: imports, impact and import cycles (2026-12-08)
 
 - Indexing now records each file's imports (`code_imports`, migration 0012) and the API serves a

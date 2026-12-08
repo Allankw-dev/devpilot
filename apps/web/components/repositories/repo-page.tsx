@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { ReviewList } from "@/components/code-reviews/review-list";
 import { PageHeader } from "@/components/page-header";
 import { RepoCommits } from "@/components/repositories/repo-commits";
+import { RepoDependencies } from "@/components/repositories/repo-dependencies";
 import { RepoIssues } from "@/components/repositories/repo-issues";
 import { RepoOverview } from "@/components/repositories/repo-overview";
 import { useWorkspace } from "@/components/shell/workspace-provider";
@@ -19,7 +20,7 @@ import { canWrite } from "@/lib/labels";
 import { parseTab } from "@/lib/repo-filter";
 import { accessToken } from "@/lib/supabase/token";
 
-const TABS = ["overview", "commits", "pulls", "issues"] as const;
+const TABS = ["overview", "commits", "pulls", "issues", "dependencies"] as const;
 
 export function RepoPage({ repoId }: { repoId: string }) {
   const { org } = useWorkspace();
@@ -89,12 +90,14 @@ export function RepoPage({ repoId }: { repoId: string }) {
           { id: "commits", label: "Commits" },
           { id: "pulls", label: "Pull requests", count: repo.open_pull_requests },
           { id: "issues", label: "Issues", count: repo.open_issues },
+          { id: "dependencies", label: "Dependencies" },
         ]}
       />
       {tab === "overview" && <RepoOverview orgId={org.id} repo={repo} canIndex={writer} />}
       {tab === "commits" && <RepoCommits orgId={org.id} repoId={repo.id} />}
       {tab === "pulls" && <ReviewList orgId={org.id} canReview={writer} repoId={repo.id} />}
       {tab === "issues" && <RepoIssues orgId={org.id} repoId={repo.id} />}
+      {tab === "dependencies" && <RepoDependencies orgId={org.id} repo={repo} />}
     </>
   );
 }

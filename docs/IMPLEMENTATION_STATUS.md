@@ -13,7 +13,7 @@ development log maps one to the other.
 |---|---|
 | API on SQLite | 1043 passed, 27 skipped (the skipped ones need PostgreSQL); run 2026-12-08 on the dependency-graph branch |
 | API on PostgreSQL 16 + pgvector | 1068 passed, 2 skipped (full run 2026-12-08 on the dependency-graph branch, on PostgreSQL 16 with pgvector 0.6.0 in a sandbox, not Docker), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
-| Web (Vitest) | 295 passed in 37 files (re-run 2026-12-03) |
+| Web (Vitest) | 317 passed in 39 files (run 2026-12-08 on the dependency-graph web branch); lint, typecheck and `npm run build` pass |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
 | Load tests | **not run** |
@@ -75,7 +75,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Dependency graph (Python, JavaScript, TypeScript): imports are stored while indexing; API routes give a
       repository summary (most depended-on files, outside packages, import cycles) and a per-file view with
       impact analysis (`docs/INDEXING.md`)
-- [ ] Web page for the dependency graph, and using it inside Ask; other languages, tsconfig path aliases
+- [x] Web: a Dependencies tab on the repository page (key figures, most depended-on files, outside packages, circular
+      imports, and a per-file view with imports, importers and impact, each line linked to the indexed commit on GitHub)
+- [ ] Using the graph inside Ask; other languages, tsconfig path aliases; not yet seen in a real browser
 - [ ] Streaming and a Stop button. Answers are checked against the code only after the full text
       exists, so they are returned whole, not token by token
 - [ ] Follow-up questions that use earlier answers: each question is answered from the code on its own
