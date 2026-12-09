@@ -868,3 +868,40 @@ export const graphApi = {
   file: (token: string, orgId: string, repoId: string, path: string) =>
     authed<GraphFile>(`/orgs/${orgId}/repos/${repoId}/graph/file${query({ path })}`, token),
 };
+
+/** Proposed tests for one file, for a person to read. DevPilot never runs, stores or posts them. */
+export interface TestDraft {
+  repository_id: string;
+  repository: string;
+  path: string; // the file under test
+  ref: string; // the branch it was read from
+  framework: string;
+  test_path: string | null; // where the tests would go; null when the suggestion was unusable
+  test_path_note: string | null;
+  test_path_exists: boolean;
+  code: string;
+  code_truncated: boolean;
+  withheld_code_lines: number;
+  source_withheld_lines: number;
+  source_truncated: boolean;
+  syntax: "ok" | "error" | "not_checked";
+  syntax_error: string | null;
+  targets: { name: string; found: boolean }[];
+  cases: { name: string; checks: string }[]; // checks: Markdown with [n] citations
+  assumptions: string[];
+  warnings: string[];
+  confidence: "high" | "medium" | "low";
+  citations: AskCitation[];
+  sources_considered: number;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export const testDraftApi = {
+  draft: (token: string, orgId: string, repoId: string, path: string) =>
+    authed<TestDraft>(`/orgs/${orgId}/repos/${repoId}/test-draft`, token, {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+};

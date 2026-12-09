@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Test drafts (2026-12-10)
+
+The first part of brief phase 5: drafts you read, never runs.
+
+- `app/services/testgen/draft.py` builds the draft and checks it; `app/api/testgen_flow.py` reads
+  the file and finds related code; `POST /orgs/{org_id}/repos/{repo_id}/test-draft` (members).
+- Refused before anything costs: credential files, test files, files that aren't code, bad paths.
+  The rate limit and daily cap are taken before the GitHub read.
+- Related code search is optional: without pgvector or an embedding model the file alone is used.
+- Found while testing: a suggested location of `../outside/test_x.py` came out as
+  `outside/test_x.py`, because `lstrip("./")` strips characters, not a prefix. Fixed, with a test.
+- Web: a **Draft tests** button in the file viewer, `components/repositories/test-draft.tsx`,
+  `lib/test-draft.ts` (the same test-path and language rules as the API).
+- Runs: API on SQLite 1363 passed, 58 skipped; on PostgreSQL 1389 passed, 32 skipped. Web 355 tests pass; lint, type-check and build clean. Two real drafts in the browser against Allankw-dev/devpilot.
+- Open: running tests (needs a sandbox and a threat model), syntax checks beyond Python, drafts
+  for a pull request.
+
 ## Security pass (2026-12-09)
 
 An audit of the whole list (secrets, env, exposed files, packages, auth, access, admin routes, rate

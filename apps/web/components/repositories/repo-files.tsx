@@ -1,17 +1,20 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { File, Folder, GitBranch, Lock } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { TestDraftView } from "@/components/repositories/test-draft";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { ApiError, repoApi, type Repo, type RepoFile, type TreeEntry } from "@/lib/api";
+import { ApiError, repoApi, testDraftApi, type Repo, type RepoFile, type TreeEntry } from "@/lib/api";
 import { childrenOf, crumbs, findFiles, formatSize, nameOf, parentOf } from "@/lib/file-tree";
 import { accessToken } from "@/lib/supabase/token";
+import { canDraftTests } from "@/lib/test-draft";
 
 const WITHHELD = "[line withheld: looked like a credential]";
 const STALE = 5 * 60_000;
@@ -69,7 +72,7 @@ export function RepoFiles({ orgId, repo, canBrowse }: { orgId: string; repo: Rep
         </p>
       )}
       {here?.type === "file" ? (
-        <FileView orgId={orgId} repoId={repo.id} entry={here} />
+        <FileView orgId={orgId} repo={repo} entry={here} />
       ) : (
         <>
           {!path && <GoToFile entries={entries} hrefFor={hrefFor} />}
@@ -191,7 +194,12 @@ const NOT_SHOWN: Record<NonNullable<RepoFile["not_shown"]>, string> = {
   too_large: "This file is too large to show here.",
 };
 
-function FileView({ orgId, repoId, entry }: { orgId: string; repoId: string; entry: TreeEntry }) {
+function FileView({ orgId, repo, entry }: { orgId: string; repo: Repo; entry: TreeEntry }) {
+  const repoId = repo.id;
+  // One draft at a time, for this file. Nothing is saved, so closing it is final.
+  const draft = useMutation({
+    mutationFn: async () => testDraftApi.draft(await accessToken(), orgId, repoId, entry.path),
+  });
   const file = useQuery({
     queryKey: ["org", orgId, "repo", repoId, "file", entry.path],
     queryFn: async () => repoApi.file(await accessToken(), orgId, repoId, entry.path),
@@ -211,10 +219,28 @@ function FileView({ orgId, repoId, entry }: { orgId: string; repoId: string; ent
           {formatSize(f.size)}
           {f.language && ` · ${f.language}`}
         </span>
-        <a href={f.html_url} target="_blank" rel="noopener noreferrer" className="rounded-md border border-border px-3 py-1 hover:bg-muted">
-          Open on GitHub
-        </a>
+        <span className="flex gap-2">
+          {f.content !== null && canDraftTests(f.path, f.language) && (
+            <Button size="sm" onClick={() => draft.mutate()} disabled={draft.isPending}>
+              {draft.isPending ? "Drafting…" : "Draft tests"}
+            </Button>
+          )}
+          <a href={f.html_url} target="_blank" rel="noopener noreferrer" className="rounded-md border border-border px-3 py-1 hover:bg-muted">
+            Open on GitHub
+          </a>
+        </span>
       </div>
+      {!draft.isIdle && (
+        <div className="border-b border-border p-3">
+          {draft.isPending && <LoadingState>Reading the file and drafting tests…</LoadingState>}
+          {draft.isError && (
+            <ErrorState onRetry={() => draft.mutate()}>
+              {draft.error instanceof ApiError ? draft.error.message : "Couldn’t draft tests for this file."}
+            </ErrorState>
+          )}
+          {draft.isSuccess && <TestDraftView draft={draft.data} repo={repo} onClose={() => draft.reset()} />}
+        </div>
+      )}
       {(f.withheld_lines > 0 || f.truncated) && (
         <ul className="space-y-1 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground">
           {f.withheld_lines > 0 && (

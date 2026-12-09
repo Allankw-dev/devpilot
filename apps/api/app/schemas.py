@@ -500,6 +500,53 @@ class IssuePlanOut(BaseModel):
     output_tokens: int
 
 
+# ---------- test drafts ----------
+
+
+class DraftTestsRequest(BaseModel):
+    path: Annotated[str, Field(min_length=1, max_length=1000, pattern=SINGLE_LINE)]
+
+
+class DraftTarget(BaseModel):
+    name: str
+    found: bool  # the name appears in the file under test
+
+
+class DraftCase(BaseModel):
+    name: str
+    checks: str  # Markdown with [n] citations
+
+
+class DraftTestsOut(BaseModel):
+    """Proposed tests for one file, for a person to read. Never run and never stored."""
+
+    repository_id: uuid.UUID
+    repository: str
+    path: str  # the file under test
+    ref: str  # the branch it was read from
+    framework: str
+    test_path: str | None  # where the tests would go; None when the suggestion was unusable
+    test_path_note: str | None
+    test_path_exists: bool
+    code: str
+    code_truncated: bool
+    withheld_code_lines: int  # lines of the draft hidden because they looked like credentials
+    source_withheld_lines: int  # lines of the file not sent to the model, for the same reason
+    source_truncated: bool  # only the start of a long file was sent
+    syntax: Literal["ok", "error", "not_checked"]
+    syntax_error: str | None
+    targets: list[DraftTarget]
+    cases: list[DraftCase]
+    assumptions: list[str]
+    warnings: list[str]  # things in the code to look at twice before running it
+    confidence: str  # high | medium | low
+    citations: list[AskCitation]
+    sources_considered: int
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
 # ---------- pull request reviews ----------
 
 

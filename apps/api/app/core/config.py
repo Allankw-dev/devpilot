@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     issue_plan_max_body_chars: int = 8000  # of the issue description given to the model
     issue_plan_max_output_tokens: int = 8192  # includes the model's hidden reasoning tokens
 
+    # Test drafts for one file (docs/TEST_GENERATION.md); never run, never stored
+    test_draft_rate_limit_per_minute: int = 5  # per user
+    test_draft_max_source_chars: int = 40_000  # of the file under test given to the model
+    test_draft_max_context_chars: int = 12_000  # of related code and existing tests
+    test_draft_max_output_tokens: int = 16_384  # includes the model's hidden reasoning tokens
+    test_draft_max_code_chars: int = 60_000  # of the drafted test file shown
+
     # Pull request reviews (docs/REVIEWS.md)
     review_max_files: int = 40  # files whose diffs are sent to the model
     review_max_diff_chars: int = 60_000  # budget for those diffs (about 15k tokens)

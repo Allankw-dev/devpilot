@@ -46,9 +46,10 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | Reviews started per person per minute | `REVIEW_RATE_LIMIT_PER_MINUTE` | 5 |
 | CI analyses started per person per minute | `CI_RATE_LIMIT_PER_MINUTE` | 5 |
 | Issue plans per person per minute | `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE` | 5 |
+| Test drafts per person per minute | `TEST_DRAFT_RATE_LIMIT_PER_MINUTE` | 5 |
 | Code searches per person per minute (each embeds the query) | `SEARCH_RATE_LIMIT_PER_MINUTE` | 20 |
 | Connection tests per admin per minute (Settings → Test connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
-| Ask, search, review, CI and issue-plan requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+| Ask, search, review, CI, issue-plan and test-draft requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
 
 The connection test is left out of the daily workspace cap, so an admin can still check the
 connection on a day the cap has been reached.

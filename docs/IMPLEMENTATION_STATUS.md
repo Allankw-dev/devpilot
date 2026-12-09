@@ -103,9 +103,15 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] Ruff and Semgrep findings feeding the review
 - [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
 
-## Brief phase 5: AI test generation: not started
+## Brief phase 5: AI test generation: started (drafts only)
 
-Test generation, sandboxed execution and coverage are all still to do.
+- [x] Draft tests for one source file from the file viewer, citing its lines; never run, never
+  stored, nothing written to GitHub (`docs/TEST_GENERATION.md`)
+- [x] Server-side checks on every draft: citations, names it claims to test, the suggested
+  location, Python syntax (parsed, not run), risky calls, credential-looking lines
+- [ ] Running tests in a sandbox (needs a written threat model first)
+- [ ] Coverage, drafts for a folder or a pull request, syntax checks beyond Python
+- [ ] Opening a pull request with the tests (a write to GitHub: a separate decision)
 
 ## Brief phase 6: developer automation: partly done
 
