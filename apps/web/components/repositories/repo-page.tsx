@@ -9,6 +9,7 @@ import { ReviewList } from "@/components/code-reviews/review-list";
 import { PageHeader } from "@/components/page-header";
 import { RepoCommits } from "@/components/repositories/repo-commits";
 import { RepoDependencies } from "@/components/repositories/repo-dependencies";
+import { RepoFiles } from "@/components/repositories/repo-files";
 import { RepoIssues } from "@/components/repositories/repo-issues";
 import { RepoOverview } from "@/components/repositories/repo-overview";
 import { useWorkspace } from "@/components/shell/workspace-provider";
@@ -20,7 +21,7 @@ import { canWrite } from "@/lib/labels";
 import { parseTab } from "@/lib/repo-filter";
 import { accessToken } from "@/lib/supabase/token";
 
-const TABS = ["overview", "commits", "pulls", "issues", "dependencies"] as const;
+const TABS = ["overview", "files", "commits", "pulls", "issues", "dependencies"] as const;
 
 export function RepoPage({ repoId }: { repoId: string }) {
   const { org } = useWorkspace();
@@ -87,6 +88,7 @@ export function RepoPage({ repoId }: { repoId: string }) {
         hrefFor={(id) => (id === "overview" ? base : `${base}?tab=${id}`)}
         tabs={[
           { id: "overview", label: "Overview" },
+          { id: "files", label: "Files" },
           { id: "commits", label: "Commits" },
           { id: "pulls", label: "Pull requests", count: repo.open_pull_requests },
           { id: "issues", label: "Issues", count: repo.open_issues },
@@ -94,6 +96,7 @@ export function RepoPage({ repoId }: { repoId: string }) {
         ]}
       />
       {tab === "overview" && <RepoOverview orgId={org.id} repo={repo} canIndex={writer} />}
+      {tab === "files" && <RepoFiles orgId={org.id} repo={repo} canBrowse={writer} />}
       {tab === "commits" && <RepoCommits orgId={org.id} repoId={repo.id} />}
       {tab === "pulls" && <ReviewList orgId={org.id} canReview={writer} repoId={repo.id} />}
       {tab === "issues" && <RepoIssues orgId={org.id} repo={repo} canPlan={writer} />}

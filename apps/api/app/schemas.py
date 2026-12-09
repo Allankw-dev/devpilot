@@ -156,6 +156,37 @@ class IndexOut(BaseModel):
     error: str | None
 
 
+class TreeEntryOut(BaseModel):
+    path: str
+    type: Literal["file", "dir", "submodule"]
+    size: int | None
+    secret: bool  # a file that usually holds credentials: listed, never shown
+
+
+class RepoTreeOut(BaseModel):
+    """A repository's files at one ref, read live from GitHub. Never stored."""
+
+    ref: str
+    default_branch: str | None
+    entries: list[TreeEntryOut]
+    truncated: bool  # the repository has more entries than are listed
+
+
+class RepoFileOut(BaseModel):
+    """One file's text, read live from GitHub, with credential-looking lines withheld."""
+
+    path: str
+    ref: str
+    size: int
+    language: str | None
+    content: str | None  # None when the file isn't shown; `not_shown` says why
+    not_shown: Literal["secret_file", "binary", "too_large"] | None
+    withheld_lines: int
+    truncated: bool  # only the first lines are shown
+    lines: int
+    html_url: str  # the same file on GitHub
+
+
 class RepoOut(BaseModel):
     id: uuid.UUID
     full_name: str

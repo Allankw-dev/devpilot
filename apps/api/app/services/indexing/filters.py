@@ -48,6 +48,15 @@ SECRET_NAME_GLOBS = (
 SECRET_NAME_ALLOWED = frozenset({".env.example", ".env.sample", ".env.template", ".env.dist"})
 
 
+def is_secret_name(path: str) -> bool:
+    """A file whose name says it usually holds credentials (`.env`, keys, ...). Never indexed,
+    and never shown in the file viewer."""
+    name = path.rsplit("/", 1)[-1].lower()
+    return name not in SECRET_NAME_ALLOWED and any(
+        fnmatch.fnmatchcase(name, g) for g in SECRET_NAME_GLOBS
+    )
+
+
 def clean_path(name: str) -> str | None:
     """Normalise an archive member name. None for anything that isn't a plain relative path."""
     if not name or "\\" in name or "\x00" in name or any(ord(c) < 32 for c in name):
@@ -91,9 +100,7 @@ class FileRules:
 
         if any(seg in EXCLUDED_DIRS for seg in segments[:-1]):
             return "excluded"
-        if name not in SECRET_NAME_ALLOWED and any(
-            fnmatch.fnmatchcase(name, g) for g in SECRET_NAME_GLOBS
-        ):
+        if is_secret_name(name):
             return "secret_file"
         if any(fnmatch.fnmatchcase(name, g) for g in EXCLUDED_NAME_GLOBS):
             return "excluded"

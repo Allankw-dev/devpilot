@@ -1,11 +1,13 @@
 import uuid
 from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AnyMember, DbSession
+from app.api.deps import AnyMember, DbSession, MemberCtx, get_github_client
+from app.api.github_http import github_http_error
 from app.api.v1.indexing import index_out
 from app.db.models import (
     Commit,
@@ -16,7 +18,24 @@ from app.db.models import (
     RepositoryIndex,
     WorkflowRun,
 )
-from app.schemas import CiSummary, CommitOut, OverviewOut, RepoOut
+from app.schemas import (
+    CiSummary,
+    CommitOut,
+    OverviewOut,
+    RepoFileOut,
+    RepoOut,
+    RepoTreeOut,
+    TreeEntryOut,
+)
+from app.services.github.browse import (
+    BadPath,
+    BadRef,
+    check_path,
+    check_ref,
+    read_file,
+    read_tree,
+)
+from app.services.github.client import GitHubClient, GitHubError
 
 router = APIRouter(tags=["repositories"])
 
@@ -197,3 +216,87 @@ def repo_commits(
         )
         for c in rows
     ]
+
+
+# ---------- file browser (read live from GitHub, never stored) ----------
+
+GitHub = Annotated[GitHubClient, Depends(get_github_client)]
+
+
+def _browsable(db: Session, org_id: uuid.UUID, repo_id: uuid.UUID) -> tuple[Repository, int]:
+    """The repository and its GitHub installation id, if this organization has it and the
+    installation can be read."""
+    row = db.execute(
+        select(Repository, GithubInstallation)
+        .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
+        .where(Repository.id == repo_id, GithubInstallation.org_id == org_id)
+    ).first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found")
+    repo, installation = row[0], row[1]
+    if installation.suspended_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The GitHub installation is suspended.")
+    return repo, installation.installation_id
+
+
+@router.get("/orgs/{org_id}/repos/{repo_id}/tree", response_model=RepoTreeOut)
+def get_tree(
+    repo_id: uuid.UUID,
+    ctx: MemberCtx,
+    db: DbSession,
+    github: GitHub,
+    ref: Annotated[str | None, Query(max_length=100)] = None,
+) -> RepoTreeOut:
+    """Every file and folder at the default branch (or one commit). Members and above, like
+    code search."""
+    repo, iid = _browsable(db, ctx.org.id, repo_id)
+    try:
+        chosen = check_ref(ref, repo.default_branch)
+        tree = read_tree(github, iid, repo.full_name, chosen)
+    except BadRef as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except GitHubError as exc:
+        raise github_http_error(exc, "GitHub has no such branch or commit") from exc
+    return RepoTreeOut(
+        ref=tree.ref,
+        default_branch=repo.default_branch,
+        entries=[
+            TreeEntryOut(path=e.path, type=e.type, size=e.size, secret=e.secret)
+            for e in tree.entries
+        ],
+        truncated=tree.truncated,
+    )
+
+
+@router.get("/orgs/{org_id}/repos/{repo_id}/file", response_model=RepoFileOut)
+def get_file(
+    repo_id: uuid.UUID,
+    ctx: MemberCtx,
+    db: DbSession,
+    github: GitHub,
+    path: Annotated[str, Query(min_length=1, max_length=1000)],
+    ref: Annotated[str | None, Query(max_length=100)] = None,
+) -> RepoFileOut:
+    """One file as text. Files named like credential stores are never read; credential-looking
+    lines in other files are withheld; binary and very large files aren't shown."""
+    repo, iid = _browsable(db, ctx.org.id, repo_id)
+    try:
+        chosen = check_ref(ref, repo.default_branch)
+        clean = check_path(path)
+        view = read_file(github, iid, repo.full_name, clean, chosen)
+    except (BadRef, BadPath) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except GitHubError as exc:
+        raise github_http_error(exc, "GitHub has no such file at that branch or commit") from exc
+    return RepoFileOut(
+        path=view.path,
+        ref=view.ref,
+        size=view.size,
+        language=view.language,
+        content=view.content,
+        not_shown=view.not_shown,
+        withheld_lines=view.withheld_lines,
+        truncated=view.truncated,
+        lines=view.lines,
+        html_url=f"{repo.html_url}/blob/{quote(view.ref, safe='')}/{quote(view.path, safe='/')}",
+    )

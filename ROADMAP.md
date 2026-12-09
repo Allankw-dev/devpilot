@@ -31,7 +31,7 @@ and roles. GitHub access is read-only.
 - Documentation generation with preview and approval.
 - Follow-up questions in conversations (done: the last few turns go along as context only); next: streaming
   answers with a Stop button.
-- Diff viewer on review pages (done); next: a file browser and code viewer.
+- Diff viewer on review pages (done); file browser and code viewer (done); next: other branches and syntax highlighting.
 
 ## Later: needs design first
 

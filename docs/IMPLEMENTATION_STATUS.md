@@ -64,7 +64,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Disconnect and suspended-installation handling
 - [x] Repository pages: searchable, filterable, paged list; detail with overview, commits,
       pull requests and issues
-- [ ] Branch listing, file browser and Monaco code viewer (needs live GitHub reads, to be designed)
+- [x] File browser and code viewer on the default branch, read live from GitHub, credential files and lines hidden
+      (`docs/FILES.md`)
+- [ ] Other branches and syntax highlighting in the viewer
 - [ ] Rate-limit backoff is handled for retries; no dedicated dashboard for it
 
 ## Brief phase 3: AI codebase assistant: partly done

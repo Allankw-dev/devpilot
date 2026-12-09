@@ -591,9 +591,42 @@ export interface IssueRow {
   updated_at: string | null;
 }
 
+export interface TreeEntry {
+  path: string;
+  type: "file" | "dir" | "submodule";
+  size: number | null;
+  secret: boolean; // a file that usually holds credentials: listed, never shown
+}
+
+/** A repository's files at one ref, read live from GitHub. Never stored. */
+export interface RepoTree {
+  ref: string;
+  default_branch: string | null;
+  entries: TreeEntry[];
+  truncated: boolean;
+}
+
+/** One file's text, read live from GitHub, with credential-looking lines withheld. */
+export interface RepoFile {
+  path: string;
+  ref: string;
+  size: number;
+  language: string | null;
+  content: string | null; // null when not shown; not_shown says why
+  not_shown: "secret_file" | "binary" | "too_large" | null;
+  withheld_lines: number;
+  truncated: boolean;
+  lines: number;
+  html_url: string;
+}
+
 export const repoApi = {
   commits: (token: string, orgId: string, repoId: string, opts: { limit?: number; offset?: number }) =>
     authed<CommitRow[]>(`/orgs/${orgId}/repos/${repoId}/commits${query(opts)}`, token),
+  tree: (token: string, orgId: string, repoId: string) =>
+    authed<RepoTree>(`/orgs/${orgId}/repos/${repoId}/tree`, token),
+  file: (token: string, orgId: string, repoId: string, path: string) =>
+    authed<RepoFile>(`/orgs/${orgId}/repos/${repoId}/file${query({ path })}`, token),
 };
 
 /** A read-only plan for one issue. Nothing is stored or sent to GitHub. */

@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- A **Files** tab on each repository: browse the default branch's folders, find a file by part of its path,
+  and open it as text with line numbers. Read live from GitHub and never stored. Credential files are never
+  read, and credential-looking lines are hidden (`docs/FILES.md`).
 - Changed files on the review page: **Show changed files** reads the pull request's diff from GitHub and
   shows each file with old and new line numbers, the review's findings marked on their lines. Nothing is
   stored; lines that look like credentials are hidden, and very large pull requests are capped with a link

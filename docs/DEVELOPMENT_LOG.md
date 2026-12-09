@@ -3,6 +3,41 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## File browser and code viewer (2026-12-09)
+
+- **What.** `GET /orgs/{org_id}/repos/{repo_id}/tree` and `/file?path=` (members and above, like code search) read
+  the default branch, or one exact commit, from GitHub through the existing read-only Contents permission. Nothing
+  is stored. `ref` must be the default branch or a 40-character SHA, so a request can't name arbitrary refs.
+- **Hidden things.** `is_secret_name` is now shared by the indexer and the viewer. Files named like credential
+  stores are listed (`secret: true`) but never requested from GitHub. In other files, `withhold_secrets` runs over
+  the whole file before the 20,000-line cut, so key blocks are hidden whole. Binary files and files over 500 KB
+  are not shown, and each response says why.
+- **Web.** A **Files** tab on the repository page:
+  - folder listing, folders first;
+  - breadcrumb;
+  - **Go to file** filter over the tree;
+  - file view with line numbers, rendered as text;
+  - notes for hidden lines and cut files;
+  - **Open on GitHub**.
+  The path lives in the URL. Viewers see a note instead, and no request is made.
+- **Tests.**
+  - API: 17 in `test_file_browser.py`, covering:
+    - the tree, with folders, credential files marked, submodules and unsafe paths;
+    - refs: the default branch and an exact commit are allowed, other refs refused;
+    - credential lines and key blocks hidden; credential files never fetched;
+    - binary, very large and long files;
+    - paths with spaces; folders and `..` refused; 404s;
+    - only GitHub reads;
+    - viewers 403, other organizations 404, a suspended installation 409 without a GitHub call;
+    - GitHub 500 becoming 502.
+  - Web: 8 in `repo-files.test.tsx`.
+- **Runs.**
+  - pytest without PostgreSQL: 1156 passed, 57 skipped. That run found two mypy errors in test helpers;
+    both are fixed, mypy is now clean (183 files), and the affected test files pass again.
+  - On PostgreSQL 16 in Docker, the file-browser, changed-files, index-filter and tenant-isolation tests: 166 passed.
+  - Web: lint and typecheck exit 0, 342 Vitest tests pass, build compiles.
+- **Not verified.** The tab in a browser, and a real repository on GitHub.
+
 ## Changed files and a diff viewer on the review page (2026-12-09)
 
 - **What.** `GET /orgs/{org_id}/pull-requests/{pr_id}/files` (any member, like the review) reads the pull
