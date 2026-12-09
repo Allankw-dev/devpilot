@@ -148,12 +148,18 @@ def make_pr(
 
 
 def make_issue(
-    number: int, state: str = "open", *, title: str | None = None, pull_request: bool = False
+    number: int,
+    state: str = "open",
+    *,
+    title: str | None = None,
+    pull_request: bool = False,
+    body: str | None = None,
 ) -> dict[str, Any]:
     issue: dict[str, Any] = {
         "number": number,
         "id": 8000 + number,
         "title": title or f"Issue {number}",
+        "body": body,
         "state": state,
         "user": {"login": "octo"},
         "html_url": f"https://github.com/x/y/issues/{number}",
@@ -417,6 +423,19 @@ class FakeGitHub:
             if job_id not in self.data[full].get("job_logs", {}):
                 return Response(404, json={"message": "Logs expired"})
             return Response(302, headers={"location": f"https://{LOG_HOST}/logs/{job_id}"})
+
+        im = re.fullmatch(r"/repos/([^/]+/[^/]+)/issues/(\d+)", path)
+        if im:
+            full, number = im.group(1), int(im.group(2))
+            if full not in {r["full_name"] for r in self.repos.get(iid, [])}:
+                return Response(404, json={"message": "Not Found"})
+            d = self.data[full]
+            if d.get("issues_disabled"):
+                return Response(410, json={"message": "Issues are disabled for this repo"})
+            for found in d["issues_open"] + d["issues_closed"]:
+                if found["number"] == number:
+                    return Response(200, json=found)
+            return Response(404, json={"message": "Not Found"})
 
         rm = re.fullmatch(r"/repos/([^/]+/[^/]+)/(pulls|issues|commits|actions/runs)", path)
         if rm:

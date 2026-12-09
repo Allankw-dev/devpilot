@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.services.indexing.retrieval import Retriever
 from app.services.llm import LLMService
+from app.services.qa.history import Turn, turn_from_saved
 
 router = APIRouter(tags=["conversations"])
 
@@ -112,6 +113,17 @@ def _fill(message: ConversationMessage, answer: AskOut) -> None:
     message.output_tokens = answer.output_tokens
 
 
+def _turns(messages: list[ConversationMessage], keep: int) -> list[Turn]:
+    """The last `keep` question-and-answer pairs, oldest first, for a follow-up question."""
+    if keep <= 0:
+        return []
+    turns: list[Turn] = []
+    for asked, replied in zip(messages, messages[1:], strict=False):
+        if asked.role == "user" and replied.role == "assistant":
+            turns.append(turn_from_saved(asked.content, replied.content, replied.citations or []))
+    return turns[-keep:]
+
+
 def _ordered(db: Session, conversation_id: uuid.UUID) -> list[ConversationMessage]:
     return list(
         db.scalars(
@@ -183,12 +195,16 @@ def create_conversation(body: ConversationCreate, ctx: MemberCtx, db: DbSession)
 
 @router.get("/orgs/{org_id}/conversations/{conversation_id}", response_model=ConversationDetailOut)
 def get_conversation(
-    conversation_id: uuid.UUID, ctx: AnyMember, db: DbSession
+    conversation_id: uuid.UUID, ctx: AnyMember, db: DbSession, settings: Config
 ) -> ConversationDetailOut:
     conversation = _own(db, ctx.org.id, ctx.user.id, conversation_id)
     messages = _ordered(db, conversation.id)
     base = _conversation_out(db, conversation, len(messages))
-    return ConversationDetailOut(**base.model_dump(), messages=[_message_out(m) for m in messages])
+    return ConversationDetailOut(
+        **base.model_dump(),
+        messages=[_message_out(m) for m in messages],
+        follow_up_turns=max(settings.ask_follow_up_turns, 0),
+    )
 
 
 @router.delete(
@@ -216,8 +232,9 @@ def ask_in_conversation(
     retrieve: Annotated[Retriever, Depends(get_retriever)],
 ) -> MessagePairOut:
     """Ask a question. The question and its answer are saved together, and only if the answer
-    succeeded, so a failed attempt never leaves a half-finished thread. Each question is answered
-    from the code on its own: it does not see earlier answers."""
+    succeeded, so a failed attempt never leaves a half-finished thread. The last few earlier
+    questions and answers go along as context for follow-ups (ASK_FOLLOW_UP_TURNS); the answer
+    still rests only on the code found now."""
     conversation = _own(db, ctx.org.id, ctx.user.id, conversation_id)
     existing = _ordered(db, conversation.id)
     if len(existing) >= MAX_MESSAGES:
@@ -234,6 +251,7 @@ def ask_in_conversation(
         retrieve=retrieve,
         question=body.question,
         repository_id=conversation.repo_id,
+        history=_turns(existing, settings.ask_follow_up_turns),
     )
 
     now = datetime.now(UTC)
@@ -283,6 +301,7 @@ def regenerate(
         retrieve=retrieve,
         question=question,
         repository_id=conversation.repo_id,
+        history=_turns(messages[:-2], settings.ask_follow_up_turns),  # what came before it
     )
     _fill(last, answer)
     conversation.updated_at = datetime.now(UTC)

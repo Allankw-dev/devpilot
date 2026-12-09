@@ -20,7 +20,7 @@ from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import IndexOut, SearchHit, SearchOut, SearchRequest
 from app.services.audit import record_audit
 from app.services.indexing.pipeline import abort_request, request_index
-from app.services.indexing.retrieval import search_hits
+from app.services.indexing.retrieval import commit_shas, search_hits
 from app.services.job_control import cancel_job
 from app.services.llm import CallContext, LLMError, LLMService
 
@@ -181,6 +181,7 @@ def search_code(
         )
 
     found = search_hits(db, ctx.org.id, vector, body.repository_id, body.limit)
+    commits = commit_shas(db, ctx.org.id, ((h.repo_id, h.path) for h in found))
     return SearchOut(
         results=[
             SearchHit(
@@ -194,6 +195,7 @@ def search_code(
                 score=h.score,
                 content=h.content[:SNIPPET_CHARS],
                 also_in=h.also_in,
+                commit_sha=commits.get((h.repo_id, h.path)),
             )
             for h in found
         ]

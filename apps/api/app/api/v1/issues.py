@@ -1,12 +1,24 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
-from app.api.deps import AnyMember, DbSession
+from app.api.deps import (
+    AnyMember,
+    DbSession,
+    MemberCtx,
+    get_github_client,
+    get_llm,
+    get_retriever,
+)
+from app.api.plan_flow import run_issue_plan
+from app.core.config import Settings, get_settings
 from app.db.models import GithubInstallation, Issue, Repository
-from app.schemas import IssueOut
+from app.schemas import IssueOut, IssuePlanOut
+from app.services.github.client import GitHubClient
+from app.services.indexing.retrieval import Retriever
+from app.services.llm import LLMService
 
 router = APIRouter(tags=["issues"])
 
@@ -53,3 +65,27 @@ def list_issues(
         )
         for i, full_name in db.execute(stmt).all()
     ]
+
+
+@router.post("/orgs/{org_id}/issues/{issue_id}/plan", response_model=IssuePlanOut)
+def plan_issue(
+    issue_id: uuid.UUID,
+    ctx: MemberCtx,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    llm: Annotated[LLMService, Depends(get_llm)],
+    retrieve: Annotated[Retriever, Depends(get_retriever)],
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> IssuePlanOut:
+    """A read-only implementation plan for one issue, citing the indexed code. Nothing is stored
+    and nothing is written to GitHub; members and above, like Ask."""
+    return run_issue_plan(
+        db=db,
+        org_id=ctx.org.id,
+        user_id=ctx.user.id,
+        settings=settings,
+        llm=llm,
+        retrieve=retrieve,
+        github=github,
+        issue_id=issue_id,
+    )

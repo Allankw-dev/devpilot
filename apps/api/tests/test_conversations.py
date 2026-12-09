@@ -122,6 +122,10 @@ def test_a_question_and_its_checked_answer_are_saved_together(env: AskEnv) -> No
     assert [m["role"] for m in got["messages"]] == ["user", "assistant"]
     assert got["messages"][1]["citations"][0]["path"] == first.path  # citations survive a reload
     assert got["message_count"] == 2
+    # ...with the commit their lines came from, so an old answer still links to what it quoted
+    indexed_at = env.base.index().commit_sha
+    assert indexed_at and a["citations"][0]["commit_sha"] == indexed_at
+    assert got["messages"][1]["citations"][0]["commit_sha"] == indexed_at
 
 
 def test_the_title_comes_from_the_first_question_only(env: AskEnv) -> None:

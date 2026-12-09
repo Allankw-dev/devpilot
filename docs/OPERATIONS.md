@@ -75,6 +75,22 @@ One JSON object per line:
 - `rate_counters` cleans itself: each new window deletes that counter's finished windows, so it holds
   roughly one row per active person and feature.
 
+## Running in containers
+
+`docker compose --profile app up -d --build --wait` runs the API, a Celery worker and the web app from
+the images in `apps/api/Dockerfile` and `apps/web/Dockerfile` ([`SELF_HOSTING.md`](SELF_HOSTING.md)).
+
+- **Health.** The `api` container's health check calls `/health/live`; the `web` container's fetches
+  `/login`. `/health/ready` is the one to point a load balancer at, because it also checks the database and
+  Redis. The worker has no health check yet (it serves no HTTP).
+- **Migrations** run once in the `migrate` container before the API and worker start. Several API
+  containers must not each run migrations: keep it a separate step in any other deployment.
+- **Scaling.** API and worker containers scale independently. Workers: `--scale worker=N`, or raise
+  `WORKER_CONCURRENCY`. API: `WEB_CONCURRENCY` sets uvicorn processes per container; several API
+  containers need a load balancer in front, since Compose publishes one fixed port. The API keeps no
+  request state in memory, and limits and job claims live in PostgreSQL.
+- **Logs** go to standard output as JSON (the format above); `docker compose logs` reads them.
+
 ## Not available yet
 
 Metrics, tracing, queue-depth and worker health, error monitoring (Sentry), database pool

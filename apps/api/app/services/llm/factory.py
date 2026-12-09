@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -12,38 +13,41 @@ from app.services.llm.service import LLMService
 from app.services.llm.usage import DbUsageRecorder
 
 
+def _openai_compatible(name: str, settings: Settings) -> LLMProvider | None:
+    """Groq or OpenRouter, when its key and model are set. Both speak the OpenAI chat API."""
+    key: SecretStr | None = getattr(settings, f"{name}_api_key")
+    model: str | None = getattr(settings, f"{name}_model")
+    if not (key and model):
+        return None
+    from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
+
+    return OpenAICompatibleProvider(
+        name=name,
+        api_key=key.get_secret_value(),
+        model=model,
+        base_url=getattr(settings, f"{name}_base_url"),
+    )
+
+
+FALLBACK_ORDER = ("groq", "openrouter")
+
+
 def build_generation_provider(settings: Settings) -> LLMProvider:
     missing = settings.llm_missing_settings()
     if missing:
         raise LLMNotConfigured(missing)
     # Imported here so only the selected provider's SDK is loaded.
+    primary: LLMProvider | None
     if settings.llm_provider == "anthropic":
         from app.services.llm.providers.anthropic_provider import AnthropicProvider
 
         assert settings.anthropic_api_key and settings.anthropic_model
-        primary: LLMProvider = AnthropicProvider(
+        primary = AnthropicProvider(
             api_key=settings.anthropic_api_key.get_secret_value(), model=settings.anthropic_model
         )
-    elif settings.llm_provider == "groq":
-        from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
-
-        assert settings.groq_api_key and settings.groq_model
-        primary = OpenAICompatibleProvider(
-            name="groq",
-            api_key=settings.groq_api_key.get_secret_value(),
-            model=settings.groq_model,
-            base_url="https://api.groq.com/openai/v1",
-        )
-    elif settings.llm_provider == "openrouter":
-        from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
-
-        assert settings.openrouter_api_key and settings.openrouter_model
-        primary = OpenAICompatibleProvider(
-            name="openrouter",
-            api_key=settings.openrouter_api_key.get_secret_value(),
-            model=settings.openrouter_model,
-            base_url="https://openrouter.ai/api/v1",
-        )
+    elif settings.llm_provider in FALLBACK_ORDER:
+        primary = _openai_compatible(settings.llm_provider, settings)
+        assert primary is not None  # llm_missing_settings() checked its key and model
     else:
         from app.services.llm.providers.gemini_provider import GeminiProvider
 
@@ -55,30 +59,11 @@ def build_generation_provider(settings: Settings) -> LLMProvider:
             embedding_dimensions=settings.embedding_dimensions,
         )
 
-    fallbacks: list[LLMProvider] = []
-    if settings.groq_api_key and settings.groq_model:
-        from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
-
-        fallbacks.append(
-            OpenAICompatibleProvider(
-                name="groq",
-                api_key=settings.groq_api_key.get_secret_value(),
-                model=settings.groq_model,
-                base_url="https://api.groq.com/openai/v1",
-            )
-        )
-    if settings.openrouter_api_key and settings.openrouter_model:
-        from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
-
-        fallbacks.append(
-            OpenAICompatibleProvider(
-                name="openrouter",
-                api_key=settings.openrouter_api_key.get_secret_value(),
-                model=settings.openrouter_model,
-                base_url="https://openrouter.ai/api/v1",
-            )
-        )
-
+    fallbacks = [
+        provider
+        for name in FALLBACK_ORDER
+        if name != settings.llm_provider and (provider := _openai_compatible(name, settings))
+    ]
     if not fallbacks:
         return primary
     from app.services.llm.fallback import FallbackProvider

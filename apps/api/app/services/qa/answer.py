@@ -55,6 +55,10 @@ SYSTEM_PROMPT = (
     "do not show code in other languages, imports built at run time, or code reached some other "
     "way, so never say a change is safe or that nothing else is affected: say what the imports "
     "show and what they cannot.\n"
+    "- An earlier conversation, when given, only tells you what the question refers to (for "
+    'example what "it" or "that function" means). It is not a source: never cite it, and do not '
+    "repeat its claims unless the numbered sources back them. Its file references may be out of "
+    "date.\n"
     '- confidence: "high" if the sources directly answer the question, "medium" if they answer '
     'part of it, "low" if you are mostly inferring or the sources lack what is needed.\n\n'
     + UNTRUSTED_CONTENT_NOTICE
@@ -116,7 +120,11 @@ def source_kind(hit: Hit) -> Literal["code", "documentation", "import"]:
 
 
 def render_user_message(
-    question: str, sources: list[Source], files: list[str], dependency_summary: str = ""
+    question: str,
+    sources: list[Source],
+    files: list[str],
+    dependency_summary: str = "",
+    history: str = "",
 ) -> str:
     parts: list[str] = []
     if files:
@@ -135,7 +143,8 @@ def render_user_message(
             f"lines {h.start_line}-{h.end_line}"
         )
         parts.append(untrusted(label, h.content, max_chars=6000))
-    return "Sources:\n\n" + "\n\n".join(parts) + f"\n\nQuestion: {question}"
+    earlier = f"\n\n{history}" if history else ""
+    return "Sources:\n\n" + "\n\n".join(parts) + earlier + f"\n\nQuestion: {question}"
 
 
 def finalize_citations(answer: str, sources: list[Source]) -> tuple[str, list[Source]]:
@@ -148,6 +157,15 @@ def finalize_citations(answer: str, sources: list[Source]) -> tuple[str, list[So
     - Code like `items[1]` (inline or fenced) is left alone and never counts as a citation.
     Returns the rewritten text and the cited sources with their new numbers.
     """
+    (text,), cited = finalize_citations_in([answer], sources)
+    return text, cited
+
+
+def finalize_citations_in(
+    texts: list[str], sources: list[Source]
+) -> tuple[list[str], list[Source]]:
+    """`finalize_citations` over several texts that share one numbering (for example a plan's
+    summary, steps and risks), in the order given."""
     by_number = {s.n: s for s in sources}
     order: dict[int, int] = {}  # old number -> new number
 
@@ -161,10 +179,13 @@ def finalize_citations(answer: str, sources: list[Source]) -> tuple[str, list[So
 
         return re.sub(r"( ?)\[(\d{1,3})\]", swap, segment)
 
-    parts = re.split(f"({_CODE.pattern})", answer, flags=re.DOTALL)
-    text = "".join(p if i % 2 else rewrite(p) for i, p in enumerate(parts))
+    def rewrite_text(text: str) -> str:
+        parts = re.split(f"({_CODE.pattern})", text, flags=re.DOTALL)
+        return "".join(p if i % 2 else rewrite(p) for i, p in enumerate(parts))
+
+    rewritten = [rewrite_text(t) for t in texts]
     cited = [Source(new, by_number[old].hit) for old, new in order.items()]
-    return text, cited
+    return rewritten, cited
 
 
 def answer_question(
@@ -177,6 +198,7 @@ def answer_question(
     max_context_chars: int,
     max_output_tokens: int,
     graph: GraphContext | None = None,
+    history: str = "",
 ) -> Answer:
     sources = select_sources(hits, max_context_chars)
     if graph is not None:
@@ -187,7 +209,10 @@ def answer_question(
     request = GenerationRequest(
         system=SYSTEM_PROMPT,
         messages=[
-            Message(role="user", content=render_user_message(question, sources, files, summary))
+            Message(
+                role="user",
+                content=render_user_message(question, sources, files, summary, history),
+            )
         ],
         max_output_tokens=max_output_tokens,
     )

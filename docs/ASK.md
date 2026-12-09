@@ -31,6 +31,12 @@ works better for overview questions, because DevPilot then also gives the model 
    can't point at something it wasn't given. Real citations are renumbered 1, 2, 3... in order of first
    use, so the answer reads cleanly.
 
+Each citation links to its lines on GitHub **at the commit they were indexed at**, so the link shows
+exactly what the answer quoted even after the branch has moved on. (While a re-index is running, each file
+links to the commit its saved lines came from.) Citations in answers saved before this was recorded, and
+files indexed before it, link to the default branch instead, where the lines may have moved; re-indexing
+fixes the latter. Search results link the same way.
+
 The answer also carries a **confidence** (high / medium / low) and, when the code found doesn't cover
 the question, a note saying what is missing. **Low confidence or a "not covered" note usually means the
 relevant code wasn't retrieved**: try a more specific question, choose the repository, or re-index.
@@ -93,6 +99,8 @@ answered without it. Turn it off with `ASK_USE_DEPENDENCY_GRAPH=false`.
 | `ASK_USE_DEPENDENCY_GRAPH` | true | add import facts to questions about dependencies |
 | `ASK_GRAPH_MAX_FILES` | 3 | best-matching files whose imports are looked up |
 | `ASK_GRAPH_MAX_LINES` | 12 | import statements given to the model, as numbered sources |
+| `ASK_FOLLOW_UP_TURNS` | 3 | earlier questions and answers a conversation passes on (0: none) |
+| `ASK_FOLLOW_UP_MAX_CHARS` | 6000 | budget for them |
 
 ## Troubleshooting
 
@@ -114,8 +122,19 @@ The **Assistant** page keeps your questions and answers as saved conversations.
 - Conversations are **private to you**: no other member, admins included, can see them.
 - A question and its answer are saved together and only when the answer succeeded. A failed
   attempt can be retried and leaves nothing behind.
-- Each question is answered from the code on its own. It does not see your earlier questions or
-  answers, so ask follow-ups as complete questions ("How does `login_user` check the password?").
+- **Follow-ups.** A new question takes your last `ASK_FOLLOW_UP_TURNS` questions and answers along
+  (default 3), so "And where is that tested?" knows what "that" is. They are context only:
+  - The answer still rests on the code found for *this* question, and only that code can be cited.
+  - The earlier answers' `[1]`-style numbers are replaced with the file and lines they pointed at,
+    so an old `[1]` can't be mistaken for a new source.
+  - The history is wrapped as untrusted data and cut to `ASK_FOLLOW_UP_MAX_CHARS`, newest turns
+    first.
+  - The code search looks for the new question plus the previous one, because a short follow-up
+    names nothing to search for.
+
+  **Generate again** uses only the turns before the question it re-asks. Setting
+  `ASK_FOLLOW_UP_TURNS=0` turns follow-ups off, and the page then says each question stands on its
+  own. A question asked outside a conversation (`POST /ask`) never has history.
 - Answers arrive whole (not streamed) because their citations are checked against the code
   first. There is no Stop button for the same reason.
 - **Generate again** re-asks the latest question and replaces the latest answer. It uses AI

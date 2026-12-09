@@ -96,7 +96,7 @@ export function RepoPage({ repoId }: { repoId: string }) {
       {tab === "overview" && <RepoOverview orgId={org.id} repo={repo} canIndex={writer} />}
       {tab === "commits" && <RepoCommits orgId={org.id} repoId={repo.id} />}
       {tab === "pulls" && <ReviewList orgId={org.id} canReview={writer} repoId={repo.id} />}
-      {tab === "issues" && <RepoIssues orgId={org.id} repoId={repo.id} />}
+      {tab === "issues" && <RepoIssues orgId={org.id} repo={repo} canPlan={writer} />}
       {tab === "dependencies" && <RepoDependencies orgId={org.id} repo={repo} />}
     </>
   );

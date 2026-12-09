@@ -45,7 +45,8 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | Questions per person per minute | `ASK_RATE_LIMIT_PER_MINUTE` | 10 |
 | Reviews started per person per minute | `REVIEW_RATE_LIMIT_PER_MINUTE` | 5 |
 | CI analyses started per person per minute | `CI_RATE_LIMIT_PER_MINUTE` | 5 |
-| Ask, review and CI requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+| Issue plans per person per minute | `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE` | 5 |
+| Ask, review, CI and issue-plan requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
 
 How they behave:
 

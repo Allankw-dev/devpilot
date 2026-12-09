@@ -3,6 +3,161 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Follow-up questions in conversations (2026-12-09)
+
+- **What.** A question asked in a conversation now takes its last `ASK_FOLLOW_UP_TURNS` (3) questions and
+  answers along, so a follow-up like "and where is it tested?" works. `app/services/qa/history.py`:
+  - **Context, not a source.** The earlier turns are given to the model as one untrusted block after the
+    numbered sources. The system prompt says it is context, never to be cited or trusted over the sources.
+  - **Old citation numbers.** Earlier answers' `[n]` become `(path:start-end)`, or are dropped if unknown.
+    An old number can't pass this answer's citation check, which still accepts only this answer's sources.
+  - **Budget.** The newest turns are kept first, within `ASK_FOLLOW_UP_MAX_CHARS` (6000); each answer is
+    cut to 1500 characters.
+  - **Code search.** The search embeds the new question plus the previous one. Short follow-ups name
+    nothing to search for. No extra AI call.
+  - **Generate again** uses only the turns before the question it re-asks. `POST /ask` never has history.
+    `ASK_FOLLOW_UP_TURNS=0` turns the feature off.
+  - **The page says which.** The conversation detail returns `follow_up_turns`, and the hint under the
+    question box says whether follow-ups are on.
+- **Sign-in page.** The "Supabase isn't configured" message now also covers Docker. There the
+  `NEXT_PUBLIC_SUPABASE_*` values must be in the root `.env` before the web image is built, and
+  `apps/web/.env.local` isn't used.
+- **Tests.** API: 13 in `test_follow_ups.py`:
+  - the follow-up prompt holds the earlier turn, with citations spelled out and in the right place;
+  - the system rule is there, and citations still only count this answer's sources;
+  - the search text;
+  - the turn window;
+  - turning it off;
+  - generating again;
+  - `/ask` has no history;
+  - the history budget, cut long answers, and no breaking out of the untrusted block;
+  - `follow_up_turns` in the detail.
+
+  Web: 3 more in `conversation-view.test.tsx`.
+- **Runs.** ruff and mypy clean (178 files); pytest without PostgreSQL 1127 passed, 57 skipped. On PostgreSQL 16 in
+  Docker, the follow-up, conversation, Ask, issue-plan and tenant-isolation tests: 101 passed, 1 skipped (only
+  meaningful without pgvector). Web: lint and typecheck exit 0, 330 Vitest tests pass, build compiles.
+- **Not verified.** Follow-ups with the real Gemini model, and the pages in a browser.
+
+## Read-only issue planning (2026-12-09)
+
+- **What.** A **Plan** button on each issue in a repository's Issues tab (members and above) calls
+  `POST /orgs/{org_id}/issues/{issue_id}/plan`. That route:
+  - reads the issue's title and description from GitHub (one `GET`);
+  - withholds credential-looking lines (the CI-log check);
+  - searches that repository's indexed code with Ask's limits;
+  - asks the model for a structured plan: summary, steps, risks, open questions and confidence.
+  Nothing is posted to GitHub and nothing is stored; the web app renders the plan as plain text with
+  exact-commit citation links and a **Copy as Markdown** button. `docs/PLANNING.md` explains it.
+- **Citations across fields.** `finalize_citations_in` checks the `[n]` in every part of the plan with one
+  shared numbering, in reading order. `finalize_citations` (Ask) now calls it, unchanged in behaviour.
+  `citations_out` builds the API citations for both features.
+- **Limits.** `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE` (5) and the organization's daily cap are taken before GitHub or
+  the AI is called. Usage is recorded as `issue_plan`. Plans aren't audited, like questions (`docs/AUDIT.md`).
+- **Tests.** API: 16 in `test_issue_plan.py`:
+  - checked and renumbered citations, plus exact-commit links;
+  - the issue reaches the model as untrusted text, with a token withheld;
+  - the search stays in the issue's repository and organization;
+  - the only GitHub call is one `GET`, and nothing is audited;
+  - usage is recorded as `issue_plan`;
+  - viewers get 403 and other organizations 404;
+  - the rate limit hits before GitHub is called;
+  - a deleted issue or turned-off issues give 404; a repository with no index gives 409;
+  - AI errors give a clear status;
+  - the helpers.
+
+  The fake GitHub serves a single issue. Web: 5 tests in `repo-issues.test.tsx`:
+  - no button for viewers;
+  - plan rendering with commit links and text-only model output;
+  - the error message;
+  - the Markdown export.
+- **Runs.** ruff and mypy clean (176 files); pytest without PostgreSQL 1114 passed, 57 skipped. On PostgreSQL 16
+  in Docker, the planning, Ask, tenant-isolation, code-search, repository-page and limits tests: 101 passed,
+  1 skipped (only meaningful without pgvector). Not the whole PostgreSQL suite this time. Web: lint and
+  typecheck exit 0, 328 Vitest tests pass, build compiles.
+- **Not verified.** The Plan button in a browser against a real API, a real model's plan, and a real GitHub issue.
+  The tests use fakes for all three.
+
+## Exact-commit citation links and a thread-safe AI fallback (2026-12-09)
+
+- **Fallback provider.** `FallbackProvider` recorded which provider answered by overwriting its own `name` and
+  `model`. One instance is shared by every request (`get_llm_service` is cached), so overlapping requests, or a
+  failure after an earlier fallback, recorded usage against the wrong provider. It now never changes after
+  construction: `GenerationResult.provider` says who answered, `LLMService` records that, and a call where
+  every provider failed is recorded against the main one. Providers are de-duplicated once, at construction.
+- **Endpoints.** The Groq and OpenRouter URLs, hardcoded twice each in `factory.py`, are now the settings
+  `GROQ_BASE_URL` and `OPENROUTER_BASE_URL` with the same defaults. The factory builds both through one helper
+  and no longer adds the main provider as its own fallback when it is Groq or OpenRouter.
+- **Citation links.** Ask and search linked to `blob/<default branch>/path#L..`, so once the branch moved on a
+  link could show different lines from the ones quoted. Migration 0013 adds `indexed_files.commit_sha`.
+  Indexing stamps each re-embedded file with the commit it was read at, and a finished run stamps every file
+  (they all match that commit then), so links stay right during a re-index too. The backfill fills only
+  repositories whose last run finished (`ready`), because after a failed run some files are newer than the
+  index's commit. `AskCitation` and `SearchHit` carry `commit_sha`; saved conversations keep it. The web link
+  helper uses it when it is a full commit id and falls back to the default branch otherwise (older answers).
+- **Docs:** `docs/AI.md` now documents Groq and OpenRouter as main or fallback providers (it said only gemini or
+  anthropic), what falls back and what does not, and that a fallback receives the same code. `ASK.md` and
+  `INDEXING.md` describe the links.
+- **Tests:** API: fallback (8, 6 new), commit stamping during and after runs, organization-scoped lookup,
+  citations and search with and without a commit, conversations keeping it. Web: `github-links.test.ts` (5) and
+  a message test for commit links. The migration was checked by hand on a scratch PostgreSQL database: upgrade,
+  rows for a finished and a failed repository, downgrade to 0012 (column gone), upgrade (the finished one got
+  its commit, the failed one stayed empty), `alembic check` clean.
+- Runs: ruff and mypy clean (172 files); pytest without PostgreSQL 1098 passed, 57 skipped; web lint and
+  typecheck exit 0, 323 Vitest tests pass, build compiles. PostgreSQL 16 in Docker: 1123 passed, 32
+  skipped (29 Linux-only process limits, 1 symlink test, 2 checks that only apply without pgvector).
+- Not verified: opening a commit link on github.com (links were checked as text), a real Groq or OpenRouter
+  call (fallback was tested with fake providers), CI (Actions blocked by the account's billing lock).
+
+## Docker images for the API and web app (2026-12-09)
+
+- `apps/api/Dockerfile`: one image for the API (default command), the Celery worker and migrations.
+  Python 3.12.16 slim, pinned by digest; dependencies come from the new `requirements.runtime.lock` (the
+  pins of `requirements.lock` minus pytest, ruff, mypy and their dependencies, with hashes, installed with
+  `--require-hashes --only-binary=:all:`); runs as uid 10001; the code is owned by root, so the process cannot
+  change it. 459 MB.
+- `apps/web/Dockerfile`: Next.js standalone output (switched on only in the image, by `NEXT_OUTPUT`), Node
+  22.23.5 slim pinned by digest, runs as `node`; only `.next/cache` is writable. `NEXT_PUBLIC_*` are build
+  arguments because Next.js compiles them into the browser code. 429 MB.
+- `docker-compose.yml`: the new `migrate`, `api`, `worker` and `web` services sit behind the `app` profile, so
+  plain `docker compose up -d` still starts only PostgreSQL and Redis. `migrate` must succeed before the API
+  and worker start. Every published port is now bound to the loopback addresses `127.0.0.1` and `::1` (the database and the password-less Redis
+  were reachable from the local network before). The browser's API address and the API's allowed origin come
+  from `API_PORT` and `WEB_PORT`, not from `.env`, after the first run compiled a local-dev `NEXT_PUBLIC_API_URL`
+  (port 8000) into the image.
+- Binding to `127.0.0.1` alone broke `localhost` on Windows: Python tries `::1` first, nothing answered there, and
+  with no connect timeout (as in `.env`) the connection hung; the test suite stalled in its first database
+  fixture. Each port is now also published on `[::1]`, and a test requires every `127.0.0.1` port to have its
+  `::1` twin. After the change `localhost`, `127.0.0.1` and `::1` reach PostgreSQL, Redis and the API in under
+  0.3 s, and Windows shows the four ports listening on those two loopback addresses only.
+- In containers the GitHub App key must be inline (`GITHUB_APP_PRIVATE_KEY`): a Windows key path cannot be
+  read there, so Compose blanks it. The PowerShell command in `SELF_HOSTING.md` was tested with a throwaway
+  RSA key: Compose passed it through intact and the API signed an RS256 JWT with it.
+- CI: a new `images` job validates the Compose file and builds both images, then checks that the API image
+  imports its code and both run as non-root. Dependabot watches the two base images. New
+  `tests/test_deployment_files.py` (13 tests) pins the rules: non-root users, digest-pinned bases, secrets kept
+  out of the build context, hash-checked installs, the runtime lockfile matching the full one, the `app`
+  profile, localhost-only ports, migrations first. The port test fails against the old Compose file.
+- The API suite on PostgreSQL 16 in this Docker setup: 1110 passed, 32 skipped (Linux-only process limits,
+  symlinks, two no-pgvector checks), run as the unprivileged role so row-level security is enforced;
+  `alembic check` reports no differences.
+- Verified on Windows 11 with Docker Desktop 29.10.1: both images build; `docker compose --profile app up -d
+  --build --wait` brought all five containers to healthy, `migrate` exited 0; `/api/v1/health` reported
+  database ok, Redis ok and `row_level_security: enforced` (the containers use `DATABASE_ROLE`); the worker
+  connected to Redis and reported ready. In the built-in browser, the Docker-served landing and sign-in pages
+  rendered, the landing page's call to the API container passed CORS (preflight and GET, 200), and the console
+  showed no CSP reports on those two pages.
+- Two test-suite bugs surfaced while running it against a second test database. The PostgreSQL role the suite
+  runs as belongs to the whole server; when it still held grants in another test database it could not be
+  dropped and recreated, and the suite silently ran without row-level security. `tests/conftest.py` now reuses
+  the role (clearing what it owns in the current database) instead. And
+  `test_a_route_that_forgets_to_filter_by_organization_still_cannot_leak` did not skip when row-level security
+  was off, so it reported a leak; it now skips like the other isolation tests. After the fix all 24 isolation
+  tests run (none skip) and pass on PostgreSQL 16 in Docker.
+- Not verified: signing in, GitHub and AI features through the containers (the root `.env` used here has no
+  `NEXT_PUBLIC_SUPABASE_*` and a Windows key path, both of which the guide now covers), CI's `images` job
+  (runs when this is pushed), and anything about HTTPS or a load balancer.
+
 ## Credential handling and cancel auditing fixes (2026-12-09)
 
 Found by reading the code against `CLAUDE.md`; each fix has a test that failed before it.

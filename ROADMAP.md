@@ -20,14 +20,17 @@ and roles. GitHub access is read-only.
   web Content-Security-Policy once it has been checked in a browser.
 - Row-level security is in and on by default for new Docker installs; later: per-organization context for
   background jobs.
-- Dockerfiles for the API and web app, and a documented production deployment.
+- Dockerfiles for the API and web app (done: `docker compose --profile app up` runs the whole stack); next: a
+  documented internet-facing deployment with HTTPS and backups.
 
 ## Next: more of the product
 
-- Issue and task planning (read-only: produces a plan, changes nothing).
+- Issue planning (done: read-only plans for GitHub issues, citing the code; `docs/PLANNING.md`); next: task
+  history.
 - Test generation, starting with previews you read before anything runs.
 - Documentation generation with preview and approval.
-- Streaming answers with a Stop button, and follow-up questions that use earlier answers.
+- Follow-up questions in conversations (done: the last few turns go along as context only); next: streaming
+  answers with a Stop button.
 - File browser and code viewer; diff viewer on review pages.
 
 ## Later: needs design first

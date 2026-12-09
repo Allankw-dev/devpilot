@@ -7,6 +7,7 @@ const FEATURES: Record<string, string> = {
   review: "Pull request review",
   ci: "CI analysis",
   ai_test: "Connection test",
+  issue_plan: "Issue planning",
 };
 
 const ERRORS: Record<string, string> = {

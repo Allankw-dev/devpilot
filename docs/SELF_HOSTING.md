@@ -4,12 +4,11 @@ You can run DevPilot on your own machine without paying DevPilot anything. You d
 accounts, all with free tiers: a **Supabase** project (sign-in), a **GitHub App** (repository
 access) and an **AI provider key** (Gemini by default).
 
-> **Status: development setup only.** The steps below run the app locally with `uvicorn` and
-> `npm run dev`. There are no production Docker images for the API or web app yet, and a production
-> deployment (HTTPS, process supervision, backups) is not documented or tested. Don't expose an
-> instance to the internet until you have read [`SECURITY.md`](../SECURITY.md) and the known issues in
-> [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). Docker Compose here starts PostgreSQL and
-> Redis only.
+> **Status: runs on one machine; not an internet-facing deployment.** Steps 1 to 6 run the app with
+> `uvicorn` and `npm run dev`. [Running it all in Docker](#running-it-all-in-docker) runs the same app
+> from images instead. Neither sets up HTTPS, backups or monitoring, so don't expose an instance to the
+> internet until you have read [`SECURITY.md`](../SECURITY.md) and the known issues in
+> [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
 
 ## What you need
 
@@ -135,6 +134,71 @@ as the user that runs your migrations.
 
 To turn it off, remove `DATABASE_ROLE` and restart; the API then behaves as it did before.
 
+## Running it all in Docker
+
+Instead of steps 3 and 4 you can run the API, the worker and the web app from Docker images. Do steps
+1, 2 and 6 first (you still need a filled-in `.env`).
+
+```powershell
+docker compose --profile app up -d --build --wait
+```
+
+That builds two images (`apps/api/Dockerfile`, `apps/web/Dockerfile`), applies the migrations, then
+starts the API, a worker and the web app. `--wait` returns once everything reports healthy. Open
+<http://localhost:3009>. Plain `docker compose up -d` still starts only PostgreSQL and Redis, as before.
+
+| Container | What it runs | Host port |
+|---|---|---|
+| `migrate` | `alembic upgrade head`, then exits; the API and worker wait for it to succeed | none |
+| `api` | `uvicorn` | 8001 (`API_PORT`) |
+| `worker` | the Celery worker, 2 jobs at a time (`WORKER_CONCURRENCY`) | none |
+| `web` | the Next.js server | 3009 (`WEB_PORT`) |
+
+Every port listens on this machine's loopback addresses only (`127.0.0.1` and `::1`), so nothing is reachable from the rest of your network. Stop the
+`uvicorn` and `npm run dev` processes from steps 3 and 4 first: they use the same ports.
+
+**Three things are different from running it by hand:**
+
+1. **The web app's Supabase settings go in the root `.env`**, not `apps\web\.env.local`, because they
+   are compiled into the web image when it is built. Copy `NEXT_PUBLIC_SUPABASE_URL` and
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` across, then rebuild (`--build`). Both are public values.
+   The browser's API address is set for you from `API_PORT`.
+2. **The GitHub App key goes in `.env` itself.** A Windows path such as
+   `GITHUB_APP_PRIVATE_KEY_PATH=C:\...` means nothing inside a container, so Compose ignores it there.
+   This PowerShell command adds the key to `.env` as one line (replace the path with yours):
+
+   ```powershell
+   $pem = (Get-Content -Raw "C:\path\to\your-app.private-key.pem").Trim() -replace "`r?`n", '\n'; Add-Content .env "GITHUB_APP_PRIVATE_KEY=$pem"
+   ```
+
+   Running the API by hand keeps working: it prefers the inline key when both are set.
+3. **Inside Docker the containers reach PostgreSQL and Redis by name** (`db`, `redis`); Compose sets
+   `DATABASE_URL` and `REDIS_URL` for them, so leave those in `.env` as they are for running by hand.
+   It also sets `CORS_ORIGINS` to the web app's address.
+
+Everyday commands:
+
+| To | Run |
+|---|---|
+| see what is running | `docker compose --profile app ps` |
+| follow the logs | `docker compose --profile app logs -f api worker` |
+| update after `git pull` | `docker compose --profile app up -d --build --wait` (migrations run first) |
+| run more workers | `docker compose --profile app up -d --scale worker=3` |
+| stop everything, keep the data | `docker compose --profile app down` |
+
+`docker compose down -v` also deletes the database volume, with every workspace and index in it.
+
+**What the images do for safety:** both run as an unprivileged user and cannot change their own code;
+the API installs only the runtime dependencies, each checked against a hash in
+`apps/api/requirements.runtime.lock`; `.env` files and keys are kept out of the build context by
+`.dockerignore`; base images are pinned by digest. Only the public `NEXT_PUBLIC_*` values are build
+arguments, because build arguments can be read from an image's history.
+
+**Not covered yet:** HTTPS (put a reverse proxy such as Caddy or nginx in front, and set
+`ENVIRONMENT=production` for HSTS and to switch off the API docs), more than one API container behind a
+load balancer (the API keeps no state of its own, but the Compose file publishes one fixed port),
+backups, and monitoring.
+
 ## What leaves your machine
 
 DevPilot never sends code anywhere you didn't configure.
@@ -175,6 +239,9 @@ Restart the API, the worker and the web app. Read the newest entries of
 | AI features fail with a quota message | free tiers allow few requests per day (Gemini's free tier is about 20 per model); wait, or use a paid key |
 | "Missing settings: ..." | fill in `.env`, then restart the API **and** the worker |
 | Port already in use | something else holds 3001, 8001, 15433 or 6380; stop it or change the port in `docker-compose.yml`, `.env` and the commands |
+| Docker: the `migrate` container exits with an error | `docker compose logs migrate`; usually the database role or a setting in `.env` |
+| Docker: the sign-in page says Supabase isn't configured | `NEXT_PUBLIC_SUPABASE_*` are not in the root `.env`, or the web image was not rebuilt: add `--build` |
+| Docker: GitHub features say the private key is missing | add `GITHUB_APP_PRIVATE_KEY` to `.env` (see "Running it all in Docker") and restart with `up -d` |
 
 More detail per feature: [`INDEXING.md`](INDEXING.md), [`ASK.md`](ASK.md), [`REVIEWS.md`](REVIEWS.md),
 [`CI.md`](CI.md), [`USAGE.md`](USAGE.md).

@@ -1,0 +1,20 @@
+# Only what the image needs goes into the build: the runtime lockfile, alembic and app/.
+# Secrets first: these must never reach an image layer.
+.env
+.env.*
+**/*.pem
+**/*.key
+
+# Development files
+.venv/
+tests/
+**/__pycache__/
+**/*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+requirements.lock
+uv.lock
+Dockerfile
+.dockerignore

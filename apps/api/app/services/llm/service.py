@@ -76,6 +76,7 @@ class _Tally:
         self.usage = Usage()
         self.calls = 0
         self.model = ""
+        self.provider = ""  # set when a fallback says another provider answered
 
 
 class LLMService:
@@ -241,6 +242,7 @@ class LLMService:
         )
         tally.usage += result.usage
         tally.model = result.model
+        tally.provider = result.provider or ""
         return result
 
     def _with_retries[R](self, tally: _Tally, call: Callable[[], R]) -> R:
@@ -282,7 +284,7 @@ class LLMService:
             self._recorder.record(
                 UsageEntry(
                     ctx=ctx,
-                    provider=provider.name,
+                    provider=tally.provider or provider.name,
                     model=tally.model or provider.model,
                     operation=operation,
                     status=status,

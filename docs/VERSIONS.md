@@ -11,6 +11,23 @@ web pins in `apps/web/package-lock.json`. Bump deliberately, then re-run CI.
 | PostgreSQL | 16 (`pgvector/pgvector:pg16`) |
 | Redis | 7 |
 
+## Docker base images (pinned by digest in the Dockerfiles, checked 2026-12-09)
+| Image | Tag |
+|---|---|
+| API (`apps/api/Dockerfile`) | `python:3.12.16-slim-bookworm` |
+| Web (`apps/web/Dockerfile`) | `node:22.23.5-bookworm-slim` |
+
+The API image installs `apps/api/requirements.runtime.lock`: the same pins as `requirements.lock`
+without the dev tools, with hashes. Regenerate both together after a dependency change:
+
+```powershell
+cd apps\api
+uv pip compile pyproject.toml --extra dev --universal --python-version 3.12 -o requirements.lock
+uv pip compile pyproject.toml --universal --python-version 3.12 -c requirements.lock --generate-hashes -o requirements.runtime.lock
+```
+
+A test (`tests/test_deployment_files.py`) fails if the two disagree.
+
 ## API (apps/api)
 | Package | Version |
 |---|---|

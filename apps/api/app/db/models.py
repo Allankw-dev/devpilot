@@ -331,6 +331,9 @@ class IndexedFile(Base):
     # Which version of the import extractor last read this file (0 = never). A file whose text is
     # unchanged is read again, without embedding anything, when the extractor version moves on.
     relations_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The commit this file's chunks were read at, so a citation links to the lines it quotes even
+    # after the branch moves on. None for files indexed before this was recorded.
+    commit_sha: Mapped[str | None] = mapped_column(String(40))
 
 
 class CodeChunk(Base):

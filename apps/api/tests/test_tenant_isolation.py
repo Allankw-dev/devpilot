@@ -367,9 +367,11 @@ def test_the_context_is_reapplied_after_every_commit(engine: Engine, two_tenants
 
 @needs_rls
 def test_a_route_that_forgets_to_filter_by_organization_still_cannot_leak(
-    client: TestClient, session_factory: sessionmaker[Session], person: Any
+    client: TestClient, session_factory: sessionmaker[Session], person: Any, rls_enforced: bool
 ) -> None:
     """The point of the feature: a bug in a route, not in the database, cannot expose another org."""
+    if not rls_enforced:
+        pytest.skip("the database user cannot create the unprivileged test role")
     ana: Person = person("ana@example.com")
     ben: Person = person("ben@example.com")
     org_a = client.post("/api/v1/orgs", json={"name": "Ana Inc"}, headers=ana.headers).json()["id"]

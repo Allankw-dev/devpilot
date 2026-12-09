@@ -85,6 +85,7 @@ def test_the_most_relevant_chunk_comes_first_with_full_location(env: IndexEnv) -
     assert top["start_line"] == 1 and top["end_line"] >= 4 and top["language"] == "python"
     assert "verify_credentials" in top["content"]
     assert hits[0]["score"] > hits[1]["score"]  # ordered best first
+    assert {h["commit_sha"] for h in hits} == {env.index().commit_sha}  # for exact links
 
 
 def test_billing_questions_find_billing_code(env: IndexEnv) -> None:

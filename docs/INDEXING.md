@@ -122,7 +122,8 @@ Python is split with the real parser into functions, classes and methods (decora
 comments stay with their function). Markdown splits on headings. Other languages use a layout heuristic
 that starts a new piece at an unindented line after a blank line. Small neighbours are packed together
 and large pieces are cut with a little overlap. Line numbers are exact, so results can link to
-`path#L10-L42`. Parser-based splitting for more languages (tree-sitter) is a possible upgrade.
+`path#L10-L42`. Each indexed file also records the commit it was read at, and results link to that commit,
+not the branch, so the lines stay the ones that were indexed. Parser-based splitting for more languages (tree-sitter) is a possible upgrade.
 
 ## Which embedding model
 
