@@ -46,7 +46,17 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | Reviews started per person per minute | `REVIEW_RATE_LIMIT_PER_MINUTE` | 5 |
 | CI analyses started per person per minute | `CI_RATE_LIMIT_PER_MINUTE` | 5 |
 | Issue plans per person per minute | `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE` | 5 |
-| Ask, review, CI and issue-plan requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+| Code searches per person per minute (each embeds the query) | `SEARCH_RATE_LIMIT_PER_MINUTE` | 20 |
+| Connection tests per admin per minute (Settings → Test connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
+| Ask, search, review, CI and issue-plan requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+
+The connection test is left out of the daily workspace cap, so an admin can still check the
+connection on a day the cap has been reached.
+
+There is also a general limit on every signed-in request, AI or not, per person per minute: 600
+reads (`API_READ_RATE_LIMIT_PER_MINUTE`) and 120 changes (`API_WRITE_RATE_LIMIT_PER_MINUTE`). It
+stops a script or a stuck page from hammering the API; 0 turns either off. See
+[`SECURITY.md`](SECURITY.md).
 
 How they behave:
 
@@ -62,7 +72,8 @@ How they behave:
   calls, and indexing (which embeds code) isn't counted at all.
 - **They work across several API servers**, because the counters live in the database, as long as the
   servers' clocks agree to within a few seconds.
-- A blocked request gets a 429 with a message, and nothing is queued.
+- A blocked request gets a 429 with a message and a `Retry-After` header (seconds until the window
+  ends), and nothing is queued.
 
 ## Why the numbers may differ from your provider's
 

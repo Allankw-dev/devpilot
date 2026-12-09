@@ -7,6 +7,7 @@ from app.api.deps import AnyMember, DbSession
 from app.api.v1.indexing import _repo_in_org
 from app.db.models import RepositoryIndex
 from app.schemas import (
+    SINGLE_LINE,
     GraphCycle,
     GraphExternal,
     GraphFileOut,
@@ -32,7 +33,7 @@ from app.services.indexing.relationships import SUPPORTED_LANGUAGES
 
 router = APIRouter(tags=["graph"])
 
-PathParam = Annotated[str, Query(min_length=1, max_length=500)]
+PathParam = Annotated[str, Query(pattern=SINGLE_LINE, min_length=1, max_length=500)]
 
 
 def _index_facts(db: DbSession, repo_id: uuid.UUID) -> tuple[str, str | None]:

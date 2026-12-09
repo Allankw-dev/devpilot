@@ -6,7 +6,7 @@ from sqlalchemy import and_, or_, select
 
 from app.api.deps import AdminCtx, DbSession
 from app.db.models import AuditLog, User
-from app.schemas import AuditLogOut, AuditLogPage
+from app.schemas import SINGLE_LINE, AuditLogOut, AuditLogPage
 
 router = APIRouter(tags=["audit"])
 
@@ -19,7 +19,9 @@ def list_audit_log(
     before: Annotated[
         uuid.UUID | None, Query(description="`next_before` from the previous page")
     ] = None,
-    action: Annotated[str | None, Query(max_length=60, description="Only this action")] = None,
+    action: Annotated[
+        str | None, Query(pattern=SINGLE_LINE, max_length=60, description="Only this action")
+    ] = None,
 ) -> AuditLogPage:
     """Who did what in this organization, newest first. Admins and owners only. Read-only: nothing
     in the API edits or deletes an entry."""

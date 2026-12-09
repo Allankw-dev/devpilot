@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.deps import get_llm
 from app.core.config import Settings, get_settings
 from app.main import app
+from app.services import limits
 from app.services.llm import LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -209,3 +210,22 @@ def test_the_connection_test_is_audited_even_when_it_fails(
     )
     log = audit_entries(client, world.owner, world.org_id)
     assert [e["action"] for e in log][0] == "ai.connection_tested"  # newest first
+
+
+def test_connection_tests_take_a_rate_limited_slot(
+    client: TestClient,
+    world: World,
+    fake_llm: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: CONFIGURED.model_copy(
+        update={"ai_test_rate_limit_per_minute": 1}
+    )
+    monkeypatch.setattr(limits, "_bucket", lambda now, window_seconds: 1)  # one rate window
+    fake_llm.script = [reply("OK"), reply("OK")]
+
+    url = f"{API}/orgs/{world.org_id}/ai/test"
+    assert client.post(url, headers=world.owner.headers).status_code == 200
+    second = client.post(url, headers=world.owner.headers)
+    assert second.status_code == 429 and "Retry-After" in second.headers
+    assert len(fake_llm.script) == 1  # the refused test never reached the model

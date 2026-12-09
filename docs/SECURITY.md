@@ -17,6 +17,7 @@ Implemented in `apps/api/app/core/middleware.py` and tested in `tests/test_http_
 | `X-Frame-Options` and `Content-Security-Policy` | `DENY`; `default-src 'none'; frame-ancestors 'none'` | the API returns only JSON, so nothing it sends should load or be framed |
 | `Referrer-Policy` | `no-referrer` | |
 | `Cache-Control` | `no-store` (an endpoint may set its own) | responses hold private organization data |
+| `Cross-Origin-Resource-Policy` | `same-origin` | other sites can't embed API responses as images or scripts; the web app's own `fetch()` calls are governed by CORS, not by this |
 | `Strict-Transport-Security` | `max-age=31536000`, only when `ENVIRONMENT=production` | HTTPS isn't available on localhost |
 
 Also:
@@ -31,7 +32,27 @@ Also:
 - **Access log.** One line per request: method, path, status and time. Never the query string,
   headers or body, because those can hold tokens. Client IP addresses are not logged either.
 - **Database connections** give up after 5 seconds (`DB_CONNECT_TIMEOUT_SECONDS`), so a database
-  that is down fails fast.
+  that is down fails fast, and PostgreSQL cancels any single statement that runs longer than 60
+  seconds (`DB_STATEMENT_TIMEOUT_SECONDS`), so one slow query can't hold a connection and its locks.
+  Migrations use their own connection without that limit.
+- **Request size.** A request body over 1 MB (`MAX_REQUEST_BODY_BYTES`) gets a 413 before any route
+  reads it, whether or not it declares its length. The GitHub webhook allows 25 MB
+  (`WEBHOOK_MAX_BODY_BYTES`), GitHub's own maximum. Implemented in `BodySizeLimitMiddleware`.
+- **Rate limits on every signed-in request.** Each person gets 600 reads and 120 changes a minute
+  (`API_READ_RATE_LIMIT_PER_MINUTE`, `API_WRITE_RATE_LIMIT_PER_MINUTE`; 0 turns one off), on top of
+  the AI limits in [`USAGE.md`](USAGE.md). The slot is taken only after the token checks out, so
+  nobody can use up someone else's budget. A refused request gets a 429 with `Retry-After`.
+- **Settings that are only fit for a laptop.** With `ENVIRONMENT=production` the API refuses to start,
+  and says which setting to fix (never its value), when any of these hold: a `CORS_ORIGINS` entry
+  that is `*` or not `https://`; `LOG_LEVEL=DEBUG`; `SUPABASE_URL` missing or not `https://`; no
+  `DATABASE_ROLE`; a database password that is missing or well known (`devpilot`, `postgres`...); a
+  `GITHUB_WEBHOOK_SECRET` under 20 characters; the statement timeout turned off. Outside production
+  a `*` origin is logged as a warning. Implemented in `Settings.unsafe_settings()`.
+- **Form fields.** Every field has a length limit and every number a range. Names (workspace, team)
+  also refuse control characters and text-direction characters, which can make a name in the audit
+  log display as something else. Free text (questions, searches) keeps line breaks but refuses other
+  control characters, and query-string filters (`?q=`, `?path=`) must be one line. Before, a NUL
+  character in a search box reached PostgreSQL and came back as a 500.
 
 Controls that already existed (organization scoping, token verification, webhook signatures,
 untrusted-input handling, secret scanning, answer checking) are listed in the root `SECURITY.md`.
@@ -46,27 +67,42 @@ Defined in `apps/web/lib/security-headers.mjs`, applied by `next.config.mjs`, te
 | `X-Content-Type-Options: nosniff` | yes | yes |
 | `Referrer-Policy: strict-origin-when-cross-origin` | yes | yes |
 | `Permissions-Policy` (camera, microphone, geolocation, payment off) | yes | yes |
+| `Cross-Origin-Opener-Policy: same-origin` | yes | yes |
 | `X-Frame-Options: DENY` | **no** | yes |
 | `Strict-Transport-Security` | **no** | yes |
-| `Content-Security-Policy-Report-Only` | yes | yes, plus `frame-ancestors 'none'` |
+| Content-Security-Policy | report-only | **enforced**, plus `frame-ancestors 'none'` |
+| `X-Powered-By` | not sent | not sent |
 
 Framing protection is production-only because VS Code's built-in browser shows the page inside a
 frame, and HSTS because localhost has no HTTPS.
 
-### The Content-Security-Policy is report-only
+### The Content-Security-Policy
 
-It does **not block anything yet**. The browser only lists what it would have blocked in the developer
-console (messages starting "Content-Security-Policy-Report-Only"). It was not checked in a real
-browser when it was written, so enforcing it blind could have blanked the app.
+**Enforced in production since December 2026.** Before switching it on, a production build
+(`next build` and `next start`) was opened in a real browser, signed in, against a real workspace.
+These pages were visited, and the console showed no policy messages:
+
+- the landing and sign-in pages;
+- the dashboard, repositories, code reviews, CI, assistant, search, analytics, team, integrations and
+  settings;
+- a repository's page and a code review's page.
+
+The sign-in form itself was not submitted (the session already existed), and a CI run's own page was
+not opened (that workspace had none).
+
+In development it stays report-only, because development tooling changes often and a blocked script
+would blank the page.
 
 The policy allows scripts and styles from the app itself plus **inline** scripts, because Next.js
-needs them unless every request carries a nonce. Even enforced, it therefore limits where data and
-resources can go, but it is only a partial defence against injected scripts. A nonce-based policy is
-a later, separate piece of work.
+needs them unless every request carries a nonce. It therefore limits where data and resources can go
+more than it stops injected scripts. Against injected scripts the main defence is that untrusted text
+(repository content, model answers) is only ever rendered as React text, which React escapes, and
+React 19 refuses `javascript:` links; `tests/xss-guards.test.tsx` checks both. A nonce-based policy is
+later work.
 
-To check it: open the app in a browser, open the console, click through every page (sign in, GitHub
-connect, Assistant, Reviews, CI), and look for report-only messages. A clean console means the policy
-can be switched on by renaming the header in `securityHeaders()` to `Content-Security-Policy`.
+**If you add anything loaded from another site** (an image host, a font CDN, an analytics script), add
+its origin to `contentSecurityPolicy()` in `apps/web/lib/security-headers.mjs` and check the pages in a
+browser again; otherwise production will block it.
 
 ## Audit log and usage limits
 
@@ -89,6 +125,36 @@ curl.exe -I http://localhost:3001/login
 
 The first shows the security headers and a generated `x-request-id`; the second shows your own id
 echoed back; the third shows the web app's headers (no `X-Frame-Options` in development).
+
+## Who can call what
+
+Every route except the health probes and the GitHub webhook needs a signed-in user, and every route
+under `/orgs/{org_id}` checks that the caller belongs to that workspace (others get a 404, so workspace
+ids don't leak). Changing anything needs at least the member role (viewers only read), and admin work
+(members, teams, the GitHub connection, the audit log, the AI connection test, workspace settings)
+needs admin; deleting a workspace needs the owner. Two routes any member may call on purpose: deleting
+one's own conversation, and leaving a workspace (removing someone else is checked inside).
+
+`tests/test_security_hardening.py` walks every route and fails if a new one breaks these rules, so a
+route can't ship unguarded by accident.
+
+Sign-in itself is Supabase's: DevPilot never sees or stores a password (Supabase stores them hashed).
+The API checks each token's signature against Supabase's published keys, pins the algorithm (so `none`
+or an RS256/HS256 mix-up is refused) and requires the expiry, subject, audience and issuer.
+
+## Secrets and dependencies
+
+- **No credentials in the repository.** A test scans every tracked file (except tests, which hold
+  deliberately fake ones, and lockfiles) with the same patterns the indexer uses to keep secrets away
+  from the model, and names the file and line, never the value. `.env`, `.env.*`, `*.pem` and `*.key`
+  are ignored by git and kept out of both Docker images.
+- **API keys stay on the server.** They are `SecretStr` settings, so they never appear in logs or
+  error messages. The web app reads only `NEXT_PUBLIC_*` values, all of them public (the API's address,
+  Supabase's address and publishable key, the product name and links).
+- **Dependency audits** run on GitHub (`.github/workflows/security.yml`): `pip-audit` on the API's lock
+  file and `npm audit` on the web app's, on every change to them and weekly. Dependabot proposes
+  updates weekly for the web app, the API (minor and patch only; majors are moved by hand), GitHub
+  Actions and the Docker base images.
 
 ## Tenant isolation in the database (row-level security)
 
@@ -134,16 +200,17 @@ connection skips them, or the migration has not run) or `not_applicable` (not Po
 
 ## Known limitations
 
-- The web CSP is report-only and allows inline scripts (above).
-- There are no rate limits outside the AI features (and indexing isn't limited), and DevPilot does
-  not limit sign-in attempts (sign-in happens at Supabase).
-- The AI usage limits use fixed windows (up to twice the limit across a boundary), and the workspace
-  cap counts requests, not model calls.
-- Row-level security applies only if the API connects as an unprivileged database role (`DATABASE_ROLE`); a superuser skips it (above). Jobs and webhooks run in system mode.
+- The web CSP allows inline scripts (above), and is report-only in development.
+- Rate limits are per person, not per network address: unauthenticated requests (health probes, the
+  webhook, bad tokens) aren't counted. Put per-address limits in the reverse proxy in front of the
+  API. DevPilot does not limit sign-in attempts; sign-in happens at Supabase, which limits them.
+- All limits use fixed windows (up to twice the limit across a boundary), and the workspace AI cap
+  counts requests, not model calls.
+- Row-level security applies only if the API connects as an unprivileged database role
+  (`DATABASE_ROLE`); a superuser skips it (above). Jobs and webhooks run in system mode.
 - The audit log is not tamper-proof (someone with database access can change it), has no retention
   setting and no export, and records job requests when accepted, not when they finish.
-- Only a connection timeout exists on the database; there is no statement timeout.
 - Uvicorn's own start-up and error lines are not JSON (the app's lines are).
-- Dependency scanning does not run in CI yet; Dependabot covers npm and GitHub Actions only.
-- `npm audit` currently reports no findings for the web app (Next 16, Tailwind 4); re-run it
-  regularly, since new advisories appear all the time.
+- Redis has no password; Docker publishes it on this machine's loopback address only. Add one (and a
+  TLS connection) before Redis is reachable from anywhere else.
+- `npm audit` and the API's tests are run before every update; `pip-audit` runs only on GitHub.

@@ -55,13 +55,16 @@ These rules are in `CLAUDE.md`, and each has automated tests:
 Be aware of these before you expose an instance to the internet. The current list is in
 [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md); at the time of writing it includes:
 
-- No PostgreSQL row-level security (isolation is enforced in application code).
+- Row-level security in PostgreSQL only applies when the API connects as an unprivileged role
+  (`DATABASE_ROLE`); background jobs and webhooks act across workspaces by design.
 - The audit log can be changed by anyone with database access, has no retention setting and no export.
-- The web app's Content-Security-Policy is report-only (not enforced) and allows inline scripts;
+- The web app's Content-Security-Policy is enforced in production but allows inline scripts;
   details in [`docs/SECURITY.md`](docs/SECURITY.md).
+- Rate limits are per person; per-address limits belong in the reverse proxy in front of the API.
 - Credentials: GitHub installation tokens are cached in memory only, and provider keys come from
   environment settings, so the database holds no tokens or keys today. There is no encrypted store for
   per-organization keys because no feature needs one yet.
-- No production Docker images and no documented production deployment.
+- Docker images exist, but there is no documented production deployment with HTTPS. Setting
+  `ENVIRONMENT=production` makes the API refuse to start while a setting is only fit for a laptop.
 - No sandbox: DevPilot never executes repository code today, and features that would need to are
   not built.

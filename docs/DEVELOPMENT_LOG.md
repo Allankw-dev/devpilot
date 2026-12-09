@@ -3,6 +3,64 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Security pass (2026-12-09)
+
+An audit of the whole list (secrets, env, exposed files, packages, auth, access, admin routes, rate
+limits, CORS, headers, debug, forms, XSS, database), then fixes for what was missing.
+
+- **Already in place, confirmed:**
+  - Strict token checking: the algorithm is pinned and the expiry, subject, audience and issuer are
+    required.
+  - Every route except the health probes and the webhook needs a signed-in user; workspace routes
+    check membership, and changes need a role.
+  - Webhook signatures are checked over the raw body.
+  - Keys are `SecretStr` and never reach the web app.
+  - Docker ports listen on loopback only, both images run as non-root, and there is no reload or
+    debug mode.
+  - Every query is bound: the two f-string statements use a validated role name and fixed constants.
+  - No passwords are stored, because sign-in is Supabase's.
+  - Untrusted text is rendered as React text.
+  - A secret scan of all 410 tracked files and every commit in the history found only a placeholder
+    in `docs/GITHUB.md`, now reworded.
+- **Gaps fixed:**
+  - Code search and the AI connection test called the provider without taking a usage slot first
+    (a CLAUDE.md rule).
+  - There was no rate limit outside AI.
+  - Request bodies had no size limit.
+  - There was no statement timeout.
+  - A NUL in a search box or `?q=` came back as a 500.
+  - Names accepted text-direction characters.
+  - Nothing stopped a production start with laptop settings.
+  - The CSP was report-only.
+  - Next sent `X-Powered-By`.
+  - Docker's database password couldn't be changed from `.env`.
+  - Dependabot didn't watch the Python packages.
+  - The root `SECURITY.md` was out of date.
+- **Packages.**
+  - `npm audit`: 0 findings before the update. Afterwards it reported one low-severity advisory, in
+    `minimatch` under the ESLint TypeScript parser (dev only), fixed in range by `npm audit fix`; back
+    to 0.
+  - `pip-audit` wasn't run here (downloading the tool was not allowed in this session); it runs on
+    GitHub in `security.yml`.
+  - Updated within majors as listed in `docs/VERSIONS.md`. Removed two unused web packages; the other
+    six that an import scan flagged are peers, types or test config. No unused Python packages.
+- **Re-checked:**
+  - API on SQLite: ruff and mypy clean; pytest 1316 passed, 58 skipped.
+  - API on PostgreSQL (scratch database): pytest 1342 passed, 32 skipped, including the new search-limit test.
+  - Web: lint and typecheck exit 0, 346 Vitest tests, build compiles.
+  - PostgreSQL cancelled a 2-second query under a 1-second timeout.
+  - A real uvicorn server, checked with curl:
+    - 413 for a 2 MB body, both declared and chunked;
+    - the webhook accepted 2 MB, then refused the signature;
+    - 401 without a token;
+    - a preflight from another site got 400, and one from the web app got 200;
+    - the new header was present.
+  - A production `next build`/`next start` in the browser: landing, sign-in, 10 list pages, a
+    repository and a code review, with the CSP enforced and no blocks in the console.
+  - The built browser bundle holds no credential-looking strings and no server-only setting names.
+  - Your current `.env` started in production mode would be refused for two reasons: http origins and
+    the default database password. That is expected on a laptop.
+
 ## Drafting-paper redesign (2026-12-09)
 
 - **Direction.** The warm cream page with a serif display had become the most common look of generated

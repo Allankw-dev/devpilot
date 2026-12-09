@@ -270,11 +270,26 @@ def test_cors_refuses_an_unlisted_origin() -> None:
 # ---------- production mode ----------
 
 
+# Settings a production API accepts (see Settings.unsafe_settings). Set as environment variables,
+# which win over a developer's own .env file.
+SAFE_PRODUCTION_ENV = {
+    "ENVIRONMENT": "production",
+    "LOG_LEVEL": "INFO",
+    "CORS_ORIGINS": "https://devpilot.example.com",
+    "SUPABASE_URL": "https://project.supabase.co",
+    "DATABASE_URL": "postgresql+psycopg://devpilot:a-long-test-only-value@db:5432/devpilot",
+    "DATABASE_ROLE": "devpilot_app",
+    "GITHUB_WEBHOOK_SECRET": "a-test-only-webhook-value-of-40-characters",
+    "DB_STATEMENT_TIMEOUT_SECONDS": "60",
+}
+
+
 @pytest.fixture
 def production_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     root = logging.getLogger()
     saved_handlers, saved_level = list(root.handlers), root.level  # create_app resets logging
-    monkeypatch.setenv("ENVIRONMENT", "production")
+    for name, value in SAFE_PRODUCTION_ENV.items():
+        monkeypatch.setenv(name, value)
     get_settings.cache_clear()
     try:
         yield create_app()

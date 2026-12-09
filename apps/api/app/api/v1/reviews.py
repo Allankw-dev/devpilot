@@ -19,6 +19,7 @@ from app.db.models import (
 )
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
+    SINGLE_LINE,
     ChangedFileOut,
     DiffHunkOut,
     DiffLineOut,
@@ -173,7 +174,7 @@ def list_pull_requests(
     db: DbSession,
     state: Literal["open", "all"] = "open",
     repo_id: uuid.UUID | None = None,
-    q: Annotated[str | None, Query(max_length=100)] = None,
+    q: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[PullRequestOut]:

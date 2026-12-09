@@ -19,6 +19,7 @@ from app.db.models import (
     WorkflowRun,
 )
 from app.schemas import (
+    SINGLE_LINE,
     CiSummary,
     CommitOut,
     OverviewOut,
@@ -245,7 +246,7 @@ def get_tree(
     ctx: MemberCtx,
     db: DbSession,
     github: GitHub,
-    ref: Annotated[str | None, Query(max_length=100)] = None,
+    ref: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
 ) -> RepoTreeOut:
     """Every file and folder at the default branch (or one commit). Members and above, like
     code search."""
@@ -274,8 +275,8 @@ def get_file(
     ctx: MemberCtx,
     db: DbSession,
     github: GitHub,
-    path: Annotated[str, Query(min_length=1, max_length=1000)],
-    ref: Annotated[str | None, Query(max_length=100)] = None,
+    path: Annotated[str, Query(pattern=SINGLE_LINE, min_length=1, max_length=1000)],
+    ref: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
 ) -> RepoFileOut:
     """One file as text. Files named like credential stores are never read; credential-looking
     lines in other files are withheld; binary and very large files aren't shown."""

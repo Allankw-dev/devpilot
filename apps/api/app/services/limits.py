@@ -74,10 +74,40 @@ def try_consume(
     return taken
 
 
+def retry_after(window_seconds: int, now: datetime | None = None) -> int:
+    """Whole seconds until the current window ends (at least 1): when a refused caller may retry."""
+    elapsed = int((now or datetime.now(UTC)).timestamp()) % window_seconds
+    return max(1, window_seconds - elapsed)
+
+
 def enforce(db: Session, key: str, limit: int, window_seconds: int, message: str) -> None:
-    """Take a slot or raise 429 with `message`."""
+    """Take a slot or raise 429 with `message` and a Retry-After header."""
     if not try_consume(db.get_bind(), key, limit, window_seconds):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, message)
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            message,
+            headers={"Retry-After": str(retry_after(window_seconds))},
+        )
+
+
+def enforce_api_rate(db: Session, settings: Settings, user_id: uuid.UUID, method: str) -> None:
+    """Every signed-in request takes a slot: reads and changes have separate budgets per person
+    per minute. A limit of 0 turns that budget off."""
+    write = method.upper() not in {"GET", "HEAD", "OPTIONS"}
+    limit = (
+        settings.api_write_rate_limit_per_minute
+        if write
+        else settings.api_read_rate_limit_per_minute
+    )
+    if limit <= 0:
+        return
+    enforce(
+        db,
+        f"user:{user_id}:api-{'write' if write else 'read'}",
+        limit,
+        MINUTE,
+        "Too many requests. Wait a minute and try again.",
+    )
 
 
 def enforce_user_rate(

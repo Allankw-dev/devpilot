@@ -37,8 +37,13 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   Never log query strings, headers, request bodies, tokens or chunk text. Health probes stay quiet.
 - `/health/live` touches no dependency; `/health/ready` checks PostgreSQL and Redis and returns 503 when
   either is down. Neither ever returns the cause of a failure.
-- Web security headers live in `apps/web/lib/security-headers.mjs`. The CSP is report-only until it has
-  been checked in a browser; framing and HSTS headers are production-only (VS Code's browser frames the dev page).
+- Web security headers live in `apps/web/lib/security-headers.mjs`. The CSP is enforced in production
+  (checked in a browser, December 2026) and report-only in development; anything loaded from another
+  site needs its origin added there and a browser re-check. Framing and HSTS headers are production-only
+  (VS Code's browser frames the dev page).
+- Every route needs a signed-in user, `/orgs/{org_id}` routes check membership, and changes need at least
+  the member role; `tests/test_security_hardening.py` checks every route. A setting that is unsafe on a
+  server belongs in `Settings.unsafe_settings()`, which stops a production API from starting.
 - Take an AI usage slot with `services/limits` (`enforce_user_rate`, `enforce_org_daily`) **before** any
   AI call. Never count finished calls and compare: concurrent requests would all pass.
 - Member, team, GitHub-connection and AI-work actions call `record_audit` in the same transaction as the

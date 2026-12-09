@@ -12,6 +12,7 @@ from app.core.roles import Role, at_least
 from app.db.models import CiAnalysis, GithubInstallation, Repository, WorkflowRun
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
+    SINGLE_LINE,
     CiAnalysisBriefOut,
     CiAnalysisOut,
     CiAnalysisStart,
@@ -145,7 +146,7 @@ def list_ci_runs(
     db: DbSession,
     state: Literal["failed", "all"] = "failed",
     repo_id: uuid.UUID | None = None,
-    q: Annotated[str | None, Query(max_length=100)] = None,
+    q: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[CiRunOut]:

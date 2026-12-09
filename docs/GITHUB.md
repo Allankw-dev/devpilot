@@ -42,7 +42,7 @@ GITHUB_APP_ID=123456
 GITHUB_APP_SLUG=devpilot-yourname
 GITHUB_CLIENT_ID=Iv23...
 GITHUB_CLIENT_SECRET=...
-GITHUB_WEBHOOK_SECRET=the-same-random-string-as-step-1
+GITHUB_WEBHOOK_SECRET=<the random string you typed on GitHub>
 GITHUB_APP_PRIVATE_KEY_PATH=C:\Users\Admin\secrets\devpilot-github.pem
 ```
 Restart the API afterwards. It doesn't reload `.env` by itself.
