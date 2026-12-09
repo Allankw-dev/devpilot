@@ -82,25 +82,85 @@ def _python_imports(text: str) -> list[RawImport]:
 
 # ---------- JavaScript and TypeScript ----------
 
-# `import x from "a"`, `import "a"`, `export * from "a"`, `export { x } from "a"`. The part before
-# the string cannot contain a quote or a semicolon, so a match never reaches into the next
-# statement, and it is capped, so a hostile file full of `export` keywords cannot make the scan
-# quadratic.
-_JS_STATIC = re.compile(
-    r"""\b(?:import|export)\b(?:[^'"`;]{0,2000}?\bfrom\b)?\s*(['"])([^'"\n]{1,300})\1"""
-)
+# `import x from "a"`, `import "a"`, `export * from "a"`, `export { x } from "a"`. The part between
+# the keyword and the string cannot contain a quote or a semicolon, so a match never reaches into
+# the next statement, and `from` must start within MAX_CLAUSE_CHARS of the keyword, so a hostile
+# file full of `export` keywords cannot make the scan quadratic.
+#
+# Written as steps rather than one regular expression: the single pattern tried `\bfrom\b` at every
+# one of the 2000 positions after each keyword, which made a 280 kB file of `export ` take seconds.
+# Each step below is one C-speed search over at most a bounded window.
+MAX_CLAUSE_CHARS = 2000
+_JS_KEYWORD = re.compile(r"\b(?:import|export)\b")
+_JS_CLAUSE_END = re.compile(r"""['"`;]""")  # the clause ends at the first of these
+_JS_STRING = re.compile(r"""(['"])([^'"\n]{1,300})\1""")
 _JS_CALL = re.compile(r"""\b(?:require|import)\s*\(\s*(['"])([^'"\n]{1,300})\1\s*\)""")
+
+
+class _LineCounter:
+    """Line numbers for increasing offsets, counting each newline once (not once per match)."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+        self._offset = 0
+        self._line = 1
+
+    def at(self, offset: int) -> int:
+        self._line += self._text.count("\n", self._offset, offset)
+        self._offset = offset
+        return self._line
+
+
+def _clause_allows_string(code: str, start: int, end: int) -> bool:
+    """Whether `code[start:end]` (the text between a keyword and a quote) is empty, blank, or ends
+    with the word `from` that starts within MAX_CLAUSE_CHARS. Looks only at the clause's tail."""
+    j = end
+    while j > start and code[j - 1].isspace():
+        j -= 1
+    if j == start:
+        return True  # `import "a"`
+    begin = j - 4
+    if begin < start or code[begin:j] != "from" or begin - start > MAX_CLAUSE_CHARS:
+        return False
+    before = code[begin - 1]
+    return not (before.isalnum() or before == "_")  # `from` must be a whole word
+
+
+def _js_static(code: str) -> list[tuple[int, str]]:
+    """(offset of the keyword, spec) for each static import or re-export."""
+    found: list[tuple[int, str]] = []
+    pos = 0
+    clear_until = 0  # code[..clear_until] past the current keyword holds no clause-ending char
+    while (keyword := _JS_KEYWORD.search(code, pos)) is not None:
+        pos = keyword.end()
+        # Room for `from`, its trailing spaces and the opening quote after the capped clause.
+        limit = pos + MAX_CLAUSE_CHARS + 64
+        end = _JS_CLAUSE_END.search(code, max(pos, clear_until), limit)
+        if end is None:
+            clear_until = limit  # the next keywords need not scan this stretch again
+            continue
+        clear_until = end.start()
+        if code[end.start()] not in "'\"" or not _clause_allows_string(code, pos, end.start()):
+            continue
+        string = _JS_STRING.match(code, end.start())
+        if string is None:
+            continue
+        found.append((keyword.start(), string.group(2)))
+        pos = string.end()
+    return found
 
 
 def _js_imports(text: str) -> list[RawImport]:
     code = _blank_comments(text)
     found: dict[tuple[int, str], RawImport] = {}
-    for pattern in (_JS_STATIC, _JS_CALL):
-        for m in pattern.finditer(code):
-            spec = m.group(2).strip()
+    calls = [(m.start(), m.group(2)) for m in _JS_CALL.finditer(code)]
+    for matches in (_js_static(code), calls):
+        lines = _LineCounter(code)
+        for offset, raw_spec in matches:
+            spec = raw_spec.strip()
             if not spec:
                 continue
-            line = code.count("\n", 0, m.start()) + 1
+            line = lines.at(offset)
             found.setdefault((line, spec), RawImport(spec, line))
     return sorted(found.values(), key=lambda i: i.line)
 

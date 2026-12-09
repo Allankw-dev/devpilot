@@ -68,7 +68,7 @@ class ProcessHandle:
                 self._stop()
             except Exception:
                 pass
-        if os.name == "posix":
+        if sys.platform != "win32":  # mypy understands sys.platform, not os.name
             try:
                 os.killpg(self.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
@@ -143,6 +143,10 @@ class SubprocessRunner(Runner):
 
 def _posix_limits(limits: Limits) -> Callable[[], None]:
     def apply() -> None:
+        # Only ever called on POSIX (see `preexec_fn`). The check also tells mypy, so type-checking
+        # on Windows, where the `resource` module does not exist, skips the rest of this body.
+        if sys.platform == "win32":
+            return
         import resource
 
         mem = limits.memory_mb * 1024 * 1024

@@ -103,6 +103,17 @@ def test_a_hostile_file_of_export_keywords_is_scanned_quickly() -> None:
     assert time.perf_counter() - started < 2
 
 
+def test_keywords_far_from_their_string_are_scanned_quickly_and_still_found() -> None:
+    import time
+
+    # Every block: hundreds of keywords whose nearest quote is far away, then one real import.
+    text = ("export " * 285 + "'./x'\n") * 140
+    started = time.perf_counter()
+    found = extract_imports(text, "javascript")
+    assert time.perf_counter() - started < 2
+    assert [(i.spec, i.line) for i in found] == [("./x", n) for n in range(1, 141)]
+
+
 def test_unsupported_languages_and_the_cap() -> None:
     assert extract_imports("import foo", "go") == []
     assert extract_imports("import foo", None) == []
