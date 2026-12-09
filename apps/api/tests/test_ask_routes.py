@@ -4,11 +4,12 @@ from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import LlmUsage
+from app.db.models import IndexedFile, LlmUsage
+from app.schemas import AskCitation
 from app.services.github.client import GitHubClient
 from app.services.llm.errors import LLMAuthError, LLMNotConfigured, LLMRateLimited, LLMTimeout
 from tests.ask_helpers import AskEnv, answer_json, make_ask_env
@@ -284,3 +285,35 @@ def test_without_postgres_the_real_retriever_explains_itself(
 
 
 _ = uuid
+
+
+# ---------- links to the exact commit ----------
+
+
+def test_each_citation_names_the_commit_its_lines_were_indexed_at(env: AskEnv) -> None:
+    env.script(answer_json("Login is in `login_user` [1] and billing in [2]."))
+    body = env.ask().json()
+    indexed_at = env.base.index().commit_sha
+    assert indexed_at and [c["commit_sha"] for c in body["citations"]] == [indexed_at] * 2
+
+
+def test_a_file_with_no_recorded_commit_is_cited_without_one(
+    env: AskEnv, session_factory: sessionmaker[Session]
+) -> None:
+    first = env.indexed_hits()[0]
+    with session_factory() as db:  # an index made before commits were recorded per file
+        db.execute(
+            update(IndexedFile).where(IndexedFile.path == first.path).values(commit_sha=None)
+        )
+        db.commit()
+    env.script(answer_json("Login is in `login_user` [1]."))
+    [cited] = env.ask().json()["citations"]
+    assert cited["path"] == first.path and cited["commit_sha"] is None
+
+
+def test_citations_saved_before_commits_were_recorded_still_load() -> None:
+    old = {
+        "n": 1, "repository_id": str(uuid.uuid4()), "repository": "o/r", "path": "a.py",
+        "start_line": 1, "end_line": 2, "symbol": None, "score": 0.5, "kind": "code",
+    }  # fmt: skip
+    assert AskCitation(**old).commit_sha is None

@@ -26,6 +26,15 @@ describe("<AssistantAnswer>", () => {
     expect(screen.getByText(/AI can be wrong/)).toBeInTheDocument();
   });
 
+  it("links citations to the commit their lines were indexed at", () => {
+    const sha = "fedcba9876543210fedcba9876543210fedcba98";
+    const base = answer();
+    const pinned = { ...base, citations: base.citations.map((c) => ({ ...c, commit_sha: sha })) };
+    render(<AssistantAnswer message={pinned} {...props} />);
+    expect(screen.getByRole("link", { name: "auth/login.py:10-42" })).toHaveAttribute("href", `https://github.com/acme/web/blob/${sha}/auth/login.py#L10-L42`);
+    expect(within(screen.getByRole("article")).getByRole("link", { name: "[1]" })).toHaveAttribute("href", expect.stringContaining(`/blob/${sha}/`));
+  });
+
   it("links citations to the exact lines on GitHub", () => {
     render(<AssistantAnswer message={answer()} {...props} />);
     const link = screen.getByRole("link", { name: "auth/login.py:10-42" });

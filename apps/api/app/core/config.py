@@ -112,8 +112,10 @@ class Settings(BaseSettings):
     anthropic_model: str | None = None
     groq_api_key: SecretStr | None = None
     groq_model: str | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     openrouter_api_key: SecretStr | None = None
     openrouter_model: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     def github_private_key(self) -> str | None:
         inline = (

@@ -300,6 +300,7 @@ class SearchHit(BaseModel):
     score: float  # cosine similarity, higher is closer
     content: str
     also_in: list[str] = []  # other files holding exactly this code (copies, forks)
+    commit_sha: str | None = None  # the commit these lines were indexed at; None if unknown
 
 
 class SearchOut(BaseModel):
@@ -395,6 +396,9 @@ class AskCitation(BaseModel):
     # code: found by search; documentation: README or docs; import: one import statement, a real
     # file and line that shows what imports what and nothing about what the code does
     kind: Literal["code", "documentation", "import"] = "code"
+    # The commit the cited lines were indexed at, for a link that shows exactly those lines. None
+    # when unknown (indexed before this was recorded, or saved in an older conversation).
+    commit_sha: str | None = None
 
 
 class AskOut(BaseModel):

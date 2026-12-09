@@ -20,7 +20,8 @@ and roles. GitHub access is read-only.
   web Content-Security-Policy once it has been checked in a browser.
 - Row-level security is in and on by default for new Docker installs; later: per-organization context for
   background jobs.
-- Dockerfiles for the API and web app, and a documented production deployment.
+- Dockerfiles for the API and web app (done: `docker compose --profile app up` runs the whole stack); next: a
+  documented internet-facing deployment with HTTPS and backups.
 
 ## Next: more of the product
 

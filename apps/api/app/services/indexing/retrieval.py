@@ -6,7 +6,7 @@ belongs to an installation of that organization.
 
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy import select, text
@@ -120,3 +120,25 @@ def file_list(db: Session, org_id: uuid.UUID, repo_id: uuid.UUID, limit: int = 3
         .where(IndexedFile.repo_id == repo_id, GithubInstallation.org_id == org_id)
     ).all()
     return sorted(paths, key=lambda p: (p.count("/"), p))[:limit]
+
+
+def commit_shas(
+    db: Session, org_id: uuid.UUID, keys: Iterable[tuple[uuid.UUID, str]]
+) -> dict[tuple[uuid.UUID, str], str]:
+    """The commit each (repository, path) was indexed at, for links to the exact lines. Files with
+    no recorded commit, and anything outside the caller's organization, are left out."""
+    wanted = set(keys)
+    if not wanted:
+        return {}
+    rows = db.execute(
+        select(IndexedFile.repo_id, IndexedFile.path, IndexedFile.commit_sha)
+        .join(Repository, Repository.id == IndexedFile.repo_id)
+        .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
+        .where(GithubInstallation.org_id == org_id)  # never leaves the caller's organization
+        .where(IndexedFile.repo_id.in_({repo for repo, _ in wanted}))
+        .where(IndexedFile.path.in_({path for _, path in wanted}))
+        .where(IndexedFile.commit_sha.is_not(None))
+    ).all()
+    return {
+        (repo, path): sha for repo, path, sha in rows if (repo, path) in wanted and sha is not None
+    }

@@ -12,7 +12,13 @@ from app.api.v1.indexing import _repo_in_org
 from app.core.config import Settings
 from app.db.models import EMBEDDING_COLUMN_DIMENSIONS
 from app.schemas import AskCitation, AskOut
-from app.services.indexing.retrieval import Hit, Retriever, file_list, search_hits
+from app.services.indexing.retrieval import (
+    Hit,
+    Retriever,
+    commit_shas,
+    file_list,
+    search_hits,
+)
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
 from app.services.qa.answer import answer_question, source_kind
@@ -93,6 +99,7 @@ def run_ask(
         logger.warning("Ask failed: %s", exc.code)
         raise llm_http_error(exc) from exc
 
+    commits = commit_shas(db, org_id, ((s.hit.repo_id, s.hit.path) for s in answer.citations))
     return AskOut(
         answer=answer.text,
         confidence=answer.confidence,
@@ -108,6 +115,7 @@ def run_ask(
                 symbol=s.hit.symbol,
                 score=s.hit.score,
                 kind=source_kind(s.hit),
+                commit_sha=commits.get((s.hit.repo_id, s.hit.path)),
             )
             for s in answer.citations
         ],

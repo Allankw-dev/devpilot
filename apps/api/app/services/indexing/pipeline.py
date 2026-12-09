@@ -443,6 +443,7 @@ def _index(
                     chunk_count=len(f.chunks),
                     chunks_skipped=f.skipped,
                     relations_version=RELATIONS_VERSION,
+                    commit_sha=sha,
                 )
             )
         index.files_indexed = len(seen)
@@ -567,6 +568,11 @@ def _complete(
 ) -> None:
     index.status = "ready"
     index.commit_sha = sha
+    # Every file now has the text it has at `sha` (unchanged files were only skipped), so they all
+    # point at it. Until now an unchanged file kept the older commit, which shows the same lines.
+    db.execute(
+        update(IndexedFile).where(IndexedFile.repo_id == index.repo_id).values(commit_sha=sha)
+    )
     index.embedding_model = model
     index.files_indexed = files
     index.files_skipped = skipped

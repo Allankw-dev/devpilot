@@ -1,5 +1,11 @@
-"""Provider fallback for generation calls."""
+"""Provider fallback for generation calls.
 
+The primary provider is tried first; on a rate limit, a spent quota or another retryable error the
+next one is tried. Embeddings never fall back: vectors from different models can't be mixed in one
+index. See docs/AI.md, "Fallback providers".
+"""
+
+import dataclasses
 from collections.abc import Sequence
 
 from app.services.llm.base import (
@@ -11,35 +17,35 @@ from app.services.llm.base import (
 )
 from app.services.llm.errors import RETRYABLE, LLMNotSupported, LLMQuotaExhausted
 
+_FALL_THROUGH: tuple[type[Exception], ...] = (LLMQuotaExhausted, *RETRYABLE)
+
 
 class FallbackProvider(LLMProvider):
-    name: str
-    model: str
+    """One instance serves every request at once, so nothing here changes after __init__: which
+    provider answered is reported on the result (`GenerationResult.provider`), never stored."""
 
     def __init__(self, primary: LLMProvider, fallbacks: Sequence[LLMProvider]) -> None:
+        providers: list[LLMProvider] = []
+        for candidate in (primary, *fallbacks):
+            if all((candidate.name, candidate.model) != (p.name, p.model) for p in providers):
+                providers.append(candidate)
+        self.providers: tuple[LLMProvider, ...] = tuple(providers)
         self.primary = primary
-        self.fallbacks = tuple(fallbacks)
-        self.name = primary.name
+        self.fallbacks = self.providers[1:]
+        self.name = primary.name  # what usage is recorded against when every provider fails
         self.model = primary.model
 
     def generate(self, request: GenerationRequest, *, timeout: float) -> GenerationResult:
-        providers: list[LLMProvider] = []
-        for provider in (self.primary, *self.fallbacks):
-            if all(
-                provider.name != existing.name or provider.model != existing.model
-                for existing in providers
-            ):
-                providers.append(provider)
         last_error: Exception | None = None
-        for provider in providers:
+        for provider in self.providers:
             try:
                 result = provider.generate(request, timeout=timeout)
-                self.name = provider.name
-                self.model = provider.model
-                return result
-            except (LLMQuotaExhausted,) + RETRYABLE as exc:
+            except _FALL_THROUGH as exc:
                 last_error = exc
-        raise last_error or AssertionError("no providers configured")
+                continue
+            return dataclasses.replace(result, provider=result.provider or provider.name)
+        assert last_error is not None  # there is always at least the primary
+        raise last_error
 
     def embed(
         self, texts: Sequence[str], *, task: EmbeddingTask, timeout: float

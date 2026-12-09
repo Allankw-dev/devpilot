@@ -48,9 +48,13 @@ def _make_rls_role(admin: Engine) -> bool:
     to be a superuser), in which case the suite runs unrestricted and the isolation tests skip."""
     try:
         with admin.begin() as conn:
-            conn.execute(text(f"DROP OWNED BY {RLS_TEST_ROLE}")) if _role_exists(conn) else None
-            conn.execute(text(f"DROP ROLE IF EXISTS {RLS_TEST_ROLE}"))
-            conn.execute(text(f"CREATE ROLE {RLS_TEST_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS"))
+            if _role_exists(conn):
+                # Roles belong to the whole server, so the role may still hold grants in another test
+                # database, and then it cannot be dropped. Clear what it holds here and reuse it.
+                conn.execute(text(f"DROP OWNED BY {RLS_TEST_ROLE}"))
+                conn.execute(text(f"ALTER ROLE {RLS_TEST_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS"))
+            else:
+                conn.execute(text(f"CREATE ROLE {RLS_TEST_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS"))
             conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {RLS_TEST_ROLE}"))
         return True
     except Exception:

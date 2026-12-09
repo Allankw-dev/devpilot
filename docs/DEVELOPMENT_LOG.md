@@ -3,6 +3,55 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Docker images for the API and web app (2026-12-09)
+
+- `apps/api/Dockerfile`: one image for the API (default command), the Celery worker and migrations.
+  Python 3.12.16 slim, pinned by digest; dependencies come from the new `requirements.runtime.lock` (the
+  pins of `requirements.lock` minus pytest, ruff, mypy and their dependencies, with hashes, installed with
+  `--require-hashes --only-binary=:all:`); runs as uid 10001; the code is owned by root, so the process cannot
+  change it. 459 MB.
+- `apps/web/Dockerfile`: Next.js standalone output (switched on only in the image, by `NEXT_OUTPUT`), Node
+  22.23.5 slim pinned by digest, runs as `node`; only `.next/cache` is writable. `NEXT_PUBLIC_*` are build
+  arguments because Next.js compiles them into the browser code. 429 MB.
+- `docker-compose.yml`: the new `migrate`, `api`, `worker` and `web` services sit behind the `app` profile, so
+  plain `docker compose up -d` still starts only PostgreSQL and Redis. `migrate` must succeed before the API
+  and worker start. Every published port is now bound to the loopback addresses `127.0.0.1` and `::1` (the database and the password-less Redis
+  were reachable from the local network before). The browser's API address and the API's allowed origin come
+  from `API_PORT` and `WEB_PORT`, not from `.env`, after the first run compiled a local-dev `NEXT_PUBLIC_API_URL`
+  (port 8000) into the image.
+- Binding to `127.0.0.1` alone broke `localhost` on Windows: Python tries `::1` first, nothing answered there, and
+  with no connect timeout (as in `.env`) the connection hung; the test suite stalled in its first database
+  fixture. Each port is now also published on `[::1]`, and a test requires every `127.0.0.1` port to have its
+  `::1` twin. After the change `localhost`, `127.0.0.1` and `::1` reach PostgreSQL, Redis and the API in under
+  0.3 s, and Windows shows the four ports listening on those two loopback addresses only.
+- In containers the GitHub App key must be inline (`GITHUB_APP_PRIVATE_KEY`): a Windows key path cannot be
+  read there, so Compose blanks it. The PowerShell command in `SELF_HOSTING.md` was tested with a throwaway
+  RSA key: Compose passed it through intact and the API signed an RS256 JWT with it.
+- CI: a new `images` job validates the Compose file and builds both images, then checks that the API image
+  imports its code and both run as non-root. Dependabot watches the two base images. New
+  `tests/test_deployment_files.py` (13 tests) pins the rules: non-root users, digest-pinned bases, secrets kept
+  out of the build context, hash-checked installs, the runtime lockfile matching the full one, the `app`
+  profile, localhost-only ports, migrations first. The port test fails against the old Compose file.
+- The API suite on PostgreSQL 16 in this Docker setup: 1110 passed, 32 skipped (Linux-only process limits,
+  symlinks, two no-pgvector checks), run as the unprivileged role so row-level security is enforced;
+  `alembic check` reports no differences.
+- Verified on Windows 11 with Docker Desktop 29.10.1: both images build; `docker compose --profile app up -d
+  --build --wait` brought all five containers to healthy, `migrate` exited 0; `/api/v1/health` reported
+  database ok, Redis ok and `row_level_security: enforced` (the containers use `DATABASE_ROLE`); the worker
+  connected to Redis and reported ready. In the built-in browser, the Docker-served landing and sign-in pages
+  rendered, the landing page's call to the API container passed CORS (preflight and GET, 200), and the console
+  showed no CSP reports on those two pages.
+- Two test-suite bugs surfaced while running it against a second test database. The PostgreSQL role the suite
+  runs as belongs to the whole server; when it still held grants in another test database it could not be
+  dropped and recreated, and the suite silently ran without row-level security. `tests/conftest.py` now reuses
+  the role (clearing what it owns in the current database) instead. And
+  `test_a_route_that_forgets_to_filter_by_organization_still_cannot_leak` did not skip when row-level security
+  was off, so it reported a leak; it now skips like the other isolation tests. After the fix all 24 isolation
+  tests run (none skip) and pass on PostgreSQL 16 in Docker.
+- Not verified: signing in, GitHub and AI features through the containers (the root `.env` used here has no
+  `NEXT_PUBLIC_SUPABASE_*` and a Windows key path, both of which the guide now covers), CI's `images` job
+  (runs when this is pushed), and anything about HTTPS or a load balancer.
+
 ## Credential handling and cancel auditing fixes (2026-12-09)
 
 Found by reading the code against `CLAUDE.md`; each fix has a test that failed before it.

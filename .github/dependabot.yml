@@ -13,3 +13,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Base images in the Dockerfiles are pinned by version and digest; this proposes updates.
+  # Python stays on 3.12 and Node on 22, as in CI and docs/VERSIONS.md.
+  - package-ecosystem: docker
+    directories: ["/apps/api", "/apps/web"]
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

@@ -1,3 +1,34 @@
+# Local development and self-hosting. Two ways to use it (docs/SELF_HOSTING.md):
+#
+#   docker compose up -d                        only PostgreSQL and Redis; run the API and web app
+#                                               yourself (uvicorn, npm run dev), as before
+#   docker compose --profile app up -d --build  everything: database, Redis, migrations, API,
+#                                               worker and web app, from the Dockerfiles
+#
+# Every published port listens on the loopback addresses only (127.0.0.1, and ::1 because Windows tries
+# ::1 first for "localhost" and would otherwise wait for a timeout), so nothing here is reachable from the rest of
+# your network. Put a TLS-terminating reverse proxy in front before exposing it anywhere.
+
+# Shared by the API, the worker and the migration job: the same image, different commands.
+x-api: &api
+  profiles: ["app"]
+  image: devpilot-api:local
+  build:
+    context: ./apps/api
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Inside Docker the database and Redis are reached by service name, not localhost.
+    DATABASE_URL: postgresql+psycopg://devpilot:devpilot@db:5432/devpilot
+    REDIS_URL: redis://redis:6379/0
+    # The browser reaches the web app on WEB_PORT; only that origin may call the API.
+    CORS_ORIGINS: http://localhost:${WEB_PORT:-3009},http://127.0.0.1:${WEB_PORT:-3009}
+    # A Windows path in .env means nothing inside a container. In Docker, give the GitHub App key
+    # as GITHUB_APP_PRIVATE_KEY in .env instead (docs/SELF_HOSTING.md, "Running it all in Docker").
+    GITHUB_APP_PRIVATE_KEY_PATH: ""
+  restart: unless-stopped
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -6,7 +37,8 @@ services:
       POSTGRES_PASSWORD: devpilot
       POSTGRES_DB: devpilot
     ports:
-      - "15433:5432"
+      - "127.0.0.1:15433:5432"
+      - "[::1]:15433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Runs once, when the volume is first created: makes the unprivileged role the API runs as.
@@ -20,12 +52,92 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
+      - "[::1]:6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Applies database migrations, then exits. The API and worker wait for it to succeed.
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    ports:
+      - "127.0.0.1:${API_PORT:-8001}:8000"
+      - "[::1]:${API_PORT:-8001}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *api
+    command:
+      - celery
+      - -A
+      - app.jobs.celery_app
+      - worker
+      - --loglevel=info
+      - --concurrency=${WORKER_CONCURRENCY:-2}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    profiles: ["app"]
+    image: devpilot-web:local
+    build:
+      context: ./apps/web
+      # Compiled into the browser code at build time (public values only); rebuild after changing.
+      args:
+        # Where the browser finds the API: its published port, whatever .env says for local dev.
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8001}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_PRODUCT_NAME: ${NEXT_PUBLIC_PRODUCT_NAME:-DevPilot AI}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3009}:3000"
+      - "[::1]:${WEB_PORT:-3009}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
 
 volumes:
   pgdata:

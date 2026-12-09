@@ -48,6 +48,9 @@ npm run dev
 ```
 
 Open http://localhost:3009. The page shows API, database and Redis status.
+
+Prefer containers? `docker compose --profile app up -d --build --wait` builds and runs the API, a worker
+and the web app as well; see "Running it all in Docker" in [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
 Health endpoints: http://localhost:8001/api/v1/health (detail), `/api/v1/health/live` (process is up) and
 `/api/v1/health/ready` (database and Redis answer); see [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
 

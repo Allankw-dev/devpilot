@@ -77,6 +77,9 @@ class GenerationResult:
     model: str
     finish_reason: FinishReason
     assistant_message: Message  # append this to the history before sending tool results
+    # Which provider answered, when that can differ from the provider that was called (fallback).
+    # None means the called provider itself.
+    provider: str | None = None
 
 
 @dataclass(frozen=True)

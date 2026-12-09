@@ -7,8 +7,23 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+### Added
+
+- Docker images for the API (which also runs the worker and migrations) and the web app, and
+  `docker compose --profile app up -d --build --wait` for the whole stack: migrations run first, then the API,
+  a worker and the web app. Images run as unprivileged users, the API installs hash-checked runtime
+  dependencies only (`requirements.runtime.lock`), and base images are pinned by digest. CI builds both images;
+  Dependabot proposes base-image updates.
+
+### Changed
+
+- PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
+  network, and Redis has no password.
+
 ### Fixed
 
+- The PostgreSQL test suite no longer drops row-level security silently when its test role is still in use in
+  another test database, and the route-leak isolation test skips instead of failing when RLS is off.
 - Pull request reviews no longer send credentials on removed or unchanged diff lines to the AI. Only added
   lines were checked, so a pull request that deletes a leaked key showed that key to the model.
 - The credential detector (indexing, reviews, CI logs) now also catches unquoted assignments

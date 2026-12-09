@@ -54,6 +54,23 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql+psycopg://devpilot:devpilot@localhost:5432/devpilot_test
 
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid, with and without the app profile
+        run: docker compose config -q && docker compose --profile app config -q
+      - name: Build the API image
+        run: docker build -t devpilot-api:ci apps/api
+      - name: Build the web image
+        run: docker build -t devpilot-web:ci apps/web
+      - name: The API image imports its code and runs as an unprivileged user
+        run: >-
+          docker run --rm devpilot-api:ci python -c
+          "import os, app.main, app.jobs.tasks; assert os.getuid() != 0, 'runs as root'"
+      - name: The web image runs as an unprivileged user
+        run: test "$(docker run --rm devpilot-web:ci id -u)" != "0"
+
   web:
     runs-on: ubuntu-latest
     defaults:

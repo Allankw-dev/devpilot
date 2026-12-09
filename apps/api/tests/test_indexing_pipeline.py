@@ -18,6 +18,7 @@ from app.services.indexing.pipeline import (
     claim_index,
     request_index,
 )
+from app.services.indexing.retrieval import commit_shas
 from app.services.llm import LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -551,3 +552,52 @@ def test_stored_chunks_match_what_the_chunker_produces(env: IndexEnv) -> None:
         (c.start_line, c.end_line, c.text) for c in expected
     ]
 
+
+# ---------- which commit each file's lines come from (links to GitHub) ----------
+
+
+def test_every_indexed_file_records_the_commit_it_was_read_at(env: IndexEnv) -> None:
+    env.set_head("a")
+    env.run()
+    assert {f.commit_sha for f in env.stored_files().values()} == {"a" * 40}
+
+
+def test_a_finished_re_index_points_every_file_at_the_new_commit(env: IndexEnv) -> None:
+    env.set_head("a")
+    env.run()
+    env.files["app/main.py"] = big("alpha") + "\n\n" + big("gamma")
+    env.set_head("d")
+    env.run()
+    # Files that didn't change have the same text at the new commit, so they move with it.
+    assert {f.commit_sha for f in env.stored_files().values()} == {"d" * 40}
+
+
+def test_mid_run_each_file_keeps_the_commit_its_saved_lines_came_from(env: IndexEnv) -> None:
+    env.files.clear()
+    for i in range(FLUSH_FILES * 2):
+        env.files[f"mod/f{i:02d}.py"] = f"def f{i}():\n    return {i}\n"
+    env.set_head("a")
+    env.run()
+    for i in range(FLUSH_FILES * 2):
+        env.files[f"mod/f{i:02d}.py"] = f"def f{i}():\n    return {i + 100}\n"
+    env.set_head("b")
+    env.embedder.fail_after = env.embedder.calls + 1  # one batch is saved, then the provider fails
+    env.embedder.fail_with = LLMUnavailable("down")
+
+    with pytest.raises(TransientIndexError):
+        env.run(env.request(), final_attempt=False)
+
+    shas = [f.commit_sha for f in env.stored_files().values()]
+    moved = shas.count("b" * 40)
+    assert 0 < moved < len(shas) and shas.count("a" * 40) == len(shas) - moved
+    assert env.index().commit_sha == "a" * 40  # the index itself is still at the old commit
+
+
+def test_commit_lookup_is_scoped_to_the_organization(env: IndexEnv) -> None:
+    env.set_head("a")
+    env.run()
+    keys = [(env.repo_id, "README.md"), (env.repo_id, "no/such/file.py")]
+    with env.factory() as db:
+        assert commit_shas(db, uuid.UUID(env.world.org_id), keys) == {(env.repo_id, "README.md"): "a" * 40}
+        assert commit_shas(db, uuid.uuid4(), keys) == {}
+        assert commit_shas(db, uuid.UUID(env.world.org_id), []) == {}
