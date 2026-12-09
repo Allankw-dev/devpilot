@@ -392,6 +392,9 @@ class AskCitation(BaseModel):
     end_line: int
     symbol: str | None
     score: float
+    # code: found by search; documentation: README or docs; import: one import statement, a real
+    # file and line that shows what imports what and nothing about what the code does
+    kind: Literal["code", "documentation", "import"] = "code"
 
 
 class AskOut(BaseModel):

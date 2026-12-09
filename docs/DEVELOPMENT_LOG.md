@@ -51,6 +51,31 @@ from runs that were actually executed.
   change X" cites the importing files, Go, Java and other languages, tsconfig path aliases, and a cache if the
   per-request read proves slow.
 
+## Ask uses the dependency graph (2026-12-08)
+
+- For a question about impact or dependencies, Ask now gives the model import statements as numbered sources
+  and a computed summary of how far a change reaches (`app/services/qa/graph_context.py`, `docs/ASK.md`). Why:
+  the files that import a function share no words with "what could break if I change it?", so vector search
+  never finds them, and the model could only guess. A citation to an import is a real file and line, checked by
+  the same code as every other citation; `AskCitation.kind` (`code`, `documentation`, `import`) is new and
+  defaults to `code`, so stored conversations still load.
+- Decisions: a regular expression picks the questions (no extra AI call, nothing extra for other questions;
+  deliberately not the word "change" alone, which most questions contain); import sources are numbered after the
+  code and do not use its context budget, so they cannot crowd out what search found; the summary is untrusted
+  text in its own block like every other piece of repository text, and a test shows hostile text in it cannot
+  close the block; the prompt tells the model what imports cannot show and forbids saying a change is safe; a
+  failure to read the graph is logged and the question is answered without it, because the graph only adds.
+- Verified: ruff, mypy; API on SQLite 1071 passed, 27 skipped (was 1043); on PostgreSQL 16 with pgvector,
+  unprivileged role: 1096 passed, 2 skipped (was 1068). 28 new tests: which questions match, the numbered
+  sources and their citations through the API, the summary counts, invented citations removed, the switch,
+  failure of the graph, only the hits' files looked up, and the untrusted block.
+- Not verified: the fake AI in the tests returns scripted answers, so this shows what the model is given and how
+  its citations are checked, not how well the real Gemini model uses it. Try it on a real repository with a
+  question like "What could break if I change <a function in a file others import>?" and read the answer against
+  the Dependencies tab. Nothing in the Assistant UI marks import citations yet.
+- Open: show `kind: "import"` citations as "import" in the Assistant, and the graph as a retrieval step for
+  other questions ("trace the authentication process") once this one has been tried on real repositories.
+
 ## Plugin host: running a plugin in a box (2026-12-03)
 
 - `app/plugins/host`: `PluginClient` (protocol client), `Limits`, `SubprocessRunner` (development) and
