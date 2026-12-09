@@ -62,6 +62,11 @@ export default async function LoginPage({
                   <code className="font-mono">apps/web/.env.local</code>, then restart the dev server.
                   See <code className="font-mono">docs/AUTH.md</code>.
                 </p>
+                <p className="text-muted-foreground">
+                  Running in Docker? Put them in the root <code className="font-mono">.env</code> instead and rebuild the
+                  web image (<code className="font-mono">docker compose --profile app up -d --build</code>): they are
+                  built into it. See <code className="font-mono">docs/SELF_HOSTING.md</code>.
+                </p>
               </div>
             )}
           </div>

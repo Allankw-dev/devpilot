@@ -3,6 +3,42 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Follow-up questions in conversations (2026-12-09)
+
+- **What.** A question asked in a conversation now takes its last `ASK_FOLLOW_UP_TURNS` (3) questions and
+  answers along, so a follow-up like "and where is it tested?" works. `app/services/qa/history.py`:
+  - **Context, not a source.** The earlier turns are given to the model as one untrusted block after the
+    numbered sources. The system prompt says it is context, never to be cited or trusted over the sources.
+  - **Old citation numbers.** Earlier answers' `[n]` become `(path:start-end)`, or are dropped if unknown.
+    An old number can't pass this answer's citation check, which still accepts only this answer's sources.
+  - **Budget.** The newest turns are kept first, within `ASK_FOLLOW_UP_MAX_CHARS` (6000); each answer is
+    cut to 1500 characters.
+  - **Code search.** The search embeds the new question plus the previous one. Short follow-ups name
+    nothing to search for. No extra AI call.
+  - **Generate again** uses only the turns before the question it re-asks. `POST /ask` never has history.
+    `ASK_FOLLOW_UP_TURNS=0` turns the feature off.
+  - **The page says which.** The conversation detail returns `follow_up_turns`, and the hint under the
+    question box says whether follow-ups are on.
+- **Sign-in page.** The "Supabase isn't configured" message now also covers Docker. There the
+  `NEXT_PUBLIC_SUPABASE_*` values must be in the root `.env` before the web image is built, and
+  `apps/web/.env.local` isn't used.
+- **Tests.** API: 13 in `test_follow_ups.py`:
+  - the follow-up prompt holds the earlier turn, with citations spelled out and in the right place;
+  - the system rule is there, and citations still only count this answer's sources;
+  - the search text;
+  - the turn window;
+  - turning it off;
+  - generating again;
+  - `/ask` has no history;
+  - the history budget, cut long answers, and no breaking out of the untrusted block;
+  - `follow_up_turns` in the detail.
+
+  Web: 3 more in `conversation-view.test.tsx`.
+- **Runs.** ruff and mypy clean (178 files); pytest without PostgreSQL 1127 passed, 57 skipped. On PostgreSQL 16 in
+  Docker, the follow-up, conversation, Ask, issue-plan and tenant-isolation tests: 101 passed, 1 skipped (only
+  meaningful without pgvector). Web: lint and typecheck exit 0, 330 Vitest tests pass, build compiles.
+- **Not verified.** Follow-ups with the real Gemini model, and the pages in a browser.
+
 ## Read-only issue planning (2026-12-09)
 
 - **What.** A **Plan** button on each issue in a repository's Issues tab (members and above) calls

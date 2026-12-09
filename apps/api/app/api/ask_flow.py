@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,6 +28,7 @@ from app.services.qa.graph_context import (
     build_graph_context,
     wants_dependency_context,
 )
+from app.services.qa.history import Turn, render_history, search_text
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ def run_ask(
     retrieve: Retriever,
     question: str,
     repository_id: uuid.UUID | None,
+    history: Sequence[Turn] = (),
 ) -> AskOut:
     """Find the relevant code, answer, and check the citations. Raises HTTPException with a clear
     message for anything the caller can act on (nothing indexed, AI not set up, quota, ...)."""
@@ -61,7 +64,7 @@ def run_ask(
 
     try:
         embedded = llm.embed(
-            [question],
+            [search_text(question, history)],
             "query",
             CallContext(feature="ask_retrieval", org_id=org_id, user_id=user_id),
         )
@@ -94,6 +97,7 @@ def run_ask(
             max_context_chars=settings.ask_max_context_chars,
             max_output_tokens=settings.ask_max_output_tokens,
             graph=graph,
+            history=render_history(history, settings.ask_follow_up_max_chars),
         )
     except LLMError as exc:
         logger.warning("Ask failed: %s", exc.code)

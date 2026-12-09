@@ -44,6 +44,7 @@ class AskEnv:
         self.generation = generation
         self.retrieval_calls: list[dict[str, Any]] = []
         self.hits: list[Hit] | None = None  # None: build from what was indexed
+        self.embedder: FakeEmbedder | None = None  # the query embedder, set by make_ask_env
 
     @property
     def client(self) -> TestClient:
@@ -131,13 +132,15 @@ def make_ask_env(
     )
     assert base.run() == "ready"
     generation = FakeProvider()
+    embedder = FakeEmbedder()
     llm = LLMService(
         generation,
-        embedding=FakeEmbedder(),
+        embedding=embedder,
         recorder=DbUsageRecorder(session_factory),
         sleep=lambda _: None,
     )
     env = AskEnv(base, configured, generation)
+    env.embedder = embedder
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: llm
     app.dependency_overrides[get_llm_getter] = lambda: (lambda: llm)

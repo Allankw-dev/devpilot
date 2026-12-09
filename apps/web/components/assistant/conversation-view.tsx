@@ -157,9 +157,7 @@ export function ConversationView({
         {canAsk ? (
           <>
             <Composer pending={busy} placeholder="Ask about this code…" onSend={(q) => ask.mutate(q)} />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Each question is answered from your code on its own. It does not see your earlier questions or answers.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">{followUpHint(detail.data?.follow_up_turns ?? 0)}</p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">Viewers can read conversations but not ask new questions.</p>
@@ -167,4 +165,11 @@ export function ConversationView({
       </div>
     </div>
   );
+}
+
+/** What the person should know about how a new question relates to the earlier ones. */
+export function followUpHint(turns: number): string {
+  if (turns <= 0) return "Each question is answered from your code on its own. It does not see your earlier questions or answers.";
+  const what = turns === 1 ? "your last question and its answer" : `your last ${turns} questions and answers`;
+  return `Follow-ups can refer to ${what}, for context only. Every answer still cites only the code found for it.`;
 }

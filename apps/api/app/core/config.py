@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     ask_use_dependency_graph: bool = True  # add import facts to questions about dependencies
     ask_graph_max_files: int = 3  # best-matching files whose imports are looked up
     ask_graph_max_lines: int = 12  # import statements given to the model, as numbered sources
+    ask_follow_up_turns: int = 3  # earlier questions and answers a conversation passes on; 0: none
+    ask_follow_up_max_chars: int = 6000  # budget for them
 
     # Planning a GitHub issue (docs/PLANNING.md); code search and budgets reuse the ask_ settings
     issue_plan_rate_limit_per_minute: int = 5  # per user

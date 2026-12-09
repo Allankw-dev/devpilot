@@ -737,6 +737,7 @@ export interface AssistantMessage {
 
 export interface ConversationDetail extends Conversation {
   messages: AssistantMessage[];
+  follow_up_turns?: number; // earlier questions and answers a new question takes along (0: none)
 }
 
 export const conversationApi = {

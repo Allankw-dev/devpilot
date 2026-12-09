@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConversationView } from "@/components/assistant/conversation-view";
+import { ConversationView, followUpHint } from "@/components/assistant/conversation-view";
 import { ApiError } from "@/lib/api";
 import { answer, conversation, question, renderWithQuery, repo } from "./helpers";
 
@@ -130,9 +130,16 @@ describe("<ConversationView>", () => {
     expect(screen.getByText(/Viewers can read conversations but not ask/)).toBeInTheDocument();
   });
 
-  it("explains that the question does not see earlier ones", async () => {
+  it("explains that the question does not see earlier ones when follow-ups are off", async () => {
     view();
     expect(await screen.findByText(/does not see your earlier questions or answers/)).toBeInTheDocument();
+  });
+
+  it("says follow-ups use the last few turns, as context only, when the server allows them", async () => {
+    get.mockResolvedValue(detail(undefined, { follow_up_turns: 3 }));
+    view();
+    expect(await screen.findByText(/Follow-ups can refer to your last 3 questions and answers/)).toBeInTheDocument();
+    expect(screen.getByText(/still cites only the code found for it/)).toBeInTheDocument();
   });
 
   it("says a missing or someone else's conversation isn't there, and retries other errors", async () => {
@@ -147,5 +154,13 @@ describe("<ConversationView>", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load this conversation.");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/Login is handled in/)).toBeInTheDocument();
+  });
+});
+
+describe("followUpHint", () => {
+  it("matches the number of turns", () => {
+    expect(followUpHint(0)).toMatch(/on its own/);
+    expect(followUpHint(1)).toMatch(/your last question and its answer/);
+    expect(followUpHint(2)).toMatch(/your last 2 questions and answers/);
   });
 });

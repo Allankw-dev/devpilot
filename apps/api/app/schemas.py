@@ -733,6 +733,8 @@ class ConversationMessageOut(BaseModel):
 
 class ConversationDetailOut(ConversationOut):
     messages: list[ConversationMessageOut]
+    # How many earlier questions and answers a new question takes along as context (0: none)
+    follow_up_turns: int = 0
 
 
 class MessageCreate(BaseModel):

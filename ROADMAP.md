@@ -29,7 +29,8 @@ and roles. GitHub access is read-only.
   history.
 - Test generation, starting with previews you read before anything runs.
 - Documentation generation with preview and approval.
-- Streaming answers with a Stop button, and follow-up questions that use earlier answers.
+- Follow-up questions in conversations (done: the last few turns go along as context only); next: streaming
+  answers with a Stop button.
 - File browser and code viewer; diff viewer on review pages.
 
 ## Later: needs design first

@@ -9,6 +9,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Follow-up questions on the Assistant page: a new question in a conversation takes the last three questions
+  and answers along, so "and where is it tested?" works. They are context only: answers still cite just the code
+  found for them, earlier citation numbers become file references, and the code search adds the previous
+  question. `ASK_FOLLOW_UP_TURNS` (0 turns it off) and `ASK_FOLLOW_UP_MAX_CHARS` (`docs/ASK.md`).
 - Issue planning: a **Plan** button on each issue in a repository's Issues tab (members and above). DevPilot reads
   the issue, finds the related indexed code and shows a plan: summary, steps, risks and open questions, with
   checked citations that link to the exact indexed lines, and a **Copy as Markdown** button. Read-only: nothing
@@ -23,6 +27,8 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- The sign-in page's "Supabase isn't configured" message also says what to do when running in Docker (put the
+  settings in the root `.env` and rebuild the web image), not only for the dev server.
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
   network, and Redis has no password.
 

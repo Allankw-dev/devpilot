@@ -86,7 +86,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       not yet seen in a real browser; not yet tried against the real Gemini model
 - [ ] Streaming and a Stop button. Answers are checked against the code only after the full text
       exists, so they are returned whole, not token by token
-- [ ] Follow-up questions that use earlier answers: each question is answered from the code on its own
+- [x] Follow-up questions in conversations: the last few turns go along as untrusted context, never as sources
+      (`ASK_FOLLOW_UP_TURNS`); not yet tried against the real Gemini model
 - [ ] Tree-sitter parsing (chunking is line-based)
 
 ## Brief phase 4: AI code review: mostly done
