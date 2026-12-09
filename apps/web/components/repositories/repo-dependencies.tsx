@@ -18,7 +18,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-lg font-light">{children}</dd>
+      <dd className="mt-1.5 text-2xl font-light leading-none tabular-nums">{children}</dd>
     </div>
   );
 }

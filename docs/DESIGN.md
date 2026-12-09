@@ -1,11 +1,21 @@
 # Design
 
-How DevPilot should look, and why. The aim is a warm, editorial engineering tool that feels made on
-purpose: paper-white by default, an ink sidebar for weight, one confident accent, and honesty about what
-is verified. It deliberately avoids the stock "AI dashboard" look: no purple, no gradients, no glow.
+How DevPilot should look, and why. The aim is a precise engineering instrument that feels made on
+purpose, like a drawing on drafting paper:
 
-Design file (Figma): <https://www.figma.com/design/m3furE0hl3ufuNAHWvJJ3I> (see "State" below: it shows
-the earlier, monochrome direction and has not caught up with the palette on this page).
+- a cool, faintly blue-grey sheet by default;
+- graphite ink for text and the sidebar;
+- one confident cobalt accent;
+- serif page titles;
+- honesty about what is verified.
+
+It deliberately avoids the stock "AI dashboard" look (no purple, no gradients, no glow). It also avoids
+the warm-cream-and-serif look that much generated design now shares; DevPilot used that look until
+December 2026.
+
+Design file (Figma): <https://www.figma.com/design/m3furE0hl3ufuNAHWvJJ3I>. Its color variables carry
+this palette. The three screens use the light values with ink sidebars, and page titles are in the serif.
+See "State" below.
 
 ## Rules
 
@@ -17,7 +27,8 @@ the earlier, monochrome direction and has not caught up with the palette on this
    color is never the only signal.
 3. **Lists and tables, not card grids.** A set of key numbers is one bordered strip with hairline
    dividers, not separate cards.
-4. **Three typefaces, each with a job.** Instrument Serif for page titles and landing headlines only.
+4. **Three typefaces, each with a job.** Instrument Serif for page titles (40–44px, tracked in slightly)
+   and landing headlines only.
    IBM Plex Sans for the interface and for big figures (light weight). IBM Plex Mono for anything a
    developer might copy: paths, line numbers, hashes, request ids, code.
 5. **The sidebar is ink in both themes.** Text and icons, grouped (Workspace, Engineering, Admin); the
@@ -39,36 +50,66 @@ through the `.sidebar-ink` class, which redefines the same variables for everyth
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | `#F4F1EA` | `#151412` | page |
-| `card` | `#FDFCF9` | `#1D1C19` | panels |
-| `elevated`, `muted` | `#ECE8DF` | `#272521` | table headers, hover, selected |
-| `sidebar` | `#1D1B18` | `#100F0D` | sidebar |
-| `foreground` | `#1D1B18` | `#F0EDE5` | text |
-| `muted-foreground` | `#6B665B` | `#A59F92` | secondary text |
-| `border` | `#E0DACE` | `#34312B` | hairlines |
-| `border-strong`, `chart-3` | `#8C8576` | `#726B5D` | control borders, third series |
+| `background` | `#EEF1F4` | `#0E1115` | page (drafting paper / graphite) |
+| `card` | `#FBFCFD` | `#151A1F` | panels |
+| `elevated`, `muted` | `#E2E7EC` | `#1D232A` | table headers, hover, selected |
+| `sidebar` | `#13171C` | `#090C0F` | sidebar |
+| `foreground` | `#13171C` | `#E7EBEF` | text |
+| `muted-foreground` | `#56606B` | `#97A2AE` | secondary text |
+| `border` | `#D2D9E0` | `#2A323B` | hairlines |
+| `border-strong` | `#778290` | `#66727F` | control borders |
+| `chart-3` | `#9AA4AF` | `#66727F` | third chart series |
 | `primary` | `#2A4BD7` | `#7B9BFF` | actions, links, focus |
 | `primary-foreground` | `#FFFFFF` | `#0D1224` | text on primary |
-| `success` | `#167040` | `#5BC48E` | passed, verified |
-| `warning` | `#94590A` | `#E3A949` | needs a look |
+| `success` | `#12693C` | `#5BC48E` | passed, verified |
+| `warning` | `#8A5207` | `#E3A949` | needs a look |
 | `danger` | `#B3261E` | `#F27A72` | failed, critical, destructive |
 
-Inside the sidebar: foreground `#EFEBE3`, muted `#A8A194`, border `#34312B`, hover and selected `#2A2824`,
+Inside the sidebar: foreground `#E7EBEF`, muted `#96A1AD`, border `#252C34`, hover and selected `#1E242B`,
 primary `#8FA8FF`.
 
 Status tags are a 12% tint of the status color behind full-color text (`components/ui/badge.tsx`).
-Spacing is a 4px grid; corner radii are 4, 6 and 8px. Titles use Instrument Serif 36px; the interface
-text size is 14px (13px in dense tables).
+Spacing is a 4px grid; corner radii are 4, 6 and 8px.
 
-**Contrast was computed.** Every text pair used in the app (text on each surface, links, button text,
-status text on its tint, in light, dark and the sidebar) is at least 4.5:1, and control borders and
-accent marks are at least 3:1.
+**Type sizes**
+
+- Page titles: Instrument Serif at 40px (44px from small screens up), line height 1.05, tracking −1.2%.
+- Landing headline: 52–72px, tracking −2%.
+- Big figures: IBM Plex Sans Light at 30–40px with tabular numerals.
+- Interface text: 14px (13px in dense tables); page descriptions 15px.
+
+**Details**
+
+- Tables and figures use tabular numerals so columns line up.
+- Headings balance their lines, and paragraphs avoid a single word on the last line.
+- Scrollbars are thin and drawn in the border color.
+- Panels have a hairline border with a 1px shadow under it.
+- The primary button has a faint inner bottom edge for depth. There is no gradient.
+
+**Contrast was computed from the values in `globals.css`.** Every text pair used in the app is at least
+4.5:1: text on each surface, links, button text, and status text on its tint, in light, dark and the
+sidebar. The lowest is 5.16:1. Control borders and accent marks are at least 3:1.
 
 ## State
 
-Checked by eye in a real headless browser, with sample data, in the light theme unless noted: dashboard
-(also dark and phone width), repositories, team and audit log, analytics, assistant, code review list and
-review detail, sign-in, landing page. These are screenshots of sample data, not of your data.
+**Drafting-paper palette (December 2026).** Checked by eye in the app's browser pane against a real
+workspace's data:
+
+- the landing and sign-in pages;
+- the dashboard, in light and dark;
+- the repositories list;
+- a repository's page and its Files tab, which showed the API's "GitHub App not configured" error on that
+  machine, so the file list itself was not seen.
+
+The phone-width check was cut short because the pane itself was narrower than a phone. A script confirmed
+that nothing on the dashboard is wider than the screen.
+
+Not looked at in this palette: analytics, assistant, team, code reviews, CI, code search, settings and
+integrations. They use the shared tokens and components, so they changed with them.
+
+The earlier warm palette was checked in a headless browser with sample data: dashboard (also dark and
+phone width), repositories, team and audit log, analytics, assistant, code review list and review
+detail, sign-in, landing page.
 
 | Part | Status |
 |---|---|
@@ -79,7 +120,7 @@ review detail, sign-in, landing page. These are screenshots of sample data, not 
 | Form fields | **done**: `components/ui/input.tsx` (`Input`, `Select`, `Textarea`, `Checkbox`, `Field`) draws every field with `border-strong` (3:1), a red border when `aria-invalid`, and a drawn arrow on native selects. All 24 hand-styled controls now use it |
 | Loading, error and empty states | **done**: `components/ui/states.tsx` (`LoadingState`, `ErrorState` with an optional Try again, `EmptyState`). Pages no longer hand-roll their own |
 | Top bar and drawer | **done**: the top bar had a blur (against rule 1) and is now solid; the phone breadcrumb keeps the page title; the phone menu takes focus when it opens and returns it on Escape; nav group names are sentence case (rule 9) |
-| Figma | foundations, components and three screens exist but show the **earlier monochrome direction** (no cobalt, no serif, no ink sidebar). Update it when the Figma tool allowance returns |
+| Figma | color variables carry the drafting-paper values: the `Color` collection holds dark, and `Color (Light)` holds light, because the plan allows one mode per collection. The dashboard, repositories and team screens use the light variables with ink sidebars. `Page title` is Instrument Serif 40/44, and `Figure` is Plex Sans Light 30/36. Still the earlier layout: no cobalt marker on the current nav row |
 
 ## Shared components
 

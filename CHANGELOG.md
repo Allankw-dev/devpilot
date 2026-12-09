@@ -34,6 +34,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- A new look, "drafting paper": a cool blue-grey page with graphite text and an ink sidebar in place of
+  the warm cream; larger serif page titles; light, tabular big figures; crisper panels and buttons. The
+  analytics summary is now one strip like the dashboard's, and the landing page drops an all-caps label
+  and numbering that implied a sequence. Every text pair still meets 4.5:1 (`docs/DESIGN.md`).
+
 - The sign-in page's "Supabase isn't configured" message also says what to do when running in Docker (put the
   settings in the root `.env` and rebuild the web image), not only for the dev server.
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your

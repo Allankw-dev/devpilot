@@ -3,6 +3,51 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Drafting-paper redesign (2026-12-09)
+
+- **Direction.** The warm cream page with a serif display had become the most common look of generated
+  design, so DevPilot moves to drafting paper: a cool blue-grey sheet (`#EEF1F4`), graphite ink (`#13171C`) for
+  text and the sidebar, and the same cobalt. The CLAUDE.md rules are unchanged: no purple, gradients, glow or blur;
+  cobalt for actions; green, amber and red for status; serif for page titles only.
+- **Tokens.** `globals.css` has new light, dark (graphite) and sidebar values. Contrast was computed from the CSS
+  itself, including every text pair on every surface and status text on its tint. All pass, and the lowest text
+  pair is 5.16:1. Control borders stay at full `border-strong` (3:1).
+- **Type and details.**
+  - Page titles are 40–44px serif, tracked in; descriptions are 15px, at most 68 characters wide.
+  - Big figures are Plex Sans Light with tabular numerals: on the dashboard, analytics and dependencies.
+  - Tables use tabular numerals; headings balance their lines, and paragraphs avoid a single last word.
+  - Scrollbars are thin and drawn in the theme.
+  - Panels get a crisper hairline shadow. The primary button has an inner bottom edge, outline buttons a
+    1px lift, and ghost buttons a muted text color.
+  - Main content gets more room (32–40px top padding, 32px sides from small screens up).
+- **Fixes found while looking.**
+  - The analytics summary was four separate cards, against rule 3; it is now one strip.
+  - The landing page had an all-caps mono label and 01/02/03 numbers on three features that aren't steps;
+    both are gone.
+  - The repository tabs showed a stray vertical scrollbar (the tab underline's −1px margin); the row now
+    hides vertical overflow.
+  - The landing illustration's fixed colors follow the new palette.
+- **Figma.**
+  - The design file's color variables now hold the new values. The plan allows only one mode per collection:
+    `Color` holds dark and `Color (Light)` holds light.
+  - The three screens' main areas were rebound to the light variables (300 paints), and their sidebars stay
+    ink.
+  - The `Page title` style is Instrument Serif 40/44, and `Figure` is Plex Sans Light 30/36.
+- **Runs.**
+  - Web: lint and typecheck exit 0, 342 Vitest tests pass, build compiles.
+  - API, unchanged: ruff and mypy clean (183 files); pytest 1156 passed, 57 skipped.
+- **Looked at in the app's browser pane with a real workspace:**
+  - the landing and sign-in pages;
+  - the dashboard, in light and dark;
+  - the repositories list;
+  - a repository page.
+
+  To reach the API, Docker's web container was stopped and the dev server ran on 3009, then the container
+  was started again. The Files tab showed "GitHub App ID or private key is not configured" from that
+  machine's API: a configuration gap, not a design problem.
+- **Not looked at:** analytics, assistant, team, code reviews, CI, search, settings and integrations in the
+  new palette; real phone width (the pane was narrower than a phone).
+
 ## File browser and code viewer (2026-12-09)
 
 - **What.** `GET /orgs/{org_id}/repos/{repo_id}/tree` and `/file?path=` (members and above, like code search) read

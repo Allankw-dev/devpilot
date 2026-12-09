@@ -43,11 +43,11 @@ const SEVERITY_COLOR: Record<string, string> = {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <Card className="px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </Card>
+    <div className="bg-card px-5 py-4">
+      <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>
+      <p className="mt-2 text-3xl font-light leading-none tracking-[-0.015em] tabular-nums">{value}</p>
+      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
+    </div>
   );
 }
 
@@ -144,7 +144,10 @@ export function AnalyticsPage() {
 
       {a && (
         <div className="space-y-6">
-          <section aria-label="Summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <section
+            aria-label="Summary"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-[0_1px_0_hsl(var(--foreground)/0.03),0_2px_6px_-2px_hsl(var(--foreground)/0.06)] md:grid-cols-4"
+          >
             <Stat
               label="CI success rate"
               value={formatPercent(a.ci_success_rate)}
