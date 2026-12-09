@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Credential handling and cancel auditing fixes (2026-12-09)
+
+Found by reading the code against `CLAUDE.md`; each fix has a test that failed before it.
+
+- Reviews: `render_file` only withheld credential-looking **added** lines, so a pull request that removes a
+  leaked key sent the key to the model on its removed line (reproduced with a `ghp_` token). Every line kind is
+  now checked. Only added ones are reported as findings, as before.
+- The detector missed common formats: unquoted assignments (`.env`, shell, YAML, URL query strings), passwords
+  in connection URLs, bearer tokens, JWTs, npm, GitLab and Hugging Face tokens. Added, with 14 new "not a
+  credential" cases (calls, indexes, `${{ secrets.X }}`, masked `***`, local and placeholder URLs). Over the
+  45,181 lines of this repository, 2 more lines are flagged than before: a test fixture and a placeholder in
+  `docs/GITHUB.md`.
+- `cancel_job` committed before the route wrote its audit entry, breaking the same-transaction rule. It no
+  longer commits; the three routes commit the cancel and the entry together. New test: a failing audit write
+  leaves the job queued.
+- Verified: see the commit for the ruff, mypy and pytest runs. The PostgreSQL-only tests (locks, row-level
+  security) were not run: no PostgreSQL in this session.
+
 ## Dependencies tab (2026-12-08)
 
 - The repository page has a Dependencies tab (`?tab=dependencies`, `&file=path` for one file; both bookmarkable)

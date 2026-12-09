@@ -97,7 +97,9 @@ def _index_kind(e: IndexEnv, monkeypatch: pytest.MonkeyPatch) -> Kind:
 
     def cancel() -> str:
         with e.factory() as db:
-            return cancel_job(db, RepositoryIndex, RepositoryIndex.repo_id, e.repo_id)
+            outcome = cancel_job(db, RepositoryIndex, RepositoryIndex.repo_id, e.repo_id)
+            db.commit()  # cancel_job leaves committing to the caller
+            return outcome
 
     def status() -> str | None:
         with e.factory() as db:
@@ -165,7 +167,9 @@ def _review_kind(e: ReviewEnv, monkeypatch: pytest.MonkeyPatch) -> Kind:
 
     def cancel() -> str:
         with e.factory() as db:
-            return cancel_job(db, PullRequestReview, PullRequestReview.id, review_id())
+            outcome = cancel_job(db, PullRequestReview, PullRequestReview.id, review_id())
+            db.commit()  # cancel_job leaves committing to the caller
+            return outcome
 
     def status() -> str | None:
         try:
@@ -238,7 +242,9 @@ def _ci_kind(e: CiEnv, monkeypatch: pytest.MonkeyPatch) -> Kind:
 
     def cancel() -> str:
         with e.factory() as db:
-            return cancel_job(db, CiAnalysis, CiAnalysis.id, analysis_id())
+            outcome = cancel_job(db, CiAnalysis, CiAnalysis.id, analysis_id())
+            db.commit()  # cancel_job leaves committing to the caller
+            return outcome
 
     def status() -> str | None:
         try:
@@ -452,6 +458,24 @@ def test_a_member_can_cancel_a_queued_job_and_it_is_audited(kind: Kind) -> None:
     log = audit_entries(kind.client, kind.world.owner, kind.world.org_id)
     cancelled = [e for e in log if e["action"] == kind.action]
     assert len(cancelled) == 1
+
+
+def test_a_cancel_whose_audit_entry_cannot_be_written_does_not_happen(
+    kind: Kind, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cancel and its audit entry are one transaction: no cancel goes unrecorded."""
+    import app.api.v1.ci as ci_routes
+    import app.api.v1.indexing as index_routes
+    import app.api.v1.reviews as review_routes
+
+    def broken_audit(*_args: object, **_kw: object) -> None:
+        raise RuntimeError("the audit log is unavailable")
+
+    for module in (ci_routes, index_routes, review_routes):
+        monkeypatch.setattr(module, "record_audit", broken_audit)
+    kind.queue()
+    assert kind.post().status_code == 500
+    assert kind.status() == "queued"
 
 
 def test_cancelling_again_over_http_is_ok_and_audited_once(kind: Kind) -> None:

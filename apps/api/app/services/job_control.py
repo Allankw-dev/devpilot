@@ -42,6 +42,9 @@ def cancel_job(db: Session, model: Any, key: Any, value: object) -> CancelOutcom
     "already_cancelled": it had been cancelled before (a repeated click is harmless).
     "finished": it had already succeeded or failed (or the row is gone), so there is nothing to
     cancel and nothing was changed.
+
+    It does not commit: the caller writes the audit entry and commits both together, so a cancel
+    is never saved without its record. Until then the row stays locked, so commit promptly.
     """
     now = datetime.now(UTC)
     result = cast(
@@ -53,7 +56,6 @@ def cancel_job(db: Session, model: Any, key: Any, value: object) -> CancelOutcom
             .execution_options(synchronize_session=False)
         ),
     )
-    db.commit()
     if result.rowcount == 1:
         return "cancelled"
     current = db.execute(select(model.status).where(key == value)).scalar_one_or_none()

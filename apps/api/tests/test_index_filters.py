@@ -138,6 +138,31 @@ def test_credentials_are_detected(text: str) -> None:
     assert contains_secret(text)
 
 
+# Fake values are split so no scanner mistakes this file for a leak.
+@pytest.mark.parametrize(
+    "text",
+    [
+        # unquoted assignments: .env files, shell, YAML, CI env dumps
+        "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY",
+        "export GITHUB_TOKEN=" + "0123456789abcdef0123456789abcdef",
+        "  DB_PASSWORD: Sup3rS3cret" + "Value2024",
+        "https://api.example.com/v1/items?api_key=" + "a1b2c3d4e5f6a7b8c9d0",
+        # passwords inside connection URLs
+        "DATABASE_URL=postgres://admin:" + "S3cretPassw0rd123@db.internal:5432/app",
+        "mongodb+srv://svc:" + "hunter2hunter2@cluster0.example.net/db",
+        # bearer tokens and JWTs
+        "Authorization: Bearer " + "abcdef0123456789abcdef0123456789",
+        "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9P",
+        # more token formats
+        "//registry.npmjs.org/:_authToken=npm_" + "abcdefghijklmnopqrstuvwxyz0123456789",
+        "gitlab = glpat-" + "abcdefghij1234567890",
+        "HF = hf_" + "abcdefghijklmnopqrstuvwxyz01234567",
+    ],
+)
+def test_more_credential_formats_are_detected(text: str) -> None:
+    assert contains_secret(text)
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -149,6 +174,21 @@ def test_credentials_are_detected(text: str) -> None:
         "# set GEMINI_API_KEY in your .env file",
         "AKIA is a prefix AWS uses",
         "sk-learn is not a key",
+        # look like the new formats, but are not credentials
+        "SECRET_KEY = settings.SECRET_KEY",
+        "password_hash = hash_password_v2(password)",
+        "access_token = tokens_by_user_2024[user]",
+        "MAX_OUTPUT_TOKENS=4096",
+        "client_secret_expires_at=1700000000000000",
+        "TOKEN_URL=https://example.com/oauth/token",
+        "  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+        "  NPM_TOKEN: ***",
+        'database_url = "postgresql+psycopg://devpilot:devpilot@localhost:5432/devpilot"',
+        "postgres://user:password@localhost/db",
+        "postgres://user:${DB_PASSWORD}@db/app",
+        "redis://localhost:6379/0",
+        'headers["Authorization"] = f"Bearer {token}"',
+        "Authorization: Bearer <your token>",
     ],
 )
 def test_ordinary_code_is_not_flagged(text: str) -> None:

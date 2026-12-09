@@ -90,7 +90,9 @@ Never indexed:
 - files over `INDEX_MAX_FILE_BYTES`, empty files, binary or non-UTF-8 files, unknown file types
 
 Dropped before embedding: any chunk that looks like a credential (private key blocks, AWS, GitHub,
-Google, Anthropic, Slack and Stripe keys, `password = "..."` style assignments). The table shows how many.
+Google, Anthropic, Slack, Stripe, npm, GitLab and Hugging Face keys, JWTs and bearer tokens, passwords in
+connection URLs, and `password = "..."` or `AWS_SECRET_ACCESS_KEY=...` style assignments). The table shows
+how many. The same detector protects review diffs and CI logs (`app/services/indexing/secretscan.py`).
 This is a safety net, not a guarantee: still keep real secrets out of repositories.
 
 Add your own exclusions with `INDEX_EXCLUDE` (comma separated):

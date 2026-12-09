@@ -161,7 +161,9 @@ def render_file(fd: FileDiff, budget: int) -> RenderedFile:
         hunk_added: list[int] = []
         for ln in hunk.lines:
             text = ln.text
-            if ln.kind == "add" and contains_secret(text):
+            # Every kind of line, not only added ones: a PR that deletes a leaked key still
+            # shows the key on its removed line, and the key is usually still live.
+            if contains_secret(text):
                 text = REDACTED
             if len(text) > MAX_LINE_CHARS:
                 text = text[:MAX_LINE_CHARS] + " …[cut]"
