@@ -7,6 +7,16 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+### Fixed
+
+- Pull request reviews no longer send credentials on removed or unchanged diff lines to the AI. Only added
+  lines were checked, so a pull request that deletes a leaked key showed that key to the model.
+- The credential detector (indexing, reviews, CI logs) now also catches unquoted assignments
+  (`AWS_SECRET_ACCESS_KEY=...`, `DB_PASSWORD: ...`, `?api_key=...`), passwords in connection URLs, bearer
+  tokens, JWTs, and npm, GitLab and Hugging Face tokens.
+- Cancelling an index, review or CI analysis is saved in the same transaction as its audit entry. Before, the
+  cancel was committed first, so a failure writing the entry left a cancel with no record.
+
 ### Added
 
 - Ask uses the dependency graph for questions about impact and dependencies: import statements become numbered,

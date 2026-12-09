@@ -40,9 +40,11 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 
 ## Credentials
 
-- **Credential-looking lines are never sent to the AI.** Added lines that look like a key, token or
-  password are replaced before the model sees the diff, and DevPilot reports them itself as a
-  **security finding** (marked "found by the credential scanner") with the line number.
+- **Credential-looking lines are never sent to the AI.** Any diff line that looks like a key, token or
+  password (added, removed or unchanged) is replaced before the model sees the diff. A removed key
+  matters too: deleting a leaked key from the code does not revoke it. Added ones are also reported by
+  DevPilot itself as a **security finding** (marked "found by the credential scanner") with the line
+  number.
 - Files that usually hold secrets (`.env`, `*.pem`, `id_rsa`, `credentials.json`, ...) are not read at
   all. If a pull request adds or changes one, that is flagged too.
 - The scan covers every changed file, even ones the review budget leaves out.

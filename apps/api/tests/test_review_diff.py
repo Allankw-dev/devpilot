@@ -115,6 +115,21 @@ def test_a_credential_that_was_only_removed_is_not_reported() -> None:
     assert files(make_pr_file("settings.py", patch)).redactions == []
 
 
+def test_a_removed_credential_is_withheld_from_the_model() -> None:
+    # The usual way a leaked key leaves a codebase: a PR that deletes it. The key is still live.
+    patch = f"@@ -1,2 +1,2 @@\n a = 1\n-key = '{SECRET}'\n+key = os.environ['KEY']"
+    (f,) = files(make_pr_file("settings.py", patch)).files
+    assert SECRET not in f.text
+    assert f"      - {REDACTED}" in f.text.splitlines()
+
+
+def test_an_unchanged_credential_line_is_withheld_from_the_model() -> None:
+    patch = f"@@ -1,3 +1,3 @@\n key = '{SECRET}'\n-a = 1\n+a = 2"
+    (f,) = files(make_pr_file("settings.py", patch)).files
+    assert SECRET not in f.text
+    assert f"    1   {REDACTED}" in f.text.splitlines()
+
+
 def test_scan_covers_files_the_review_budget_leaves_out() -> None:
     big = "@@ -0,0 +1,60 @@\n" + "\n".join(f"+line_number_{i} = {i}  # " + "p" * 40 for i in range(60))
     leaky = f"@@ -0,0 +1 @@\n+token = '{SECRET}'"
