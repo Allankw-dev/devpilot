@@ -23,6 +23,7 @@ from app.services.llm import (
     Usage,
     untrusted,
 )
+from app.services.qa.graph_context import IMPORT_LANGUAGE, GraphContext
 
 MAX_ANSWER_CHARS = 20_000
 _CITATION = re.compile(r"\[(\d{1,3})\]")
@@ -46,6 +47,14 @@ SYSTEM_PROMPT = (
     "main claims.\n"
     "- If a file list is given, it only shows which files exist. It is not their contents, so do "
     "not describe what an unseen file does beyond what its name suggests, and say so if you do.\n"
+    "- Sources marked import are single import statements found by DevPilot: each shows that one "
+    "file imports another and nothing about what the code does. Use them to say which files "
+    "depend on which, and cite them like any other source.\n"
+    "- A dependency summary, when given, was computed by DevPilot from import statements. You may "
+    "repeat its counts and file names without a citation, but say they come from imports. Imports "
+    "do not show code in other languages, imports built at run time, or code reached some other "
+    "way, so never say a change is safe or that nothing else is affected: say what the imports "
+    "show and what they cannot.\n"
     '- confidence: "high" if the sources directly answer the question, "medium" if they answer '
     'part of it, "low" if you are mostly inferring or the sources lack what is needed.\n\n'
     + UNTRUSTED_CONTENT_NOTICE
@@ -100,14 +109,25 @@ def select_sources(hits: list[Hit], max_chars: int) -> list[Source]:
 DOC_LANGUAGES = frozenset({"markdown", "text"})
 
 
-def source_kind(hit: Hit) -> str:
+def source_kind(hit: Hit) -> Literal["code", "documentation", "import"]:
+    if hit.language == IMPORT_LANGUAGE:
+        return "import"
     return "documentation" if hit.language in DOC_LANGUAGES else "code"
 
 
-def render_user_message(question: str, sources: list[Source], files: list[str]) -> str:
+def render_user_message(
+    question: str, sources: list[Source], files: list[str], dependency_summary: str = ""
+) -> str:
     parts: list[str] = []
     if files:
         parts.append(untrusted("file list", "\n".join(files)))
+    if dependency_summary:
+        parts.append(
+            untrusted(
+                "dependency summary - computed by DevPilot from import statements",
+                dependency_summary,
+            )
+        )
     for s in sources:
         h = s.hit
         label = (
@@ -156,11 +176,19 @@ def answer_question(
     *,
     max_context_chars: int,
     max_output_tokens: int,
+    graph: GraphContext | None = None,
 ) -> Answer:
     sources = select_sources(hits, max_context_chars)
+    if graph is not None:
+        # Import statements are short and come after the code, so they never crowd out the code
+        # that search found; they are numbered like any other source and checked the same way.
+        sources += [Source(len(sources) + i, h) for i, h in enumerate(graph.sources, start=1)]
+    summary = graph.summary if graph is not None else ""
     request = GenerationRequest(
         system=SYSTEM_PROMPT,
-        messages=[Message(role="user", content=render_user_message(question, sources, files))],
+        messages=[
+            Message(role="user", content=render_user_message(question, sources, files, summary))
+        ],
         max_output_tokens=max_output_tokens,
     )
     result = llm.generate_structured(request, AnswerDraft, ctx)

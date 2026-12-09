@@ -35,6 +35,28 @@ The answer also carries a **confidence** (high / medium / low) and, when the cod
 the question, a note saying what is missing. **Low confidence or a "not covered" note usually means the
 relevant code wasn't retrieved**: try a more specific question, choose the repository, or re-index.
 
+## Questions about what depends on what
+
+Search finds code that *looks like* the question. The files that import a function usually share no
+words with "what could break if I change it?", so search misses them. For a question about impact or
+dependencies (it mentions break, affect, depend, import, callers, "used by", "safe to remove", a
+rename, a cycle, and the like) DevPilot also gives the model facts from the dependency graph
+(`docs/INDEXING.md`), for the best-matching Python, JavaScript and TypeScript files:
+
+- **Import statements as sources.** One numbered source per statement, such as "billing/api.py line 1
+  imports billing/charge.py". Each is a real file and line, cited and checked like any other source,
+  and its citation has `kind: "import"`, so the reader can click through to that line. They are added
+  after the code search found, so they never take its place in the context budget.
+- **A short summary computed by DevPilot, not by the model:** how many files import each file directly
+  and how many more are reached through them. The model may repeat its counts and names, and is told to
+  say they come from imports.
+
+The model is also told what imports cannot show: other languages, imports built at run time and code
+reached some other way. It must not say a change is safe or that nothing else is affected.
+
+Other questions are unchanged and cost nothing extra. If the graph cannot be read, the question is
+answered without it. Turn it off with `ASK_USE_DEPENDENCY_GRAPH=false`.
+
 ## Limits you should know about
 
 - It answers from the best-matching pieces of code, not from reading everything. Questions about
@@ -68,6 +90,9 @@ relevant code wasn't retrieved**: try a more specific question, choose the repos
 | `ASK_MAX_CONTEXT_CHARS` | 28000 | budget for those pieces (about 7k tokens) |
 | `ASK_MAX_OUTPUT_TOKENS` | 8192 | answer size, including the model's hidden reasoning |
 | `ASK_RATE_LIMIT_PER_MINUTE` | 10 | per person |
+| `ASK_USE_DEPENDENCY_GRAPH` | true | add import facts to questions about dependencies |
+| `ASK_GRAPH_MAX_FILES` | 3 | best-matching files whose imports are looked up |
+| `ASK_GRAPH_MAX_LINES` | 12 | import statements given to the model, as numbered sources |
 
 ## Troubleshooting
 

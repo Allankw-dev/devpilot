@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     ask_max_context_chars: int = 28_000  # budget for those pieces (about 7k tokens)
     ask_max_output_tokens: int = 8192  # includes the model's hidden reasoning tokens
     ask_rate_limit_per_minute: int = 10  # per user
+    ask_use_dependency_graph: bool = True  # add import facts to questions about dependencies
+    ask_graph_max_files: int = 3  # best-matching files whose imports are looked up
+    ask_graph_max_lines: int = 12  # import statements given to the model, as numbered sources
 
     # Pull request reviews (docs/REVIEWS.md)
     review_max_files: int = 40  # files whose diffs are sent to the model

@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Ask uses the dependency graph for questions about impact and dependencies: import statements become numbered,
+  checked sources (a citation has `kind: "import"` and points at the real line), and a computed summary says how
+  far a change reaches. Turn off with `ASK_USE_DEPENDENCY_GRAPH=false`.
 - A Dependencies tab on the repository page: key figures, the most depended-on files, outside packages, circular
   imports, and a per-file view of what it imports, who imports it and what a change to it could reach, with line
   links to the indexed commit on GitHub.

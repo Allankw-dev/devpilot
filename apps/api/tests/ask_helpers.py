@@ -116,6 +116,7 @@ def make_ask_env(
     gh_client: GitHubClient,
     session_factory: sessionmaker[Session],
     gh_settings: Settings,
+    files: dict[str, str | bytes] | None = None,
     **setting_overrides: Any,
 ) -> AskEnv:
     configured = gh_settings.model_copy(
@@ -125,7 +126,9 @@ def make_ask_env(
             **setting_overrides,
         }
     )
-    base = make_env(client, world, fake_github, gh_client, session_factory, configured, dict(FILES))
+    base = make_env(
+        client, world, fake_github, gh_client, session_factory, configured, dict(files or FILES)
+    )
     assert base.run() == "ready"
     generation = FakeProvider()
     llm = LLMService(

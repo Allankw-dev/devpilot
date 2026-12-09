@@ -4,6 +4,7 @@ import logging
 import uuid
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.llm_http import llm_http_error
@@ -11,10 +12,15 @@ from app.api.v1.indexing import _repo_in_org
 from app.core.config import Settings
 from app.db.models import EMBEDDING_COLUMN_DIMENSIONS
 from app.schemas import AskCitation, AskOut
-from app.services.indexing.retrieval import Retriever, file_list, search_hits
+from app.services.indexing.retrieval import Hit, Retriever, file_list, search_hits
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
-from app.services.qa.answer import answer_question
+from app.services.qa.answer import answer_question, source_kind
+from app.services.qa.graph_context import (
+    GraphContext,
+    build_graph_context,
+    wants_dependency_context,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +76,7 @@ def run_ask(
             "Nothing is indexed to answer from. Index a repository first.",
         )
     files = file_list(db, org_id, repository_id) if repository_id is not None else []
+    graph = _dependency_context(db, settings, question, hits)
 
     try:
         answer = answer_question(
@@ -80,6 +87,7 @@ def run_ask(
             CallContext(feature=FEATURE, org_id=org_id, user_id=user_id),
             max_context_chars=settings.ask_max_context_chars,
             max_output_tokens=settings.ask_max_output_tokens,
+            graph=graph,
         )
     except LLMError as exc:
         logger.warning("Ask failed: %s", exc.code)
@@ -99,6 +107,7 @@ def run_ask(
                 end_line=s.hit.end_line,
                 symbol=s.hit.symbol,
                 score=s.hit.score,
+                kind=source_kind(s.hit),
             )
             for s in answer.citations
         ],
@@ -107,3 +116,22 @@ def run_ask(
         input_tokens=answer.usage.input_tokens,
         output_tokens=answer.usage.output_tokens,
     )
+
+
+def _dependency_context(
+    db: Session, settings: Settings, question: str, hits: list[Hit]
+) -> GraphContext | None:
+    """Import facts for a question about what depends on what. They only add to the answer, so a
+    failure to read them is logged and the question is answered without them."""
+    if not settings.ask_use_dependency_graph or not wants_dependency_context(question):
+        return None
+    try:
+        return build_graph_context(
+            db,
+            hits,
+            max_files=settings.ask_graph_max_files,
+            max_lines=settings.ask_graph_max_lines,
+        )
+    except SQLAlchemyError:
+        logger.warning("Ask: could not read the dependency graph; answering without it")
+        return None
