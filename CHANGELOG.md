@@ -9,6 +9,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Changed files on the review page: **Show changed files** reads the pull request's diff from GitHub and
+  shows each file with old and new line numbers, the review's findings marked on their lines. Nothing is
+  stored; lines that look like credentials are hidden, and very large pull requests are capped with a link
+  to GitHub (`docs/REVIEWS.md`).
 - Follow-up questions on the Assistant page: a new question in a conversation takes the last three questions
   and answers along, so "and where is it tested?" works. They are context only: answers still cite just the code
   found for them, earlier citation numbers become file references, and the code search adds the previous

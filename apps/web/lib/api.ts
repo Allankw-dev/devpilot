@@ -371,7 +371,37 @@ function query(params: Record<string, string | number | undefined>): string {
   return text ? `?${text}` : "";
 }
 
+/** One line of a diff. Removed lines have no new number, added lines no old one. */
+export interface DiffLine {
+  kind: "add" | "del" | "ctx";
+  old_no: number | null;
+  new_no: number | null;
+  text: string;
+}
+
+export interface ChangedFile {
+  path: string;
+  status: string; // added | modified | removed | renamed | copied | changed | unchanged
+  previous_path: string | null;
+  additions: number;
+  deletions: number;
+  patch_available: boolean; // false for binary or very large files: GitHub sends no diff
+  truncated: boolean; // only the first lines are shown
+  omitted: boolean; // not shown: the pull request is too large to show in full
+  hunks: { header: string; lines: DiffLine[] }[];
+}
+
+/** A pull request's changes as GitHub has them now. Read live, never stored. */
+export interface PullRequestFiles {
+  files: ChangedFile[];
+  complete: boolean; // false when the pull request has more files than are listed
+  withheld_lines: number; // hidden because they looked like credentials
+  files_url: string;
+}
+
 export const reviewApi = {
+  files: (token: string, orgId: string, prId: string) =>
+    authed<PullRequestFiles>(`/orgs/${orgId}/pull-requests/${prId}/files`, token),
   list: (token: string, orgId: string, state: "open" | "all", opts: PageOptions = {}) =>
     authed<PullRequestRow[]>(`/orgs/${orgId}/pull-requests${query({ state, ...opts })}`, token),
   pull: (token: string, orgId: string, prId: string) =>

@@ -81,6 +81,32 @@ its result away instead of saving it. Cancelling twice answers 200, cancelling a
 answers 409, and a cancelled review can be started again with **Review**. In the app, **Cancel** appears next to
 "Reviewing…" in the list and on the review page, for members and above.
 
+## Changed files
+
+Below the review, **Show changed files** shows each changed file with its diff. Every open finding
+is marked on the lines it is about: an amber edge on the lines, then the finding's severity and
+title after them. A file with findings opens by itself. Findings about the whole file, or about
+lines outside the diff, are listed at the top of the file.
+
+- **Read live, never stored.** The diff is read from GitHub when you click, through
+  `GET /api/v1/orgs/{org}/pull-requests/{pr}/files`, and cached in your browser for 5 minutes.
+  DevPilot keeps no copy and writes nothing. Everyone in the workspace can see it, viewers
+  included, like the review itself.
+- **Credentials stay hidden.** A line that looks like a credential is replaced before it leaves the
+  server, whether it was added or removed. A private key block is hidden from its first line to its
+  last. A DevPilot member may not have access to the repository on GitHub, so the viewer never
+  shows more than the review is allowed to. The page says how many lines were hidden.
+- **Size limits:**
+  - at most 300 files;
+  - 2,000 lines per file and 15,000 lines in all, with longer files cut and later files left out;
+  - 1,000 characters per line.
+
+  Binary and very large files have no diff (GitHub sends none). Each case is said on the page,
+  with a link to the pull request's files on GitHub.
+- **Line numbers.** Each line shows its old and new line number. Findings use the new ones. If the
+  pull request changed after the review, the page says some findings may point at lines that
+  have moved.
+
 ## Troubleshooting
 
 | You see | Likely cause |

@@ -12,7 +12,9 @@ the earlier, monochrome direction and has not caught up with the palette on this
 1. **No decoration for its own sake.** No gradients, glow, blur, glass or purple. Depth comes from
    hairline borders and one soft 1px shadow under panels.
 2. **Color has jobs.** Cobalt is for actions, links and "you are here". Green, amber and red are for
-   status only (passed, needs a look, failed). Everything else is warm neutral.
+   status only (passed, needs a look, failed). Everything else is warm neutral. One more use: diff
+   lines, faintly tinted green (added) and red (removed) at 10%, always with a `+` or `−` marker so
+   color is never the only signal.
 3. **Lists and tables, not card grids.** A set of key numbers is one bordered strip with hairline
    dividers, not separate cards.
 4. **Three typefaces, each with a job.** Instrument Serif for page titles and landing headlines only.

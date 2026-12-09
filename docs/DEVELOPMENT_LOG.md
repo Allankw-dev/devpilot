@@ -3,6 +3,38 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Changed files and a diff viewer on the review page (2026-12-09)
+
+- **What.** `GET /orgs/{org_id}/pull-requests/{pr_id}/files` (any member, like the review) reads the pull
+  request's files from GitHub (`/pulls/{n}/files`, up to 3 pages). It returns each file with its hunks, and each
+  line with its kind and old and new line numbers. Nothing is stored or written.
+- **Hidden lines and caps.** `app/services/review/files.py` withholds credential-looking lines across the whole
+  file before capping, so a private key block is hidden from first line to last even across hunks; that covers
+  added, removed and context lines. Caps: 2,000 lines per file, 15,000 in all (later files are marked
+  `omitted`) and 1,000 characters per line. Binary files come back with `patch_available: false`.
+- **Shared pieces.** `parse_patch` now also records old line numbers (an extra field with a default, so the
+  review pipeline is unchanged). `app/api/github_http.py` turns GitHub errors into HTTP errors for both this
+  route and issue planning.
+- **Web.** **Show changed files** on the review page loads the diff only when clicked, cached 5 minutes. Each file
+  is a collapsible section, and files with open findings open by themselves. Lines in a finding's range get an
+  amber edge, and the finding follows its last shown line. Findings outside the diff are listed at the top of the
+  file. Everything renders as text. DESIGN.md now allows faint green and red diff tints, always with `+`/`−`.
+- **Tests.**
+  - API: 12 in `test_changed_files.py`:
+    - line numbers;
+    - added, removed and private-key credential lines hidden;
+    - binary and renamed files;
+    - only GitHub reads and no audit entries;
+    - viewers allowed, other organizations 404, unknown pull requests 404;
+    - a suspended installation refused without a GitHub call;
+    - GitHub 404 and 500;
+    - the size caps, long lines, and old line numbers.
+  - Web: 4 in `changed-files.test.tsx`.
+- **Runs.** ruff and mypy clean (181 files); pytest without PostgreSQL 1139 passed, 57 skipped. On PostgreSQL 16 in
+  Docker, the changed-files, review, issue-plan and tenant-isolation tests: 128 passed. Web: lint and typecheck exit
+  0, 334 Vitest tests pass, build compiles.
+- **Not verified.** The page in a browser, and a real pull request on GitHub.
+
 ## Follow-up questions in conversations (2026-12-09)
 
 - **What.** A question asked in a conversation now takes its last `ASK_FOLLOW_UP_TURNS` (3) questions and

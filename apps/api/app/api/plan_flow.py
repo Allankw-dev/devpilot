@@ -13,16 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.ask_flow import citations_out
+from app.api.github_http import github_http_error
 from app.api.llm_http import llm_http_error
 from app.core.config import Settings
 from app.db.models import EMBEDDING_COLUMN_DIMENSIONS, GithubInstallation, Issue, Repository
 from app.schemas import IssuePlanOut, IssuePlanStep
-from app.services.github.client import (
-    GitHubClient,
-    GitHubError,
-    GitHubNotConfigured,
-    GitHubRateLimited,
-)
+from app.services.github.client import GitHubClient, GitHubError
 from app.services.indexing.retrieval import Retriever, file_list, search_hits
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
@@ -55,19 +51,10 @@ def _read_issue(
         data = github.installation_get(
             installation.installation_id, f"/repos/{repo.full_name}/issues/{issue.number}"
         )
-    except GitHubNotConfigured as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    except GitHubRateLimited as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "GitHub is rate limiting us. Try again later."
-        ) from exc
     except GitHubError as exc:
-        if exc.status in (404, 410):
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND,
-                "GitHub no longer shows this issue (it may be deleted, or issues are turned off)",
-            ) from exc
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not reach GitHub") from exc
+        raise github_http_error(
+            exc, "GitHub no longer shows this issue (it may be deleted, or issues are turned off)"
+        ) from exc
     if not isinstance(data, dict):
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "GitHub returned an unexpected answer")
     return data

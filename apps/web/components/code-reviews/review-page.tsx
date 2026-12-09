@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
+import { ChangedFiles } from "@/components/code-reviews/changed-files";
 import { reviewActionLabel } from "@/components/code-reviews/review-list";
 import { PageHeader } from "@/components/page-header";
 import { cancelErrorMessage } from "@/lib/cancel";
@@ -49,6 +50,12 @@ export function ReviewPage({ prId }: { prId: string }) {
     },
   });
   const cancelMessage = cancel.isError ? cancelErrorMessage(cancel.error) : null;
+  // The same query (and cache entry) as the review panel's, so the findings are fetched once.
+  const review = useQuery({
+    queryKey: ["org", orgId, "review", prId],
+    queryFn: async () => reviewApi.get(await accessToken(), orgId, prId),
+    enabled: !!org && !!pr.data?.review,
+  });
 
   const back = (
     <Link href="/code-reviews" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -127,6 +134,12 @@ export function ReviewPage({ prId }: { prId: string }) {
           </p>
         )}
       </Card>
+      <ChangedFiles
+        orgId={orgId}
+        prId={prId}
+        findings={review.data?.findings ?? []}
+        stale={review.data?.stale ?? false}
+      />
     </>
   );
 }

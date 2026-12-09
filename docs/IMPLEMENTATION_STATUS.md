@@ -96,7 +96,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Findings checked against the real diff (invented paths and lines are dropped)
 - [x] Credential scanner on the diff
 - [x] Review pages: pull request list with filters, and a review detail page with findings
-- [ ] Changed-files list and diff viewer on the review page
+- [x] Changed-files list and diff viewer on the review page, read live from GitHub, credential lines hidden,
+      findings marked on their lines
 - [ ] Ruff and Semgrep findings feeding the review
 - [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
 

@@ -22,7 +22,7 @@ const SEVERITY_STYLE: Record<Severity, string> = {
 const RISK_STYLE = { low: "text-success", medium: "text-foreground", high: "text-danger" } as const;
 const NO_LINKS = () => null;
 
-function SeverityBadge({ severity }: { severity: Severity }) {
+export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
     <span className={cn("rounded-sm border px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wide", SEVERITY_STYLE[severity])}>
       {severity}

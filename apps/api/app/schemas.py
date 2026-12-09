@@ -441,6 +441,39 @@ class IssuePlanOut(BaseModel):
 # ---------- pull request reviews ----------
 
 
+class DiffLineOut(BaseModel):
+    kind: Literal["add", "del", "ctx"]
+    old_no: int | None  # None for added lines
+    new_no: int | None  # None for removed lines
+    text: str
+
+
+class DiffHunkOut(BaseModel):
+    header: str  # like "@@ -10,4 +10,6 @@"
+    lines: list[DiffLineOut]
+
+
+class ChangedFileOut(BaseModel):
+    path: str
+    status: str  # added | modified | removed | renamed | copied | changed | unchanged
+    previous_path: str | None
+    additions: int
+    deletions: int
+    patch_available: bool  # False for binary or very large files: GitHub sends no diff
+    truncated: bool  # only the first lines are shown
+    omitted: bool  # not shown: the pull request is too large to show in full
+    hunks: list[DiffHunkOut]
+
+
+class PullRequestFilesOut(BaseModel):
+    """The pull request's changes as GitHub has them now. Read live, never stored."""
+
+    files: list[ChangedFileOut]
+    complete: bool  # False when the pull request has more files than are listed
+    withheld_lines: int  # lines hidden because they looked like credentials
+    files_url: str  # the same changes on GitHub
+
+
 class FindingOut(BaseModel):
     id: uuid.UUID
     file: str
