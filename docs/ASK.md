@@ -31,6 +31,12 @@ works better for overview questions, because DevPilot then also gives the model 
    can't point at something it wasn't given. Real citations are renumbered 1, 2, 3... in order of first
    use, so the answer reads cleanly.
 
+Each citation links to its lines on GitHub **at the commit they were indexed at**, so the link shows
+exactly what the answer quoted even after the branch has moved on. (While a re-index is running, each file
+links to the commit its saved lines came from.) Citations in answers saved before this was recorded, and
+files indexed before it, link to the default branch instead, where the lines may have moved; re-indexing
+fixes the latter. Search results link the same way.
+
 The answer also carries a **confidence** (high / medium / low) and, when the code found doesn't cover
 the question, a note saying what is missing. **Low confidence or a "not covered" note usually means the
 relevant code wasn't retrieved**: try a more specific question, choose the repository, or re-index.

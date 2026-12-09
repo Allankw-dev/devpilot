@@ -94,7 +94,8 @@ def enforce_user_rate(
 
 
 def enforce_org_daily(db: Session, settings: Settings, org_id: uuid.UUID) -> None:
-    """One organization's cap on AI requests (Ask, reviews, CI analyses) per UTC day.
+    """One organization's cap on AI requests (Ask, reviews, CI analyses, issue plans) per UTC
+    day.
     Does nothing when AI_ORG_DAILY_REQUEST_LIMIT is 0."""
     limit = settings.ai_org_daily_request_limit
     if limit <= 0:

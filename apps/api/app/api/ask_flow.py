@@ -21,7 +21,7 @@ from app.services.indexing.retrieval import (
 )
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
-from app.services.qa.answer import answer_question, source_kind
+from app.services.qa.answer import Source, answer_question, source_kind
 from app.services.qa.graph_context import (
     GraphContext,
     build_graph_context,
@@ -99,31 +99,36 @@ def run_ask(
         logger.warning("Ask failed: %s", exc.code)
         raise llm_http_error(exc) from exc
 
-    commits = commit_shas(db, org_id, ((s.hit.repo_id, s.hit.path) for s in answer.citations))
     return AskOut(
         answer=answer.text,
         confidence=answer.confidence,
         missing_context=answer.missing_context,
-        citations=[
-            AskCitation(
-                n=s.n,
-                repository_id=s.hit.repo_id,
-                repository=s.hit.repository,
-                path=s.hit.path,
-                start_line=s.hit.start_line,
-                end_line=s.hit.end_line,
-                symbol=s.hit.symbol,
-                score=s.hit.score,
-                kind=source_kind(s.hit),
-                commit_sha=commits.get((s.hit.repo_id, s.hit.path)),
-            )
-            for s in answer.citations
-        ],
+        citations=citations_out(db, org_id, answer.citations),
         sources_considered=answer.sources_considered,
         model=answer.model,
         input_tokens=answer.usage.input_tokens,
         output_tokens=answer.usage.output_tokens,
     )
+
+
+def citations_out(db: Session, org_id: uuid.UUID, cited: list[Source]) -> list[AskCitation]:
+    """Checked citations as the API returns them, each with the commit its file was indexed at."""
+    commits = commit_shas(db, org_id, ((s.hit.repo_id, s.hit.path) for s in cited))
+    return [
+        AskCitation(
+            n=s.n,
+            repository_id=s.hit.repo_id,
+            repository=s.hit.repository,
+            path=s.hit.path,
+            start_line=s.hit.start_line,
+            end_line=s.hit.end_line,
+            symbol=s.hit.symbol,
+            score=s.hit.score,
+            kind=source_kind(s.hit),
+            commit_sha=commits.get((s.hit.repo_id, s.hit.path)),
+        )
+        for s in cited
+    ]
 
 
 def _dependency_context(

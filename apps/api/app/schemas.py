@@ -412,6 +412,32 @@ class AskOut(BaseModel):
     output_tokens: int
 
 
+class IssuePlanStep(BaseModel):
+    title: str
+    detail: str  # Markdown with [n] citations
+
+
+class IssuePlanOut(BaseModel):
+    """A read-only plan for one issue. Nothing is stored or sent to GitHub."""
+
+    issue_id: uuid.UUID
+    repository: str
+    number: int
+    title: str
+    html_url: str
+    summary: str  # Markdown with [n] citations, like every text field below
+    steps: list[IssuePlanStep]
+    risks: list[str]
+    open_questions: list[str]
+    confidence: str  # high | medium | low
+    citations: list[AskCitation]
+    sources_considered: int
+    withheld_lines: int  # issue lines not sent to the model because they looked like credentials
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
 # ---------- pull request reviews ----------
 
 

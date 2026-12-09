@@ -566,6 +566,26 @@ export const repoApi = {
     authed<CommitRow[]>(`/orgs/${orgId}/repos/${repoId}/commits${query(opts)}`, token),
 };
 
+/** A read-only plan for one issue. Nothing is stored or sent to GitHub. */
+export interface IssuePlan {
+  issue_id: string;
+  repository: string;
+  number: number;
+  title: string;
+  html_url: string;
+  summary: string; // Markdown with [n] citations, like every text below
+  steps: { title: string; detail: string }[];
+  risks: string[];
+  open_questions: string[];
+  confidence: "high" | "medium" | "low";
+  citations: AskCitation[];
+  sources_considered: number;
+  withheld_lines: number; // issue lines not sent to the model because they looked like credentials
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+}
+
 export const issueApi = {
   list: (
     token: string,
@@ -573,6 +593,8 @@ export const issueApi = {
     state: "open" | "closed" | "all",
     opts: PageOptions = {},
   ) => authed<IssueRow[]>(`/orgs/${orgId}/issues${query({ state, ...opts })}`, token),
+  plan: (token: string, orgId: string, issueId: string) =>
+    authed<IssuePlan>(`/orgs/${orgId}/issues/${issueId}/plan`, token, { method: "POST" }),
 };
 
 

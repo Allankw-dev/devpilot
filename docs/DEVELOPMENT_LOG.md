@@ -3,6 +3,76 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Read-only issue planning (2026-12-09)
+
+- **What.** A **Plan** button on each issue in a repository's Issues tab (members and above) calls
+  `POST /orgs/{org_id}/issues/{issue_id}/plan`. That route:
+  - reads the issue's title and description from GitHub (one `GET`);
+  - withholds credential-looking lines (the CI-log check);
+  - searches that repository's indexed code with Ask's limits;
+  - asks the model for a structured plan: summary, steps, risks, open questions and confidence.
+  Nothing is posted to GitHub and nothing is stored; the web app renders the plan as plain text with
+  exact-commit citation links and a **Copy as Markdown** button. `docs/PLANNING.md` explains it.
+- **Citations across fields.** `finalize_citations_in` checks the `[n]` in every part of the plan with one
+  shared numbering, in reading order. `finalize_citations` (Ask) now calls it, unchanged in behaviour.
+  `citations_out` builds the API citations for both features.
+- **Limits.** `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE` (5) and the organization's daily cap are taken before GitHub or
+  the AI is called. Usage is recorded as `issue_plan`. Plans aren't audited, like questions (`docs/AUDIT.md`).
+- **Tests.** API: 16 in `test_issue_plan.py`:
+  - checked and renumbered citations, plus exact-commit links;
+  - the issue reaches the model as untrusted text, with a token withheld;
+  - the search stays in the issue's repository and organization;
+  - the only GitHub call is one `GET`, and nothing is audited;
+  - usage is recorded as `issue_plan`;
+  - viewers get 403 and other organizations 404;
+  - the rate limit hits before GitHub is called;
+  - a deleted issue or turned-off issues give 404; a repository with no index gives 409;
+  - AI errors give a clear status;
+  - the helpers.
+
+  The fake GitHub serves a single issue. Web: 5 tests in `repo-issues.test.tsx`:
+  - no button for viewers;
+  - plan rendering with commit links and text-only model output;
+  - the error message;
+  - the Markdown export.
+- **Runs.** ruff and mypy clean (176 files); pytest without PostgreSQL 1114 passed, 57 skipped. On PostgreSQL 16
+  in Docker, the planning, Ask, tenant-isolation, code-search, repository-page and limits tests: 101 passed,
+  1 skipped (only meaningful without pgvector). Not the whole PostgreSQL suite this time. Web: lint and
+  typecheck exit 0, 328 Vitest tests pass, build compiles.
+- **Not verified.** The Plan button in a browser against a real API, a real model's plan, and a real GitHub issue.
+  The tests use fakes for all three.
+
+## Exact-commit citation links and a thread-safe AI fallback (2026-12-09)
+
+- **Fallback provider.** `FallbackProvider` recorded which provider answered by overwriting its own `name` and
+  `model`. One instance is shared by every request (`get_llm_service` is cached), so overlapping requests, or a
+  failure after an earlier fallback, recorded usage against the wrong provider. It now never changes after
+  construction: `GenerationResult.provider` says who answered, `LLMService` records that, and a call where
+  every provider failed is recorded against the main one. Providers are de-duplicated once, at construction.
+- **Endpoints.** The Groq and OpenRouter URLs, hardcoded twice each in `factory.py`, are now the settings
+  `GROQ_BASE_URL` and `OPENROUTER_BASE_URL` with the same defaults. The factory builds both through one helper
+  and no longer adds the main provider as its own fallback when it is Groq or OpenRouter.
+- **Citation links.** Ask and search linked to `blob/<default branch>/path#L..`, so once the branch moved on a
+  link could show different lines from the ones quoted. Migration 0013 adds `indexed_files.commit_sha`.
+  Indexing stamps each re-embedded file with the commit it was read at, and a finished run stamps every file
+  (they all match that commit then), so links stay right during a re-index too. The backfill fills only
+  repositories whose last run finished (`ready`), because after a failed run some files are newer than the
+  index's commit. `AskCitation` and `SearchHit` carry `commit_sha`; saved conversations keep it. The web link
+  helper uses it when it is a full commit id and falls back to the default branch otherwise (older answers).
+- **Docs:** `docs/AI.md` now documents Groq and OpenRouter as main or fallback providers (it said only gemini or
+  anthropic), what falls back and what does not, and that a fallback receives the same code. `ASK.md` and
+  `INDEXING.md` describe the links.
+- **Tests:** API: fallback (8, 6 new), commit stamping during and after runs, organization-scoped lookup,
+  citations and search with and without a commit, conversations keeping it. Web: `github-links.test.ts` (5) and
+  a message test for commit links. The migration was checked by hand on a scratch PostgreSQL database: upgrade,
+  rows for a finished and a failed repository, downgrade to 0012 (column gone), upgrade (the finished one got
+  its commit, the failed one stayed empty), `alembic check` clean.
+- Runs: ruff and mypy clean (172 files); pytest without PostgreSQL 1098 passed, 57 skipped; web lint and
+  typecheck exit 0, 323 Vitest tests pass, build compiles. PostgreSQL 16 in Docker: 1123 passed, 32
+  skipped (29 Linux-only process limits, 1 symlink test, 2 checks that only apply without pgvector).
+- Not verified: opening a commit link on github.com (links were checked as text), a real Groq or OpenRouter
+  call (fallback was tested with fake providers), CI (Actions blocked by the account's billing lock).
+
 ## Docker images for the API and web app (2026-12-09)
 
 - `apps/api/Dockerfile`: one image for the API (default command), the Celery worker and migrations.

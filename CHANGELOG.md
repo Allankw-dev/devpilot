@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- Issue planning: a **Plan** button on each issue in a repository's Issues tab (members and above). DevPilot reads
+  the issue, finds the related indexed code and shows a plan: summary, steps, risks and open questions, with
+  checked citations that link to the exact indexed lines, and a **Copy as Markdown** button. Read-only: nothing
+  is posted to GitHub or stored. Credential-looking lines of the issue never reach the model. New settings
+  `ISSUE_PLAN_RATE_LIMIT_PER_MINUTE`, `ISSUE_PLAN_MAX_BODY_CHARS`, `ISSUE_PLAN_MAX_OUTPUT_TOKENS`
+  (`docs/PLANNING.md`).
 - Docker images for the API (which also runs the worker and migrations) and the web app, and
   `docker compose --profile app up -d --build --wait` for the whole stack: migrations run first, then the API,
   a worker and the web app. Images run as unprivileged users, the API installs hash-checked runtime
@@ -22,6 +28,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- Ask and search links go to the commit a file was indexed at, not the default branch, so they show the
+  lines that were quoted even after the branch moves on. Applies after migration 0013; older citations and
+  files indexed before it still link to the default branch until the next re-index.
+- With fallback providers configured, AI usage was sometimes recorded against the wrong provider: the shared
+  fallback object stored whichever provider answered last. Each answer now carries the provider that gave it.
+- The Groq and OpenRouter endpoints were hardcoded; they are now `GROQ_BASE_URL` and `OPENROUTER_BASE_URL`
+  (same defaults). With Groq or OpenRouter as the main provider it is no longer also added as its own fallback.
 - The PostgreSQL test suite no longer drops row-level security silently when its test role is still in use in
   another test database, and the route-leak isolation test skips instead of failing when RLS is off.
 - Pull request reviews no longer send credentials on removed or unchanged diff lines to the AI. Only added

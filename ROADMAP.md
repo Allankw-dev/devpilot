@@ -25,7 +25,8 @@ and roles. GitHub access is read-only.
 
 ## Next: more of the product
 
-- Issue and task planning (read-only: produces a plan, changes nothing).
+- Issue planning (done: read-only plans for GitHub issues, citing the code; `docs/PLANNING.md`); next: task
+  history.
 - Test generation, starting with previews you read before anything runs.
 - Documentation generation with preview and approval.
 - Streaming answers with a Stop button, and follow-up questions that use earlier answers.

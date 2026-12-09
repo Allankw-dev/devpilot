@@ -33,7 +33,7 @@ Only things that actually happened are recorded. A refused request (wrong role, 
 duplicate name) leaves no entry, and neither does a review or analysis that is answered from an
 earlier result without doing any work.
 
-Not recorded: asking questions or searching code (the AI usage page covers those), reading anything,
+Not recorded: asking questions, planning issues or searching code (the AI usage page covers those), reading anything,
 and signing in (that happens at Supabase).
 
 ## Guarantees and limits

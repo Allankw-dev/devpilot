@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { issueApi } from "@/lib/api";
+import { IssuePlanView } from "@/components/repositories/issue-plan";
+import { ApiError, issueApi, type Repo } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
 import { useDebounced } from "@/lib/use-debounced";
@@ -17,7 +18,9 @@ import { cn } from "@/lib/utils";
 const PAGE = 30;
 const STATES = ["open", "closed", "all"] as const;
 
-export function RepoIssues({ orgId, repoId }: { orgId: string; repoId: string }) {
+/** The repository's issues. Members and above can ask for a read-only plan of any of them. */
+export function RepoIssues({ orgId, repo, canPlan }: { orgId: string; repo: Repo; canPlan: boolean }) {
+  const repoId = repo.id;
   const [state, setState] = useState<(typeof STATES)[number]>("open");
   const [text, setText] = useState("");
   const q = useDebounced(text);
@@ -29,6 +32,10 @@ export function RepoIssues({ orgId, repoId }: { orgId: string; repoId: string })
     getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined),
   });
   const rows = issues.data?.pages.flat() ?? [];
+  // One plan at a time: a new click replaces the one shown. Nothing is saved, so closing it is final.
+  const plan = useMutation({
+    mutationFn: async (issueId: string) => issueApi.plan(await accessToken(), orgId, issueId),
+  });
 
   return (
     <div>
@@ -76,14 +83,39 @@ export function RepoIssues({ orgId, repoId }: { orgId: string; repoId: string })
           <ul className="divide-y divide-border">
             {rows.map((i) => (
               <li key={i.id} className="px-4 py-2.5 text-sm">
-                <a href={i.html_url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                  {i.title}
-                </a>
-                {i.state === "closed" && <Badge className="ml-2">closed</Badge>}
-                <p className="text-xs text-muted-foreground">
-                  #{i.number} · {i.author ?? "unknown"} · {i.comments} {i.comments === 1 ? "comment" : "comments"} ·{" "}
-                  {ago(i.updated_at)}
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <a href={i.html_url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
+                      {i.title}
+                    </a>
+                    {i.state === "closed" && <Badge className="ml-2">closed</Badge>}
+                    <p className="text-xs text-muted-foreground">
+                      #{i.number} · {i.author ?? "unknown"} · {i.comments} {i.comments === 1 ? "comment" : "comments"} ·{" "}
+                      {ago(i.updated_at)}
+                    </p>
+                  </div>
+                  {canPlan && (
+                    <Button
+                      size="sm"
+                      aria-label={`Plan issue #${i.number}`}
+                      onClick={() => plan.mutate(i.id)}
+                      disabled={plan.isPending}
+                    >
+                      {plan.isPending && plan.variables === i.id ? "Planning…" : "Plan"}
+                    </Button>
+                  )}
+                </div>
+                {plan.variables === i.id && !plan.isIdle && (
+                  <div className="mt-3">
+                    {plan.isPending && <LoadingState>Reading the issue and the code…</LoadingState>}
+                    {plan.isError && (
+                      <ErrorState onRetry={() => plan.mutate(i.id)}>
+                        {plan.error instanceof ApiError ? plan.error.message : "Couldn’t plan this issue."}
+                      </ErrorState>
+                    )}
+                    {plan.isSuccess && <IssuePlanView plan={plan.data} repo={repo} onClose={() => plan.reset()} />}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

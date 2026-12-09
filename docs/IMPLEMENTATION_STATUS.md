@@ -12,7 +12,7 @@ development log maps one to the other.
 | Suite | Result |
 |---|---|
 | API on SQLite | 1071 passed, 27 skipped (the skipped ones need PostgreSQL); run 2026-12-08 on the Ask-impact branch |
-| API on PostgreSQL 16 + pgvector | 1110 passed, 32 skipped (full run 2026-12-09 on the Docker-images branch, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| API on PostgreSQL 16 + pgvector | 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
 | Web (Vitest) | 317 passed in 39 files (run 2026-12-08 on the dependency-graph web branch); lint, typecheck and `npm run build` pass |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -33,8 +33,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Dashboard with real data (counts, activity chart, AI usage chart, recent lists)
 - [x] Routed pages: Dashboard, Repositories, Assistant, Code Search, Code Reviews, CI/CD,
       Analytics, Integrations, Team, Settings
-- [ ] Brief pages with no feature behind them yet, so no page: test generator, issues and
-      planning, documentation, code health
+- [ ] Brief pages with no feature behind them yet, so no page: test generator, documentation, code
+      health (issue planning lives in each repository's Issues tab)
 - [x] The old all-in-one **Workspace** page is retired: its sections live on the pages above, and
       `/orgs/{id}` now redirects to the dashboard
 - [ ] Settings sections from the brief that don't exist yet: notifications, security, API keys,
@@ -107,7 +107,9 @@ Test generation, sandboxed execution and coverage are all still to do.
 
 - [x] CI failure analysis (logs redacted, evidence quotes verified)
 - [x] CI/CD pages: run history with filters, run detail with the AI analysis
-- [ ] Issue planning, documentation generation, task history
+- [x] Issue planning: read-only plans for a GitHub issue from the repository Issues tab, citing the indexed
+      code, nothing posted or stored (`docs/PLANNING.md`)
+- [ ] Documentation generation, task history
 
 ## Brief phase 7: analytics and SaaS: partly done
 

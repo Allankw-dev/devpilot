@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     ask_graph_max_files: int = 3  # best-matching files whose imports are looked up
     ask_graph_max_lines: int = 12  # import statements given to the model, as numbered sources
 
+    # Planning a GitHub issue (docs/PLANNING.md); code search and budgets reuse the ask_ settings
+    issue_plan_rate_limit_per_minute: int = 5  # per user
+    issue_plan_max_body_chars: int = 8000  # of the issue description given to the model
+    issue_plan_max_output_tokens: int = 8192  # includes the model's hidden reasoning tokens
+
     # Pull request reviews (docs/REVIEWS.md)
     review_max_files: int = 40  # files whose diffs are sent to the model
     review_max_diff_chars: int = 60_000  # budget for those diffs (about 15k tokens)

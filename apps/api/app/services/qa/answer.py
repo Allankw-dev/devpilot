@@ -148,6 +148,15 @@ def finalize_citations(answer: str, sources: list[Source]) -> tuple[str, list[So
     - Code like `items[1]` (inline or fenced) is left alone and never counts as a citation.
     Returns the rewritten text and the cited sources with their new numbers.
     """
+    (text,), cited = finalize_citations_in([answer], sources)
+    return text, cited
+
+
+def finalize_citations_in(
+    texts: list[str], sources: list[Source]
+) -> tuple[list[str], list[Source]]:
+    """`finalize_citations` over several texts that share one numbering (for example a plan's
+    summary, steps and risks), in the order given."""
     by_number = {s.n: s for s in sources}
     order: dict[int, int] = {}  # old number -> new number
 
@@ -161,10 +170,13 @@ def finalize_citations(answer: str, sources: list[Source]) -> tuple[str, list[So
 
         return re.sub(r"( ?)\[(\d{1,3})\]", swap, segment)
 
-    parts = re.split(f"({_CODE.pattern})", answer, flags=re.DOTALL)
-    text = "".join(p if i % 2 else rewrite(p) for i, p in enumerate(parts))
+    def rewrite_text(text: str) -> str:
+        parts = re.split(f"({_CODE.pattern})", text, flags=re.DOTALL)
+        return "".join(p if i % 2 else rewrite(p) for i, p in enumerate(parts))
+
+    rewritten = [rewrite_text(t) for t in texts]
     cited = [Source(new, by_number[old].hit) for old, new in order.items()]
-    return text, cited
+    return rewritten, cited
 
 
 def answer_question(
