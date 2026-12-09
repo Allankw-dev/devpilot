@@ -79,7 +79,7 @@ export function CodeSearch({ orgId, repos }: { orgId: string; repos: Repo[] }) {
         <ul className="mt-4 space-y-4">
           {search.data.results.map((hit, i) => {
             const repo = byId.get(hit.repository_id);
-            const link = lineLink(repo, hit.path, hit.start_line, hit.end_line);
+            const link = lineLink(repo, hit.path, hit.start_line, hit.end_line, hit.commit_sha);
             const lines = hit.content.split("\n");
             const preview = lines.slice(0, PREVIEW_LINES).join("\n");
             return (

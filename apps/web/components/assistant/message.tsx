@@ -36,7 +36,7 @@ export function AssistantAnswer({
   const [copied, setCopied] = useState(false);
   const linkFor = (n: number) => {
     const c = message.citations.find((x) => x.n === n);
-    return c ? lineLink(repos.get(c.repository_id), c.path, c.start_line, c.end_line) : null;
+    return c ? lineLink(repos.get(c.repository_id), c.path, c.start_line, c.end_line, c.commit_sha) : null;
   };
 
   return (
@@ -70,7 +70,7 @@ export function AssistantAnswer({
           <h3 className="text-xs font-medium text-muted-foreground">Sources</h3>
           <ul className="mt-2 space-y-1 text-sm">
             {message.citations.map((c) => {
-              const href = lineLink(repos.get(c.repository_id), c.path, c.start_line, c.end_line);
+              const href = lineLink(repos.get(c.repository_id), c.path, c.start_line, c.end_line, c.commit_sha);
               const label = `${c.path}:${c.start_line}-${c.end_line}`;
               return (
                 <li key={c.n}>

@@ -248,6 +248,7 @@ export interface SearchHit {
   score: number;
   content: string;
   also_in: string[]; // other files holding exactly this code
+  commit_sha?: string | null; // the commit these lines were indexed at, for an exact link
 }
 
 export interface AskCitation {
@@ -259,6 +260,7 @@ export interface AskCitation {
   end_line: number;
   symbol: string | null;
   score: number;
+  commit_sha?: string | null; // the commit the cited lines were indexed at; absent in older answers
 }
 
 export interface AskResult {
