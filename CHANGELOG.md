@@ -16,6 +16,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
   tokens, JWTs, and npm, GitLab and Hugging Face tokens.
 - Cancelling an index, review or CI analysis is saved in the same transaction as its audit entry. Before, the
   cancel was committed first, so a failure writing the entry left a cancel with no record.
+- Reading JavaScript and TypeScript imports is about 25 times faster on hostile files (a 280 kB file of
+  `export` keywords: 2.5 s to 0.1 s), with identical results on 784 real files.
+- `mypy` passes on Windows: the plugin runner's POSIX-only calls are behind `sys.platform` checks.
 
 ### Added
 

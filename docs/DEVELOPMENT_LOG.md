@@ -18,8 +18,16 @@ Found by reading the code against `CLAUDE.md`; each fix has a test that failed b
 - `cancel_job` committed before the route wrote its audit entry, breaking the same-transaction rule. It no
   longer commits; the three routes commit the cancel and the entry together. New test: a failing audit write
   leaves the job queued.
-- Verified: see the commit for the ruff, mypy and pytest runs. The PostgreSQL-only tests (locks, row-level
-  security) were not run: no PostgreSQL in this session.
+- Windows checks: `mypy` reported 12 errors in `plugins/host/runners.py` (`resource`, `os.killpg` and
+  `SIGKILL` exist only on POSIX). The code now uses `sys.platform` checks, which mypy understands; behaviour
+  is unchanged. `test_a_hostile_file_of_export_keywords_is_scanned_quickly` failed on this machine (2.2 to
+  2.7 s against its 2 s limit) because the JavaScript import pattern tried `\bfrom\b` at up to 2,000
+  positions per keyword. The scan is now a few bounded searches per keyword that skip stretches already
+  known to hold no quote: 0.1 s for that file. Output is identical to the old scanner on 784 real JS and TS
+  files (2,587 imports from this repo's web app, Next.js and TanStack sources). New test for keywords far
+  from their string.
+- Verified on Windows: ruff and mypy clean; pytest and web results are in the update notes for this
+  change. The PostgreSQL-only tests (locks, row-level security) were not run: no PostgreSQL in this session.
 
 ## Dependencies tab (2026-12-08)
 
