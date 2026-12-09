@@ -15,7 +15,7 @@ from app.api.deps import (
 from app.api.plan_flow import run_issue_plan
 from app.core.config import Settings, get_settings
 from app.db.models import GithubInstallation, Issue, Repository
-from app.schemas import IssueOut, IssuePlanOut
+from app.schemas import SINGLE_LINE, IssueOut, IssuePlanOut
 from app.services.github.client import GitHubClient
 from app.services.indexing.retrieval import Retriever
 from app.services.llm import LLMService
@@ -29,7 +29,7 @@ def list_issues(
     db: DbSession,
     repo_id: uuid.UUID | None = None,
     state: Literal["open", "closed", "all"] = "open",
-    q: Annotated[str | None, Query(max_length=100)] = None,
+    q: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[IssueOut]:

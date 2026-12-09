@@ -30,6 +30,7 @@ class DiffLine:
     kind: LineKind
     new_no: int | None  # line number in the new version; None for removed lines
     text: str
+    old_no: int | None = None  # line number in the old version; None for added lines
 
 
 @dataclass
@@ -56,7 +57,7 @@ def parse_patch(patch: str) -> list[Hunk]:
     """Parse a unified diff body (as GitHub returns per file) into hunks with line numbers."""
     hunks: list[Hunk] = []
     current: Hunk | None = None
-    new_no = 0
+    new_no = old_no = 0
     lines = patch.replace("\r\n", "\n").split("\n")
     if lines and lines[-1] == "":
         lines.pop()  # the newline that ends the patch is a terminator, not a blank line
@@ -65,7 +66,7 @@ def parse_patch(patch: str) -> list[Hunk]:
         if match:
             current = Hunk(header=raw[: raw.find("@@", 2) + 2])
             hunks.append(current)
-            new_no = int(match.group(2))
+            old_no, new_no = int(match.group(1)), int(match.group(2))
             continue
         if current is None or raw.startswith("\\"):  # "\ No newline at end of file"
             continue
@@ -73,10 +74,13 @@ def parse_patch(patch: str) -> list[Hunk]:
             current.lines.append(DiffLine("add", new_no, raw[1:]))
             new_no += 1
         elif raw.startswith("-"):
-            current.lines.append(DiffLine("del", None, raw[1:]))
+            current.lines.append(DiffLine("del", None, raw[1:], old_no))
+            old_no += 1
         else:  # a context line (blank context lines may arrive without their leading space)
-            current.lines.append(DiffLine("ctx", new_no, raw[1:] if raw.startswith(" ") else raw))
+            text = raw[1:] if raw.startswith(" ") else raw
+            current.lines.append(DiffLine("ctx", new_no, text, old_no))
             new_no += 1
+            old_no += 1
     return [h for h in hunks if h.lines]
 
 

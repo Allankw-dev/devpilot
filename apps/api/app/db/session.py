@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import Engine, MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -27,15 +27,23 @@ _system_factory: sessionmaker[Session] | None = None
 _ROLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 
 
+def connect_args(settings: Settings) -> dict[str, int | str]:
+    """Options for every PostgreSQL connection: give up connecting after a few seconds, and let
+    PostgreSQL cancel any single statement that runs longer than the statement timeout."""
+    if not settings.database_url.startswith("postgresql"):
+        return {}
+    args: dict[str, int | str] = {"connect_timeout": settings.db_connect_timeout_seconds}
+    if settings.db_statement_timeout_seconds > 0:
+        args["options"] = f"-c statement_timeout={settings.db_statement_timeout_seconds * 1000}"
+    return args
+
+
 def get_engine() -> Engine:
     global _engine, _session_factory, _system_factory
     if _engine is None:
         settings = get_settings()
-        connect_args: dict[str, int] = {}
-        if settings.database_url.startswith("postgresql"):
-            connect_args["connect_timeout"] = settings.db_connect_timeout_seconds
         _engine = create_engine(
-            settings.database_url, pool_pre_ping=True, connect_args=connect_args
+            settings.database_url, pool_pre_ping=True, connect_args=connect_args(settings)
         )
         if settings.database_role and settings.database_url.startswith("postgresql"):
             _run_as_role(_engine, settings.database_role)

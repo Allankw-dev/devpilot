@@ -65,7 +65,8 @@ Setup steps are in [`docs/AUTH.md`](docs/AUTH.md). After pulling new migrations 
 Repositories, pull requests, issues, commits and CI runs come from a read-only GitHub App.
 Setup, including the webhook tunnel for local testing, is in [`docs/GITHUB.md`](docs/GITHUB.md).
 From a repository's **Issues** tab you can ask for a read-only plan for an issue that cites the code
-([`docs/PLANNING.md`](docs/PLANNING.md)); nothing is posted to GitHub.
+([`docs/PLANNING.md`](docs/PLANNING.md)); nothing is posted to GitHub. The **Files** tab browses the default
+branch and opens files as text, with credential files and lines hidden ([`docs/FILES.md`](docs/FILES.md)).
 
 ## AI
 

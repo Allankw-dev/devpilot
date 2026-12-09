@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx
+from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx, get_github_client
+from app.api.github_http import github_http_error
 from app.core.config import Settings, get_settings
 from app.core.roles import Role, at_least
 from app.db.models import (
@@ -18,16 +19,23 @@ from app.db.models import (
 )
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
+    SINGLE_LINE,
+    ChangedFileOut,
+    DiffHunkOut,
+    DiffLineOut,
     FindingOut,
     FindingUpdate,
+    PullRequestFilesOut,
     PullRequestOut,
     ReviewBriefOut,
     ReviewOut,
     ReviewStart,
 )
 from app.services.audit import record_audit
+from app.services.github.client import GitHubClient, GitHubError
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
+from app.services.review.files import MAX_FILE_PAGES, changed_files
 from app.services.review.pipeline import abort_review, request_review
 from app.services.review.review import SEVERITY_RANK
 
@@ -166,7 +174,7 @@ def list_pull_requests(
     db: DbSession,
     state: Literal["open", "all"] = "open",
     repo_id: uuid.UUID | None = None,
-    q: Annotated[str | None, Query(max_length=100)] = None,
+    q: Annotated[str | None, Query(pattern=SINGLE_LINE, max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[PullRequestOut]:
@@ -196,6 +204,63 @@ def get_pull_request(pr_id: uuid.UUID, ctx: AnyMember, db: DbSession) -> PullReq
     repo = db.get(Repository, pr.repo_id)
     assert repo is not None  # the foreign key guarantees it
     return _pull_request_rows(db, [(pr, repo.full_name)])[0]
+
+
+@router.get("/orgs/{org_id}/pull-requests/{pr_id}/files", response_model=PullRequestFilesOut)
+def get_changed_files(
+    pr_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> PullRequestFilesOut:
+    """The pull request's changed files and their diffs, read from GitHub now (nothing is
+    stored or written). Credential-looking lines are withheld; very large changes are capped."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    repo = db.get(Repository, pr.repo_id)
+    installation = db.get(GithubInstallation, repo.installation_id) if repo else None
+    if repo is None or installation is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pull request not found")
+    if installation.suspended_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The GitHub installation is suspended.")
+    try:
+        raw, complete = github.installation_paginate(
+            installation.installation_id,
+            f"/repos/{repo.full_name}/pulls/{pr.number}/files",
+            max_pages=MAX_FILE_PAGES,
+        )
+    except GitHubError as exc:
+        raise github_http_error(exc, "GitHub no longer shows this pull request") from exc
+    found = changed_files([f for f in raw if isinstance(f, dict)], complete=complete)
+    return PullRequestFilesOut(
+        files=[
+            ChangedFileOut(
+                path=f.path,
+                status=f.status,
+                previous_path=f.previous_path,
+                additions=f.additions,
+                deletions=f.deletions,
+                patch_available=f.patch_available,
+                truncated=f.truncated,
+                omitted=f.omitted,
+                hunks=[
+                    DiffHunkOut(
+                        header=h.header,
+                        lines=[
+                            DiffLineOut(
+                                kind=ln.kind, old_no=ln.old_no, new_no=ln.new_no, text=ln.text
+                            )
+                            for ln in h.lines
+                        ],
+                    )
+                    for h in f.hunks
+                ],
+            )
+            for f in found.files
+        ],
+        complete=found.complete,
+        withheld_lines=found.withheld_lines,
+        files_url=f"{pr.html_url}/files",
+    )
 
 
 @router.get("/orgs/{org_id}/pull-requests/{pr_id}/review", response_model=ReviewOut | None)

@@ -176,6 +176,17 @@ Every port listens on this machine's loopback addresses only (`127.0.0.1` and `:
    `DATABASE_URL` and `REDIS_URL` for them, so leave those in `.env` as they are for running by hand.
    It also sets `CORS_ORIGINS` to the web app's address.
 
+**The database password.** Compose uses `POSTGRES_PASSWORD` from `.env`, or `devpilot` when it isn't
+set. That is fine on a laptop, where the database only listens on this machine. Anywhere else, set a
+long random one (letters, digits, `-` and `_`, so it fits in a URL) **before the first start**, and put
+the same value in `DATABASE_URL` for running by hand. PostgreSQL only reads it when the volume is
+created; to change it on an existing database run the command below, then change `.env` and run
+`docker compose --profile app up -d`:
+
+```powershell
+docker compose exec db psql -U devpilot -d devpilot -c "ALTER USER devpilot PASSWORD 'your-new-password'"
+```
+
 Everyday commands:
 
 | To | Run |
@@ -195,7 +206,8 @@ the API installs only the runtime dependencies, each checked against a hash in
 arguments, because build arguments can be read from an image's history.
 
 **Not covered yet:** HTTPS (put a reverse proxy such as Caddy or nginx in front, and set
-`ENVIRONMENT=production` for HSTS and to switch off the API docs), more than one API container behind a
+`ENVIRONMENT=production` for HSTS and to switch off the API docs; the API then refuses to start while
+any setting is only fit for a laptop, and names which, see `docs/SECURITY.md`), more than one API container behind a
 load balancer (the API keeps no state of its own, but the Compose file publishes one fixed port),
 backups, and monitoring.
 

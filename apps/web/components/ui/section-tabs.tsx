@@ -21,7 +21,7 @@ export function SectionTabs({
   label: string;
 }) {
   return (
-    <nav aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label={label} className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {tabs.map((t) => (
         <Link
           key={t.id}

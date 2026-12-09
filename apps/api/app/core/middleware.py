@@ -11,6 +11,9 @@ Written as plain ASGI middleware (not `BaseHTTPMiddleware`) so streaming respons
   body, because those can hold tokens.
 - An unexpected exception becomes a JSON 500 that names the request id and nothing else. The
   traceback goes to the log, not to the caller.
+
+`BodySizeLimitMiddleware` refuses request bodies over a size limit with a 413, before any route
+reads them, so nobody can tie up the API's memory with a huge upload.
 """
 
 import logging
@@ -46,6 +49,9 @@ def security_headers(path: str, *, hsts: bool) -> dict[str, str]:
         # The API only returns JSON, so nothing it sends should ever load or be framed.
         headers["X-Frame-Options"] = "DENY"
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        # Other sites can't embed API responses as images, scripts and the like. The web app's
+        # own fetch() calls are governed by CORS, not by this header, so they still work.
+        headers["Cross-Origin-Resource-Policy"] = "same-origin"
     if hsts:
         headers["Strict-Transport-Security"] = "max-age=31536000"
     return headers
@@ -119,3 +125,69 @@ class RequestContextMiddleware:
                 },
             )
             REQUEST_ID.reset(token)
+
+
+_NO_BODY_METHODS = {"GET", "HEAD", "OPTIONS", "DELETE"}
+
+
+class BodySizeLimitMiddleware:
+    """Refuse request bodies larger than `max_bytes` (413), or than a larger limit for the paths
+    in `path_limits` (the GitHub webhook). A declared Content-Length is checked before anything is
+    read; a body without one (chunked) is counted as it arrives and buffered, then handed on."""
+
+    def __init__(
+        self, app: ASGIApp, *, max_bytes: int, path_limits: dict[str, int] | None = None
+    ) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+        self.path_limits = path_limits or {}
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in _NO_BODY_METHODS:
+            await self.app(scope, receive, send)
+            return
+
+        limit = self.path_limits.get(scope["path"], self.max_bytes)
+        declared = None
+        for name, value in scope["headers"]:
+            if name == b"content-length":
+                try:
+                    declared = int(value)
+                except ValueError:
+                    await _reply(scope, receive, send, 400, "Invalid Content-Length header")
+                    return
+                break
+        if declared is not None and declared > limit:
+            await _reply(scope, receive, send, 413, "Request body is too large")
+            return
+
+        chunks: list[bytes] = []
+        size = 0
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return  # the client went away; nothing to answer
+            body = message.get("body", b"")
+            size += len(body)
+            if size > limit:
+                await _reply(scope, receive, send, 413, "Request body is too large")
+                return
+            chunks.append(body)
+            more = message.get("more_body", False)
+
+        replayed = False
+        whole = b"".join(chunks)
+
+        async def replay() -> Message:
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": whole, "more_body": False}
+            return await receive()  # after the body: wait for the disconnect as usual
+
+        await self.app(scope, replay, send)
+
+
+async def _reply(scope: Scope, receive: Receive, send: Send, status_code: int, detail: str) -> None:
+    await JSONResponse({"detail": detail}, status_code=status_code)(scope, receive, send)

@@ -1,16 +1,31 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.core.middleware import REQUEST_ID_HEADER, BodySizeLimitMiddleware, RequestContextMiddleware
 from app.version import __version__
+
+logger = logging.getLogger(__name__)
+
+
+class UnsafeSettingsError(RuntimeError):
+    """The API was started in production with settings that are only fit for a laptop."""
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
+    problems = settings.unsafe_settings()
+    if problems and settings.is_production:
+        raise UnsafeSettingsError(
+            "Refusing to start with ENVIRONMENT=production. Fix: " + "; ".join(problems)
+        )
+    for problem in problems:
+        logger.warning("Unsafe setting (allowed outside production): %s", problem)
 
     # The interactive docs are for development; a production API doesn't advertise its routes.
     docs = not settings.is_production
@@ -21,7 +36,14 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
     )
-    # Added first, so it sits inside CORS: error responses and security headers still get CORS
+    # Innermost: a body that is too large is refused before any route reads it, and the refusal
+    # still gets a request id, security headers and CORS headers from the layers around it.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=settings.max_request_body_bytes,
+        path_limits={f"{settings.api_v1_prefix}/webhooks/github": settings.webhook_max_body_bytes},
+    )
+    # Added next, so it sits inside CORS: error responses and security headers still get CORS
     # headers, and the browser can read the request id.
     app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
     app.add_middleware(

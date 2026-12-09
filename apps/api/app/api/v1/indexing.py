@@ -22,6 +22,7 @@ from app.services.audit import record_audit
 from app.services.indexing.pipeline import abort_request, request_index
 from app.services.indexing.retrieval import commit_shas, search_hits
 from app.services.job_control import cancel_job
+from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
 
 logger = logging.getLogger(__name__)
@@ -153,6 +154,7 @@ def search_code(
     ctx: MemberCtx,
     db: DbSession,
     llm: Annotated[LLMService, Depends(get_llm)],
+    settings: Config,
 ) -> SearchOut:
     """Semantic code search over this organization's indexed repositories."""
     if db.get_bind().dialect.name != "postgresql":
@@ -166,6 +168,11 @@ def search_code(
     if body.repository_id is not None:
         _repo_in_org(db, ctx.org.id, body.repository_id)
 
+    # Embedding the query is an AI call: take a usage slot first, as every AI feature does.
+    enforce_user_rate(
+        db, ctx.user.id, "code_search", settings.search_rate_limit_per_minute, what="searches"
+    )
+    enforce_org_daily(db, settings, ctx.org.id)
     try:
         embedded = llm.embed(
             [body.query],

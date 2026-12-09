@@ -1,13 +1,44 @@
+import re
 import uuid
 from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.roles import Role
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+# Characters nobody types on purpose. NUL also makes PostgreSQL refuse the whole statement (a 500).
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# Direction overrides and isolates can make a name display differently from what it is ("trojan
+# source"), for example in the audit log. Names are one line, so line breaks and tabs go too.
+_NAME_UNSAFE = re.compile(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
+
+
+# For query-string filters (?q=, ?path=): one line, no control characters.
+SINGLE_LINE = r"^[^\x00-\x1f\x7f]*$"
+
+
+def _no_control_chars(value: str) -> str:
+    if _CONTROL.search(value):
+        raise ValueError("must not contain control characters")
+    return value
+
+
+def _safe_name(value: str) -> str:
+    if _NAME_UNSAFE.search(value):
+        raise ValueError("must not contain control or text-direction characters")
+    return value
+
+
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=2, max_length=80),
+    AfterValidator(_safe_name),
+]
+# Free text a person types (a question, a search): line breaks and tabs are fine, control
+# characters are not.
+TypedText = AfterValidator(_no_control_chars)
 Email = Annotated[
     str,
     StringConstraints(
@@ -156,6 +187,37 @@ class IndexOut(BaseModel):
     error: str | None
 
 
+class TreeEntryOut(BaseModel):
+    path: str
+    type: Literal["file", "dir", "submodule"]
+    size: int | None
+    secret: bool  # a file that usually holds credentials: listed, never shown
+
+
+class RepoTreeOut(BaseModel):
+    """A repository's files at one ref, read live from GitHub. Never stored."""
+
+    ref: str
+    default_branch: str | None
+    entries: list[TreeEntryOut]
+    truncated: bool  # the repository has more entries than are listed
+
+
+class RepoFileOut(BaseModel):
+    """One file's text, read live from GitHub, with credential-looking lines withheld."""
+
+    path: str
+    ref: str
+    size: int
+    language: str | None
+    content: str | None  # None when the file isn't shown; `not_shown` says why
+    not_shown: Literal["secret_file", "binary", "too_large"] | None
+    withheld_lines: int
+    truncated: bool  # only the first lines are shown
+    lines: int
+    html_url: str  # the same file on GitHub
+
+
 class RepoOut(BaseModel):
     id: uuid.UUID
     full_name: str
@@ -284,7 +346,7 @@ class AiTestOut(BaseModel):
 class SearchRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    query: str = Field(min_length=1, max_length=500)
+    query: Annotated[str, TypedText] = Field(min_length=1, max_length=500)
     repository_id: uuid.UUID | None = None
     limit: int = Field(default=8, ge=1, le=20)
 
@@ -380,7 +442,7 @@ class GraphFileOut(BaseModel):
 class AskRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    question: str = Field(min_length=3, max_length=1000)
+    question: Annotated[str, TypedText] = Field(min_length=3, max_length=1000)
     repository_id: uuid.UUID | None = None
 
 
@@ -439,6 +501,39 @@ class IssuePlanOut(BaseModel):
 
 
 # ---------- pull request reviews ----------
+
+
+class DiffLineOut(BaseModel):
+    kind: Literal["add", "del", "ctx"]
+    old_no: int | None  # None for added lines
+    new_no: int | None  # None for removed lines
+    text: str
+
+
+class DiffHunkOut(BaseModel):
+    header: str  # like "@@ -10,4 +10,6 @@"
+    lines: list[DiffLineOut]
+
+
+class ChangedFileOut(BaseModel):
+    path: str
+    status: str  # added | modified | removed | renamed | copied | changed | unchanged
+    previous_path: str | None
+    additions: int
+    deletions: int
+    patch_available: bool  # False for binary or very large files: GitHub sends no diff
+    truncated: bool  # only the first lines are shown
+    omitted: bool  # not shown: the pull request is too large to show in full
+    hunks: list[DiffHunkOut]
+
+
+class PullRequestFilesOut(BaseModel):
+    """The pull request's changes as GitHub has them now. Read live, never stored."""
+
+    files: list[ChangedFileOut]
+    complete: bool  # False when the pull request has more files than are listed
+    withheld_lines: int  # lines hidden because they looked like credentials
+    files_url: str  # the same changes on GitHub
 
 
 class FindingOut(BaseModel):
@@ -740,7 +835,7 @@ class ConversationDetailOut(ConversationOut):
 class MessageCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    question: str = Field(min_length=3, max_length=1000)
+    question: Annotated[str, TypedText] = Field(min_length=3, max_length=1000)
 
 
 class MessagePairOut(BaseModel):

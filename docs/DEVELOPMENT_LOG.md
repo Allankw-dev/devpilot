@@ -3,6 +3,176 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Security pass (2026-12-09)
+
+An audit of the whole list (secrets, env, exposed files, packages, auth, access, admin routes, rate
+limits, CORS, headers, debug, forms, XSS, database), then fixes for what was missing.
+
+- **Already in place, confirmed:**
+  - Strict token checking: the algorithm is pinned and the expiry, subject, audience and issuer are
+    required.
+  - Every route except the health probes and the webhook needs a signed-in user; workspace routes
+    check membership, and changes need a role.
+  - Webhook signatures are checked over the raw body.
+  - Keys are `SecretStr` and never reach the web app.
+  - Docker ports listen on loopback only, both images run as non-root, and there is no reload or
+    debug mode.
+  - Every query is bound: the two f-string statements use a validated role name and fixed constants.
+  - No passwords are stored, because sign-in is Supabase's.
+  - Untrusted text is rendered as React text.
+  - A secret scan of all 410 tracked files and every commit in the history found only a placeholder
+    in `docs/GITHUB.md`, now reworded.
+- **Gaps fixed:**
+  - Code search and the AI connection test called the provider without taking a usage slot first
+    (a CLAUDE.md rule).
+  - There was no rate limit outside AI.
+  - Request bodies had no size limit.
+  - There was no statement timeout.
+  - A NUL in a search box or `?q=` came back as a 500.
+  - Names accepted text-direction characters.
+  - Nothing stopped a production start with laptop settings.
+  - The CSP was report-only.
+  - Next sent `X-Powered-By`.
+  - Docker's database password couldn't be changed from `.env`.
+  - Dependabot didn't watch the Python packages.
+  - The root `SECURITY.md` was out of date.
+- **Packages.**
+  - `npm audit`: 0 findings before the update. Afterwards it reported one low-severity advisory, in
+    `minimatch` under the ESLint TypeScript parser (dev only), fixed in range by `npm audit fix`; back
+    to 0.
+  - `pip-audit` wasn't run here (downloading the tool was not allowed in this session); it runs on
+    GitHub in `security.yml`.
+  - Updated within majors as listed in `docs/VERSIONS.md`. Removed two unused web packages; the other
+    six that an import scan flagged are peers, types or test config. No unused Python packages.
+- **Re-checked:**
+  - API on SQLite: ruff and mypy clean; pytest 1316 passed, 58 skipped.
+  - API on PostgreSQL (scratch database): pytest 1342 passed, 32 skipped, including the new search-limit test.
+  - Web: lint and typecheck exit 0, 346 Vitest tests, build compiles.
+  - PostgreSQL cancelled a 2-second query under a 1-second timeout.
+  - A real uvicorn server, checked with curl:
+    - 413 for a 2 MB body, both declared and chunked;
+    - the webhook accepted 2 MB, then refused the signature;
+    - 401 without a token;
+    - a preflight from another site got 400, and one from the web app got 200;
+    - the new header was present.
+  - A production `next build`/`next start` in the browser: landing, sign-in, 10 list pages, a
+    repository and a code review, with the CSP enforced and no blocks in the console.
+  - The built browser bundle holds no credential-looking strings and no server-only setting names.
+  - Your current `.env` started in production mode would be refused for two reasons: http origins and
+    the default database password. That is expected on a laptop.
+
+## Drafting-paper redesign (2026-12-09)
+
+- **Direction.** The warm cream page with a serif display had become the most common look of generated
+  design, so DevPilot moves to drafting paper: a cool blue-grey sheet (`#EEF1F4`), graphite ink (`#13171C`) for
+  text and the sidebar, and the same cobalt. The CLAUDE.md rules are unchanged: no purple, gradients, glow or blur;
+  cobalt for actions; green, amber and red for status; serif for page titles only.
+- **Tokens.** `globals.css` has new light, dark (graphite) and sidebar values. Contrast was computed from the CSS
+  itself, including every text pair on every surface and status text on its tint. All pass, and the lowest text
+  pair is 5.16:1. Control borders stay at full `border-strong` (3:1).
+- **Type and details.**
+  - Page titles are 40–44px serif, tracked in; descriptions are 15px, at most 68 characters wide.
+  - Big figures are Plex Sans Light with tabular numerals: on the dashboard, analytics and dependencies.
+  - Tables use tabular numerals; headings balance their lines, and paragraphs avoid a single last word.
+  - Scrollbars are thin and drawn in the theme.
+  - Panels get a crisper hairline shadow. The primary button has an inner bottom edge, outline buttons a
+    1px lift, and ghost buttons a muted text color.
+  - Main content gets more room (32–40px top padding, 32px sides from small screens up).
+- **Fixes found while looking.**
+  - The analytics summary was four separate cards, against rule 3; it is now one strip.
+  - The landing page had an all-caps mono label and 01/02/03 numbers on three features that aren't steps;
+    both are gone.
+  - The repository tabs showed a stray vertical scrollbar (the tab underline's −1px margin); the row now
+    hides vertical overflow.
+  - The landing illustration's fixed colors follow the new palette.
+- **Figma.**
+  - The design file's color variables now hold the new values. The plan allows only one mode per collection:
+    `Color` holds dark and `Color (Light)` holds light.
+  - The three screens' main areas were rebound to the light variables (300 paints), and their sidebars stay
+    ink.
+  - The `Page title` style is Instrument Serif 40/44, and `Figure` is Plex Sans Light 30/36.
+- **Runs.**
+  - Web: lint and typecheck exit 0, 342 Vitest tests pass, build compiles.
+  - API, unchanged: ruff and mypy clean (183 files); pytest 1156 passed, 57 skipped.
+- **Looked at in the app's browser pane with a real workspace:**
+  - the landing and sign-in pages;
+  - the dashboard, in light and dark;
+  - the repositories list;
+  - a repository page.
+
+  To reach the API, Docker's web container was stopped and the dev server ran on 3009, then the container
+  was started again. The Files tab showed "GitHub App ID or private key is not configured" from that
+  machine's API: a configuration gap, not a design problem.
+- **Not looked at:** analytics, assistant, team, code reviews, CI, search, settings and integrations in the
+  new palette; real phone width (the pane was narrower than a phone).
+
+## File browser and code viewer (2026-12-09)
+
+- **What.** `GET /orgs/{org_id}/repos/{repo_id}/tree` and `/file?path=` (members and above, like code search) read
+  the default branch, or one exact commit, from GitHub through the existing read-only Contents permission. Nothing
+  is stored. `ref` must be the default branch or a 40-character SHA, so a request can't name arbitrary refs.
+- **Hidden things.** `is_secret_name` is now shared by the indexer and the viewer. Files named like credential
+  stores are listed (`secret: true`) but never requested from GitHub. In other files, `withhold_secrets` runs over
+  the whole file before the 20,000-line cut, so key blocks are hidden whole. Binary files and files over 500 KB
+  are not shown, and each response says why.
+- **Web.** A **Files** tab on the repository page:
+  - folder listing, folders first;
+  - breadcrumb;
+  - **Go to file** filter over the tree;
+  - file view with line numbers, rendered as text;
+  - notes for hidden lines and cut files;
+  - **Open on GitHub**.
+  The path lives in the URL. Viewers see a note instead, and no request is made.
+- **Tests.**
+  - API: 17 in `test_file_browser.py`, covering:
+    - the tree, with folders, credential files marked, submodules and unsafe paths;
+    - refs: the default branch and an exact commit are allowed, other refs refused;
+    - credential lines and key blocks hidden; credential files never fetched;
+    - binary, very large and long files;
+    - paths with spaces; folders and `..` refused; 404s;
+    - only GitHub reads;
+    - viewers 403, other organizations 404, a suspended installation 409 without a GitHub call;
+    - GitHub 500 becoming 502.
+  - Web: 8 in `repo-files.test.tsx`.
+- **Runs.**
+  - pytest without PostgreSQL: 1156 passed, 57 skipped. That run found two mypy errors in test helpers;
+    both are fixed, mypy is now clean (183 files), and the affected test files pass again.
+  - On PostgreSQL 16 in Docker, the file-browser, changed-files, index-filter and tenant-isolation tests: 166 passed.
+  - Web: lint and typecheck exit 0, 342 Vitest tests pass, build compiles.
+- **Not verified.** The tab in a browser, and a real repository on GitHub.
+
+## Changed files and a diff viewer on the review page (2026-12-09)
+
+- **What.** `GET /orgs/{org_id}/pull-requests/{pr_id}/files` (any member, like the review) reads the pull
+  request's files from GitHub (`/pulls/{n}/files`, up to 3 pages). It returns each file with its hunks, and each
+  line with its kind and old and new line numbers. Nothing is stored or written.
+- **Hidden lines and caps.** `app/services/review/files.py` withholds credential-looking lines across the whole
+  file before capping, so a private key block is hidden from first line to last even across hunks; that covers
+  added, removed and context lines. Caps: 2,000 lines per file, 15,000 in all (later files are marked
+  `omitted`) and 1,000 characters per line. Binary files come back with `patch_available: false`.
+- **Shared pieces.** `parse_patch` now also records old line numbers (an extra field with a default, so the
+  review pipeline is unchanged). `app/api/github_http.py` turns GitHub errors into HTTP errors for both this
+  route and issue planning.
+- **Web.** **Show changed files** on the review page loads the diff only when clicked, cached 5 minutes. Each file
+  is a collapsible section, and files with open findings open by themselves. Lines in a finding's range get an
+  amber edge, and the finding follows its last shown line. Findings outside the diff are listed at the top of the
+  file. Everything renders as text. DESIGN.md now allows faint green and red diff tints, always with `+`/`−`.
+- **Tests.**
+  - API: 12 in `test_changed_files.py`:
+    - line numbers;
+    - added, removed and private-key credential lines hidden;
+    - binary and renamed files;
+    - only GitHub reads and no audit entries;
+    - viewers allowed, other organizations 404, unknown pull requests 404;
+    - a suspended installation refused without a GitHub call;
+    - GitHub 404 and 500;
+    - the size caps, long lines, and old line numbers.
+  - Web: 4 in `changed-files.test.tsx`.
+- **Runs.** ruff and mypy clean (181 files); pytest without PostgreSQL 1139 passed, 57 skipped. On PostgreSQL 16 in
+  Docker, the changed-files, review, issue-plan and tenant-isolation tests: 128 passed. Web: lint and typecheck exit
+  0, 334 Vitest tests pass, build compiles.
+- **Not verified.** The page in a browser, and a real pull request on GitHub.
+
 ## Follow-up questions in conversations (2026-12-09)
 
 - **What.** A question asked in a conversation now takes its last `ASK_FOLLOW_UP_TURNS` (3) questions and

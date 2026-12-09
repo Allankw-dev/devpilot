@@ -1,8 +1,10 @@
 // Security headers for the web app. Plain .mjs because next.config.mjs can't import TypeScript.
 //
-// The Content-Security-Policy is sent as REPORT-ONLY: the browser lists what it would have blocked
-// in the developer console, but blocks nothing yet. It still allows inline scripts (Next.js needs
-// them without a per-request nonce), so even enforced it is a partial defence. See docs/SECURITY.md.
+// The Content-Security-Policy is ENFORCED in production: it was checked page by page in a browser
+// against a production build (docs/SECURITY.md) and blocked nothing the app needs. In development
+// it stays report-only, because dev tooling (hot reload, overlays) changes often and a blocked
+// script would blank the page. It still allows inline scripts (Next.js needs them without a
+// per-request nonce), so it limits where data can go more than it stops injected scripts.
 
 /** @param {string | undefined} url */
 function originOf(url) {
@@ -49,7 +51,13 @@ export function securityHeaders(options) {
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-    { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy(options) },
+    // Another site that opens DevPilot in a window (or that DevPilot opens) gets no handle on it.
+    // Sign-in redirects rather than using a popup, so this doesn't get in its way.
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    {
+      key: options.isProd ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
+      value: contentSecurityPolicy(options),
+    },
   ];
   if (options.isProd) {
     // Production only: HTTPS is not available on localhost, and the dev server is shown in a frame.

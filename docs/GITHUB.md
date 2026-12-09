@@ -42,7 +42,7 @@ GITHUB_APP_ID=123456
 GITHUB_APP_SLUG=devpilot-yourname
 GITHUB_CLIENT_ID=Iv23...
 GITHUB_CLIENT_SECRET=...
-GITHUB_WEBHOOK_SECRET=the-same-random-string-as-step-1
+GITHUB_WEBHOOK_SECRET=<the random string you typed on GitHub>
 GITHUB_APP_PRIVATE_KEY_PATH=C:\Users\Admin\secrets\devpilot-github.pem
 ```
 Restart the API afterwards. It doesn't reload `.env` by itself.
@@ -67,7 +67,8 @@ Anyone who knows a smee URL can read what passes through it, so use it for devel
 ## What it does and doesn't do
 - Read-only: DevPilot can't push, merge, comment or edit anything.
 - Stores titles, states, authors, dates, commit headlines and CI results. It does **not** store
-  issue or PR bodies or file contents. AI features fetch what they need at the time.
+  issue or PR bodies or file contents. AI features and the file viewer fetch what they need at the time
+  (`docs/FILES.md`).
 - Webhooks are accepted only with a valid signature. Redelivered ones are ignored.
 - **Disconnect** removes our copy of the data. To revoke access completely, also uninstall the
   app in GitHub, Settings, Applications.

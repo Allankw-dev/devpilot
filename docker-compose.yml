@@ -20,7 +20,8 @@ x-api: &api
       required: false
   environment:
     # Inside Docker the database and Redis are reached by service name, not localhost.
-    DATABASE_URL: postgresql+psycopg://devpilot:devpilot@db:5432/devpilot
+    # POSTGRES_PASSWORD comes from .env (letters, digits, - and _ only, so it fits in a URL).
+    DATABASE_URL: postgresql+psycopg://devpilot:${POSTGRES_PASSWORD:-devpilot}@db:5432/devpilot
     REDIS_URL: redis://redis:6379/0
     # The browser reaches the web app on WEB_PORT; only that origin may call the API.
     CORS_ORIGINS: http://localhost:${WEB_PORT:-3009},http://127.0.0.1:${WEB_PORT:-3009}
@@ -34,7 +35,8 @@ services:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: devpilot
-      POSTGRES_PASSWORD: devpilot
+      # Only used when the volume is first created; to change it later see docs/SELF_HOSTING.md.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpilot}
       POSTGRES_DB: devpilot
     ports:
       - "127.0.0.1:15433:5432"

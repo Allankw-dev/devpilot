@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, HTTPException, status
+from fastapi import BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -18,6 +18,7 @@ from app.db.tenancy import set_org, set_user
 from app.jobs.dispatch import Jobs
 from app.services.github.client import GitHubClient
 from app.services.indexing.retrieval import Retriever, search_hits
+from app.services.limits import enforce_api_rate
 from app.services.llm.errors import LLMNotConfigured
 from app.services.llm.factory import get_llm_service
 from app.services.llm.service import LLMService
@@ -29,9 +30,11 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 def get_current_user(
+    request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     verifier: Annotated[TokenVerifier, Depends(get_token_verifier)],
     db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> User:
     unauthorized = HTTPException(
         status.HTTP_401_UNAUTHORIZED,
@@ -49,6 +52,8 @@ def get_current_user(
         raise unauthorized from exc
     user = sync_user(db, claims)
     set_user(db, user.id)
+    # Counted per person, after the token checks out: a stranger can't use up someone's budget.
+    enforce_api_rate(db, settings, user.id, request.method)
     return user
 
 

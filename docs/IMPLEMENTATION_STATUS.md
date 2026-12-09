@@ -64,7 +64,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Disconnect and suspended-installation handling
 - [x] Repository pages: searchable, filterable, paged list; detail with overview, commits,
       pull requests and issues
-- [ ] Branch listing, file browser and Monaco code viewer (needs live GitHub reads, to be designed)
+- [x] File browser and code viewer on the default branch, read live from GitHub, credential files and lines hidden
+      (`docs/FILES.md`)
+- [ ] Other branches and syntax highlighting in the viewer
 - [ ] Rate-limit backoff is handled for retries; no dedicated dashboard for it
 
 ## Brief phase 3: AI codebase assistant: partly done
@@ -96,7 +98,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Findings checked against the real diff (invented paths and lines are dropped)
 - [x] Credential scanner on the diff
 - [x] Review pages: pull request list with filters, and a review detail page with findings
-- [ ] Changed-files list and diff viewer on the review page
+- [x] Changed-files list and diff viewer on the review page, read live from GitHub, credential lines hidden,
+      findings marked on their lines
 - [ ] Ruff and Semgrep findings feeding the review
 - [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
 
@@ -135,9 +138,15 @@ Milestones A and B, with tests:
 - [x] API: security headers, request ids, access log without query strings, JSON 500 without details,
       CORS limited to the methods and headers the web app uses, API docs off in production, HSTS in production
 - [x] Web: nosniff, referrer and permissions policies; framing protection and HSTS in production
-- [x] Database connection timeout
-- [ ] Web Content-Security-Policy **enforced** (it is report-only; needs a look at the browser console first)
-- [ ] Checked in a real browser: the CSP console output and the production-mode headers on a deployed site
+- [x] Database connection timeout, and a statement timeout (60 s) on the API's and workers' connections
+- [x] Web Content-Security-Policy enforced in production, after checking a production build page by page
+      in a browser (it stays report-only in development); `Cross-Origin-Opener-Policy`, no `X-Powered-By`
+- [ ] Checked on a deployed site behind HTTPS (HSTS and the production headers were checked on localhost)
+- [x] Request body limit (1 MB; 25 MB for the GitHub webhook), a rate limit on every signed-in request,
+      AI usage slots for code search and the connection test, and a refusal to start in production with
+      unsafe settings (`Settings.unsafe_settings()`)
+- [x] A test that every route is signed-in, membership-checked and role-checked as it should be, and a
+      test that no tracked file holds a credential
 - [x] Atomic AI usage limits for Ask, reviews and CI analyses (per person per minute), tested with real
       concurrent connections on PostgreSQL; optional daily cap per workspace
 - [x] Audit log (member, team, GitHub, indexing, review, CI and AI-connection actions) with an
@@ -147,8 +156,9 @@ Milestones A and B, with tests:
 - [x] Cancel buttons and the `cancelled` status in the web app (repository overview, code reviews, CI/CD; members and above)
 - [ ] Audit log retention and export; audit entries for the rest of the write routes as they appear
 - [ ] Limits for indexing (embedding calls) and a provider-wide concurrency limit
-- [ ] Statement timeouts, rate limits beyond the AI features (later)
-- [ ] Metrics, tracing, queue-depth and worker health, Sentry, dependency scanning in CI
+- [ ] Per-address rate limits (belong in the reverse proxy; see docs/SECURITY.md)
+- [x] Dependency scanning in CI (pip-audit, npm audit) and Dependabot for npm, Python, Actions and Docker
+- [ ] Metrics, tracing, queue-depth and worker health, Sentry
 
 ## Open source and community: partly done
 

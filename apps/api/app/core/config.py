@@ -5,6 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+# Passwords that ship in examples and default images. Fine on a laptop, never on a server.
+_WEAK_DB_PASSWORDS = {"devpilot", "postgres", "password", "changeme", "admin", "secret"}
 
 
 class Settings(BaseSettings):
@@ -46,6 +50,10 @@ class Settings(BaseSettings):
     # superuser, not BYPASSRLS) for row-level security to apply; see docs/SECURITY.md.
     database_role: str | None = None
     db_connect_timeout_seconds: int = 5  # so a database that is down fails fast, not after minutes
+    # A single SQL statement that runs longer than this is cancelled by PostgreSQL, so one slow
+    # query can't hold a connection (and its locks) forever. 0 turns it off. Migrations don't
+    # use it.
+    db_statement_timeout_seconds: int = 60
     redis_url: str = "redis://localhost:6379/0"
 
     # Supabase Auth. SUPABASE_URL is public. Newer projects sign tokens with asymmetric
@@ -110,6 +118,16 @@ class Settings(BaseSettings):
     ci_max_log_chars: int = 40_000  # budget for log text sent to the model, across all jobs
     ci_max_output_tokens: int = 4096  # includes the model's hidden reasoning tokens
     ci_rate_limit_per_minute: int = 5  # per user
+    search_rate_limit_per_minute: int = 20  # per user; each search embeds the query (an AI call)
+    ai_test_rate_limit_per_minute: int = 3  # per user; the admin's "Test connection" button
+
+    # Every signed-in request, per person per minute: reads (GET) and changes (everything else) are
+    # counted apart. They stop a script or a stuck page from hammering the API. 0 turns one off.
+    api_read_rate_limit_per_minute: int = 600
+    api_write_rate_limit_per_minute: int = 120
+    # Largest request body accepted. GitHub sends webhook payloads of up to 25 MB.
+    max_request_body_bytes: int = 1_000_000
+    webhook_max_body_bytes: int = 26_214_400
 
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
@@ -205,6 +223,40 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() in {"production", "prod"}
+
+    def unsafe_settings(self) -> list[str]:
+        """Settings that are fine on a laptop but unsafe on a server. The API refuses to start in
+        production while any remain. Each entry names the setting, never its value."""
+        problems: list[str] = []
+        if any(o.strip() == "*" for o in self.cors_origins):
+            problems.append("CORS_ORIGINS contains '*': list the web app's exact origin instead")
+        if not self.is_production:
+            return problems
+
+        if any(o.strip() != "*" and not o.startswith("https://") for o in self.cors_origins):
+            problems.append("CORS_ORIGINS has an origin that is not https://")
+        if self.log_level.strip().upper() == "DEBUG":
+            problems.append("LOG_LEVEL is DEBUG: use INFO or WARNING in production")
+        if not self.supabase_url or not self.supabase_url.startswith("https://"):
+            problems.append("SUPABASE_URL is missing or not https://")
+        if self.database_url.startswith("postgresql") and not self.database_role:
+            problems.append(
+                "DATABASE_ROLE is not set, so row-level security may be skipped (docs/SECURITY.md)"
+            )
+        try:
+            password = make_url(self.database_url).password
+        except Exception:
+            password = None
+        if self.database_url.startswith("postgresql") and (
+            not password or str(password).lower() in _WEAK_DB_PASSWORDS
+        ):
+            problems.append("DATABASE_URL uses a missing or well-known password")
+        webhook = self.github_webhook_secret
+        if webhook is not None and 0 < len(webhook.get_secret_value()) < 20:
+            problems.append("GITHUB_WEBHOOK_SECRET is shorter than 20 characters")
+        if self.db_statement_timeout_seconds <= 0:
+            problems.append("DB_STATEMENT_TIMEOUT_SECONDS is off")
+        return problems
 
     @property
     def supabase_issuer(self) -> str | None:

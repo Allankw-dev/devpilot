@@ -32,11 +32,11 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | Package | Version |
 |---|---|
 | fastapi | 0.162.2 |
-| uvicorn | 0.54.0 |
-| pydantic / pydantic-settings | 2.14.3 / 2.16.2 |
+| uvicorn | 0.56.0 |
+| pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
 | SQLAlchemy | 2.0.57 |
 | alembic | 1.20.1 |
-| psycopg | 3.3.8 |
+| psycopg | 3.3.10 |
 | redis (client) | 6.4.0 |
 | pgvector (client) | 0.5.1 |
 | PyJWT / cryptography | 2.15.1 / 50.0.2 |
@@ -46,20 +46,26 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | httpx2 (dev: starlette TestClient) | 2.16.0 |
 | celery[redis] | 5.7.0 |
 | celery-types (dev, type stubs) | 0.26.0 |
-| ruff / mypy / pytest | 0.17.4 / 1.20.2 / 8.4.2 |
+| ruff / mypy / pytest | 0.17.6 / 1.20.2 / 8.4.2 |
+
+Updated in December 2026 within the same major versions: uvicorn, pydantic, pydantic-settings,
+psycopg, ruff, certifi, idna, charset-normalizer, PyYAML, google-auth. Not moved, on purpose:
+SQLAlchemy 2.1, redis 8, cryptography 51, mypy 2, pytest 9 and python-dateutil 4 are new major versions
+(capped in `pyproject.toml`), and fastapi, httpx, google-genai and anthropic change often enough between
+minor versions to deserve their own update with the provider tests.
 
 ## Web (apps/web)
 | Package | Version |
 |---|---|
-| next | 16.4.x |
+| next | 16.5.1 |
 | react / react-dom | 19.x |
 | tailwindcss / @tailwindcss/postcss | 4.3.x |
 | tailwind-merge | 3.x |
 | typescript | 5.9.x |
 | @tanstack/react-query | 5.x |
 | zustand | 5.x |
-| @supabase/supabase-js / @supabase/ssr | 2.119.0 / 0.12.7 |
-| eslint / eslint-config-next | 9.x / 16.4.x |
+| @supabase/supabase-js / @supabase/ssr | 2.120.0 / 0.12.7 |
+| eslint / eslint-config-next | 9.x / 16.5.1 |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches
 it. Next 16 renamed `middleware.ts` to `proxy.ts` and dropped `next lint`, so `npm run lint` runs

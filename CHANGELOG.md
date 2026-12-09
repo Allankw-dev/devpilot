@@ -9,6 +9,25 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Security pass** (`docs/SECURITY.md`):
+  - a rate limit on every signed-in request (600 reads and 120 changes per person per minute), and
+    `Retry-After` on every 429;
+  - a request body limit (1 MB; 25 MB for the GitHub webhook);
+  - a 60-second statement timeout on database connections;
+  - a production start-up check that refuses unsafe settings (http origins, `*`, DEBUG logging, a
+    default database password, no `DATABASE_ROLE`, a short webhook secret) and names them;
+  - `Cross-Origin-Resource-Policy` on the API, and `Cross-Origin-Opener-Policy` on the web app;
+  - `POSTGRES_PASSWORD` in `.env` sets the Docker database's password;
+  - Dependabot for the API's Python packages;
+  - tests that every route is guarded, that no tracked file holds a credential, and that untrusted
+    text can't become markup or a `javascript:` link.
+- A **Files** tab on each repository: browse the default branch's folders, find a file by part of its path,
+  and open it as text with line numbers. Read live from GitHub and never stored. Credential files are never
+  read, and credential-looking lines are hidden (`docs/FILES.md`).
+- Changed files on the review page: **Show changed files** reads the pull request's diff from GitHub and
+  shows each file with old and new line numbers, the review's findings marked on their lines. Nothing is
+  stored; lines that look like credentials are hidden, and very large pull requests are capped with a link
+  to GitHub (`docs/REVIEWS.md`).
 - Follow-up questions on the Assistant page: a new question in a conversation takes the last three questions
   and answers along, so "and where is it tested?" works. They are context only: answers still cite just the code
   found for them, earlier citation numbers become file references, and the code search adds the previous
@@ -27,12 +46,30 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- The web app's Content-Security-Policy is now **enforced** in production, after a production build
+  was checked page by page in a browser with no blocks (still report-only in development), and it no
+  longer sends `X-Powered-By`.
+- Code search and the AI connection test now take an AI usage slot first, like every other AI
+  feature; code search also counts toward the daily workspace cap.
+- Updated within the same major versions: Next 16.5.1, supabase-js, TanStack Query, Recharts,
+  Vitest; uvicorn, pydantic, psycopg, ruff and others (`docs/VERSIONS.md`). Removed two unused web
+  packages (`@vitest/coverage-v8`, a direct `postcss`).
+
+- A new look, "drafting paper": a cool blue-grey page with graphite text and an ink sidebar in place of
+  the warm cream; larger serif page titles; light, tabular big figures; crisper panels and buttons. The
+  analytics summary is now one strip like the dashboard's, and the landing page drops an all-caps label
+  and numbering that implied a sequence. Every text pair still meets 4.5:1 (`docs/DESIGN.md`).
+
 - The sign-in page's "Supabase isn't configured" message also says what to do when running in Docker (put the
   settings in the root `.env` and rebuild the web image), not only for the dev server.
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
   network, and Redis has no password.
 
 ### Fixed
+
+- A control character such as NUL in a search box or `?q=` filter reached PostgreSQL and came back as a
+  500; such input is now refused with a 422. Names also refuse text-direction characters, which could
+  make an audit-log entry display as something else.
 
 - Ask and search links go to the commit a file was indexed at, not the default branch, so they show the
   lines that were quoted even after the branch moves on. Applies after migration 0013; older citations and

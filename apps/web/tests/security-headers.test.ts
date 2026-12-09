@@ -31,11 +31,21 @@ describe("securityHeaders", () => {
     expect(header(dev, "Strict-Transport-Security")).toBeUndefined();
   });
 
-  it("sends the policy as report-only, never enforced", () => {
+  it("enforces the policy in production and only reports in development", () => {
+    const prod = securityHeaders({ isProd: true, ...urls });
+    expect(header(prod, "Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(header(prod, "Content-Security-Policy-Report-Only")).toBeUndefined();
+
+    const dev = securityHeaders({ isProd: false, ...urls });
+    expect(header(dev, "Content-Security-Policy-Report-Only")).toBeTruthy();
+    expect(header(dev, "Content-Security-Policy")).toBeUndefined();
+  });
+
+  it("keeps other sites' windows away from the app", () => {
     for (const isProd of [true, false]) {
-      const list = securityHeaders({ isProd, ...urls });
-      expect(header(list, "Content-Security-Policy-Report-Only")).toBeTruthy();
-      expect(header(list, "Content-Security-Policy")).toBeUndefined();
+      expect(header(securityHeaders({ isProd, ...urls }), "Cross-Origin-Opener-Policy")).toBe(
+        "same-origin",
+      );
     }
   });
 });

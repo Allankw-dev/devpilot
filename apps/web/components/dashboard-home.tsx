@@ -34,10 +34,10 @@ const CHART_COLORS = { commits: "hsl(var(--primary))", prs: "hsl(var(--border-st
 // One cell of the summary strip. The strip draws the dividers (see the grid below), so a cell is plain.
 function StatCard({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: string }) {
   return (
-    <div className="bg-card px-4 py-3">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={cn("mt-1.5 text-4xl font-light leading-none tracking-tight tabular-nums", tone)}>{fmt.format(value)}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    <div className="bg-card px-5 py-4">
+      <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>
+      <p className={cn("mt-2.5 text-[2.5rem] font-light leading-none tracking-[-0.02em] tabular-nums", tone)}>{fmt.format(value)}</p>
+      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

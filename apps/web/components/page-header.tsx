@@ -8,12 +8,12 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-4xl font-normal leading-tight tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-[2.5rem] font-normal leading-[1.05] tracking-[-0.012em] sm:text-[2.75rem]">{title}</h1>
+        {description && <p className="mt-2 max-w-[68ch] text-[0.9375rem] leading-6 text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 pb-1">{actions}</div>}
     </div>
   );
 }

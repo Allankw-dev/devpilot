@@ -1,5 +1,6 @@
 """A fake GitHub (REST + OAuth) served through httpx.MockTransport, plus data builders."""
 
+import base64
 import io
 import json
 import re
@@ -7,7 +8,7 @@ import tarfile
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 import httpx2
@@ -423,6 +424,45 @@ class FakeGitHub:
             if job_id not in self.data[full].get("job_logs", {}):
                 return Response(404, json={"message": "Logs expired"})
             return Response(302, headers={"location": f"https://{LOG_HOST}/logs/{job_id}"})
+
+        tr = re.fullmatch(r"/repos/([^/]+/[^/]+)/git/trees/([^/]+)", path)
+        if tr:
+            full, ref = tr.group(1), unquote(tr.group(2))
+            if full not in {r["full_name"] for r in self.repos.get(iid, [])}:
+                return Response(404, json={"message": "Not Found"})
+            d = self.data[full]
+            if ref not in ("main", str(d.get("head_sha", "a" * 40))):
+                return Response(404, json={"message": "Not Found"})
+            files: dict[str, Any] = d.get("files", {})
+            dirs = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
+            tree: list[dict[str, Any]] = [{"path": p, "type": "tree"} for p in sorted(dirs)]
+            tree += [
+                {"path": p, "type": "blob", "size": len(c if isinstance(c, bytes) else c.encode())}
+                for p, c in files.items()
+            ]
+            tree += d.get("extra_tree", [])
+            return Response(200, json={"sha": "t" * 40, "tree": tree, "truncated": bool(d.get("tree_truncated"))})
+
+        cm = re.fullmatch(r"/repos/([^/]+/[^/]+)/contents/(.+)", path)
+        if cm:
+            full, wanted = cm.group(1), unquote(cm.group(2))
+            if full not in {r["full_name"] for r in self.repos.get(iid, [])}:
+                return Response(404, json={"message": "Not Found"})
+            d = self.data[full]
+            if q.get("ref") not in ("main", str(d.get("head_sha", "a" * 40))):
+                return Response(404, json={"message": "No commit found for the ref"})
+            files = d.get("files", {})
+            if wanted in files:
+                content = files[wanted]
+                raw = content if isinstance(content, bytes) else content.encode()
+                if len(raw) > 1_000_000:  # GitHub sends no content over 1 MB
+                    return Response(200, json={"type": "file", "size": len(raw), "encoding": "none", "content": ""})
+                encoded = base64.b64encode(raw).decode()
+                wrapped = "\n".join(encoded[i : i + 60] for i in range(0, len(encoded), 60))
+                return Response(200, json={"type": "file", "size": len(raw), "encoding": "base64", "content": wrapped})
+            if any(p.startswith(wanted + "/") for p in files):
+                return Response(200, json=[{"type": "file", "path": p} for p in files if p.startswith(wanted + "/")])
+            return Response(404, json={"message": "Not Found"})
 
         im = re.fullmatch(r"/repos/([^/]+/[^/]+)/issues/(\d+)", path)
         if im:

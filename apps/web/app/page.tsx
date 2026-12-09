@@ -9,17 +9,14 @@ import { cn } from "@/lib/utils";
 
 const WHAT_IT_DOES = [
   {
-    n: "01",
     title: "Ask your codebase",
     body: "Index a repository, then ask how something works. Every answer cites the files and lines it came from, and those citations are checked against the retrieved code before you see them.",
   },
   {
-    n: "02",
     title: "Review pull requests",
     body: "A review reads the diff and the code around it. Each finding quotes the lines it is about, and a quote that isn’t really in the diff is dropped. You decide what to do with it.",
   },
   {
-    n: "03",
     title: "Understand failed CI",
     body: "When a workflow fails, DevPilot reads the job logs, redacts credentials, and explains what went wrong with the log lines it relied on, checked against the real log.",
   },
@@ -58,8 +55,7 @@ export default function Home() {
 
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-16">
           <div className="rise">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">Open source · Apache-2.0</p>
-            <h1 className="mt-5 font-display text-5xl font-normal leading-[1.04] tracking-tight sm:text-6xl">
+            <h1 className="font-display text-[3.25rem] font-normal leading-[1] tracking-[-0.02em] sm:text-[4rem] lg:text-[4.5rem]">
               Understand your code before you change it.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
@@ -74,6 +70,7 @@ export default function Home() {
                 Read the docs
               </a>
             </div>
+            <p className="mt-6 text-sm text-muted-foreground">Open source under Apache-2.0. It runs on your own machine with Docker Compose.</p>
           </div>
           <HeroArt className="mx-auto w-full max-w-xl" />
         </section>
@@ -84,9 +81,8 @@ export default function Home() {
           <h2 className="font-display text-4xl font-normal tracking-tight">What it does</h2>
           <div className="mt-10 grid gap-10 md:grid-cols-3">
             {WHAT_IT_DOES.map((item) => (
-              <article key={item.n} className="border-t border-border-strong pt-5">
-                <p className="font-mono text-xs text-muted-foreground">{item.n}</p>
-                <h3 className="mt-3 text-lg font-medium">{item.title}</h3>
+              <article key={item.title} className="border-t-2 border-foreground pt-5">
+                <h3 className="text-lg font-medium tracking-[-0.005em]">{item.title}</h3>
                 <p className="mt-2 leading-relaxed text-muted-foreground">{item.body}</p>
               </article>
             ))}

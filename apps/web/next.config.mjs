@@ -5,6 +5,8 @@ const isProd = process.env.NODE_ENV === "production";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Don't announce the framework and version to every visitor (X-Powered-By: Next.js).
+  poweredByHeader: false,
   // The Docker image sets NEXT_OUTPUT=standalone: a self-contained server with only the files it
   // needs. Local `npm run build` / `npm start` are unchanged.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,

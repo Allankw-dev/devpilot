@@ -23,6 +23,7 @@ from app.schemas import (
     AiUsageOut,
 )
 from app.services.audit import record_audit
+from app.services.limits import enforce_user_rate
 from app.services.llm import CallContext, GenerationRequest, LLMService, Message
 from app.services.llm.errors import LLMError
 
@@ -67,9 +68,17 @@ def ai_status(ctx: AnyMember, db: DbSession, settings: Config) -> AiStatusOut:
 
 @router.post("/orgs/{org_id}/ai/test", response_model=AiTestOut)
 def ai_test(
-    ctx: AdminCtx, db: DbSession, llm: Annotated[LLMService, Depends(get_llm)]
+    ctx: AdminCtx,
+    db: DbSession,
+    llm: Annotated[LLMService, Depends(get_llm)],
+    settings: Config,
 ) -> AiTestOut:
     """Sends one tiny prompt to check the API key and model work. Costs a few tokens."""
+    # Not counted against the daily workspace cap, so an admin can still check the connection
+    # on a day the cap has been reached.
+    enforce_user_rate(
+        db, ctx.user.id, "ai_test", settings.ai_test_rate_limit_per_minute, what="connection tests"
+    )
     record_audit(
         db,
         org_id=ctx.org.id,

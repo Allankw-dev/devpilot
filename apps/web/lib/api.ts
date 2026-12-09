@@ -371,7 +371,37 @@ function query(params: Record<string, string | number | undefined>): string {
   return text ? `?${text}` : "";
 }
 
+/** One line of a diff. Removed lines have no new number, added lines no old one. */
+export interface DiffLine {
+  kind: "add" | "del" | "ctx";
+  old_no: number | null;
+  new_no: number | null;
+  text: string;
+}
+
+export interface ChangedFile {
+  path: string;
+  status: string; // added | modified | removed | renamed | copied | changed | unchanged
+  previous_path: string | null;
+  additions: number;
+  deletions: number;
+  patch_available: boolean; // false for binary or very large files: GitHub sends no diff
+  truncated: boolean; // only the first lines are shown
+  omitted: boolean; // not shown: the pull request is too large to show in full
+  hunks: { header: string; lines: DiffLine[] }[];
+}
+
+/** A pull request's changes as GitHub has them now. Read live, never stored. */
+export interface PullRequestFiles {
+  files: ChangedFile[];
+  complete: boolean; // false when the pull request has more files than are listed
+  withheld_lines: number; // hidden because they looked like credentials
+  files_url: string;
+}
+
 export const reviewApi = {
+  files: (token: string, orgId: string, prId: string) =>
+    authed<PullRequestFiles>(`/orgs/${orgId}/pull-requests/${prId}/files`, token),
   list: (token: string, orgId: string, state: "open" | "all", opts: PageOptions = {}) =>
     authed<PullRequestRow[]>(`/orgs/${orgId}/pull-requests${query({ state, ...opts })}`, token),
   pull: (token: string, orgId: string, prId: string) =>
@@ -561,9 +591,42 @@ export interface IssueRow {
   updated_at: string | null;
 }
 
+export interface TreeEntry {
+  path: string;
+  type: "file" | "dir" | "submodule";
+  size: number | null;
+  secret: boolean; // a file that usually holds credentials: listed, never shown
+}
+
+/** A repository's files at one ref, read live from GitHub. Never stored. */
+export interface RepoTree {
+  ref: string;
+  default_branch: string | null;
+  entries: TreeEntry[];
+  truncated: boolean;
+}
+
+/** One file's text, read live from GitHub, with credential-looking lines withheld. */
+export interface RepoFile {
+  path: string;
+  ref: string;
+  size: number;
+  language: string | null;
+  content: string | null; // null when not shown; not_shown says why
+  not_shown: "secret_file" | "binary" | "too_large" | null;
+  withheld_lines: number;
+  truncated: boolean;
+  lines: number;
+  html_url: string;
+}
+
 export const repoApi = {
   commits: (token: string, orgId: string, repoId: string, opts: { limit?: number; offset?: number }) =>
     authed<CommitRow[]>(`/orgs/${orgId}/repos/${repoId}/commits${query(opts)}`, token),
+  tree: (token: string, orgId: string, repoId: string) =>
+    authed<RepoTree>(`/orgs/${orgId}/repos/${repoId}/tree`, token),
+  file: (token: string, orgId: string, repoId: string, path: string) =>
+    authed<RepoFile>(`/orgs/${orgId}/repos/${repoId}/file${query({ path })}`, token),
 };
 
 /** A read-only plan for one issue. Nothing is stored or sent to GitHub. */

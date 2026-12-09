@@ -43,55 +43,57 @@
   }
 }
 
-/* Warm paper by default; the dark theme is warm charcoal. The accent is a single cobalt blue; the
-   green, amber and red are for status only. Contrast was computed (docs/DESIGN.md). */
+/* Drafting paper by default: a cool, faintly blue-grey sheet with graphite ink. The dark theme is
+   graphite. The accent is a single cobalt blue; green, amber and red are for status only.
+   Contrast was computed (docs/DESIGN.md). */
 @layer base {
   :root {
-    --background: 42 31% 94%; /* #F4F1EA */
-    --sidebar: 36 9% 10%; /* #1D1B18 */
-    --card: 45 50% 98%; /* #FDFCF9 */
-    --elevated: 42 25% 90%; /* #ECE8DF */
-    --muted: 42 25% 90%; /* #ECE8DF */
-    --foreground: 36 9% 10%; /* #1D1B18 */
-    --muted-foreground: 41 8% 39%; /* #6B665B */
-    --border: 40 22% 84%; /* #E0DACE */
-    --border-strong: 41 9% 51%; /* #8C8576 */
+    --background: 210 21% 95%; /* #EEF1F4 */
+    --sidebar: 213 19% 9%; /* #13171C */
+    --card: 210 33% 99%; /* #FBFCFD */
+    --elevated: 210 21% 91%; /* #E2E7EC */
+    --muted: 210 21% 91%; /* #E2E7EC */
+    --foreground: 213 19% 9%; /* #13171C */
+    --muted-foreground: 211 11% 38%; /* #56606B */
+    --border: 210 18% 85%; /* #D2D9E0 */
+    --border-strong: 214 10% 52%; /* #778290 */
     --primary: 229 68% 50%; /* #2A4BD7 */
     --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --success: 148 67% 26%; /* #167040 */
-    --warning: 34 87% 31%; /* #94590A */
+    --success: 149 71% 24%; /* #12693C */
+    --warning: 34 90% 28%; /* #8A5207 */
     --danger: 3 71% 41%; /* #B3261E */
-    --chart-3: 43 10% 61%; /* #A59F90 */
+    --chart-3: 211 12% 65%; /* #9AA4AF */
     color-scheme: light;
   }
 
   .dark {
-    --background: 40 8% 8%; /* #151412 */
-    --sidebar: 40 10% 6%; /* #100F0D */
-    --card: 45 7% 11%; /* #1D1C19 */
-    --elevated: 40 8% 14%; /* #272521 */
-    --muted: 40 8% 14%; /* #272521 */
-    --foreground: 44 27% 92%; /* #F0EDE5 */
-    --muted-foreground: 41 10% 61%; /* #A59F92 */
-    --border: 40 9% 19%; /* #34312B */
-    --border-strong: 40 10% 41%; /* #726B5D */
+    --background: 214 20% 7%; /* #0E1115 */
+    --sidebar: 210 25% 5%; /* #090C0F */
+    --card: 210 19% 10%; /* #151A1F */
+    --elevated: 212 18% 14%; /* #1D232A */
+    --muted: 212 18% 14%; /* #1D232A */
+    --foreground: 210 20% 92%; /* #E7EBEF */
+    --muted-foreground: 211 12% 64%; /* #97A2AE */
+    --border: 212 17% 20%; /* #2A323B */
+    --border-strong: 211 11% 45%; /* #66727F */
     --primary: 225 100% 74%; /* #7B9BFF */
     --primary-foreground: 227 47% 10%; /* #0D1224 */
     --success: 149 47% 56%; /* #5BC48E */
     --warning: 37 73% 59%; /* #E3A949 */
     --danger: 4 83% 70%; /* #F27A72 */
-    --chart-3: 40 10% 41%; /* #726B5D */
+    --chart-3: 211 11% 45%; /* #66727F */
     color-scheme: dark;
   }
 
   /* The sidebar is ink in both themes. Everything inside re-themes through these variables. */
   .sidebar-ink {
-    --foreground: 40 27% 91%; /* #EFEBE3 */
-    --muted-foreground: 39 10% 62%; /* #A8A194 */
-    --border: 40 9% 19%; /* #34312B */
-    --muted: 40 8% 15%; /* #2A2824 */
-    --elevated: 40 8% 15%; /* #2A2824 */
-    --card: 36 7% 13%; /* #24221F */
+    --foreground: 210 20% 92%; /* #E7EBEF */
+    --muted-foreground: 211 12% 63%; /* #96A1AD */
+    --border: 212 17% 17%; /* #252C34 */
+    --border-strong: 211 12% 42%; /* #5E6A77 */
+    --muted: 212 18% 14%; /* #1E242B */
+    --elevated: 212 18% 14%; /* #1E242B */
+    --card: 213 17% 12%; /* #1A1F25 */
     --primary: 227 100% 78%; /* #8FA8FF */
     --primary-foreground: 227 47% 10%; /* #0D1224 */
     color: hsl(var(--foreground));
@@ -99,6 +101,36 @@
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "kern", "liga";
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Headings break into even lines; paragraphs avoid a lonely last word. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Figures line up in columns wherever numbers are compared. */
+  table,
+  .figure {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Table headings: small, medium weight, quiet; the rows carry the content. */
+  thead th {
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
+  /* Scrollbars drawn in the theme's own hairline color. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border-strong) / 0.45) transparent;
   }
 
   :focus-visible {
