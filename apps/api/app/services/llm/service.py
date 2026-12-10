@@ -10,6 +10,7 @@ import logging
 import random
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -26,14 +27,22 @@ from app.services.llm.base import (
     ToolSpec,
     Usage,
 )
+from app.services.llm.budget import (
+    Reservation,
+    TokenBudget,
+    estimate_embedding,
+    estimate_generation,
+)
 from app.services.llm.errors import (
     RETRYABLE,
+    LLMBusy,
     LLMError,
     LLMInvalidOutput,
     LLMNotSupported,
     LLMRateLimited,
     LLMToolLoopExceeded,
 )
+from app.services.llm.gate import CallGate
 from app.services.llm.usage import CallContext, NullUsageRecorder, UsageEntry, UsageRecorder
 
 logger = logging.getLogger(__name__)
@@ -72,7 +81,8 @@ class ToolRunResult:
 class _Tally:
     """Counts what one logical operation cost, across retries and follow-up calls."""
 
-    def __init__(self) -> None:
+    def __init__(self, ctx: CallContext) -> None:
+        self.ctx = ctx  # whose AI work this is: the token budget is charged to its organization
         self.usage = Usage()
         self.calls = 0
         self.model = ""
@@ -92,6 +102,8 @@ class LLMService:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         jitter: Callable[[], float] = random.random,
+        budget: TokenBudget | None = None,
+        gate: CallGate | None = None,
     ) -> None:
         self._gen = generation
         self._emb = embedding
@@ -102,6 +114,8 @@ class LLMService:
         self._sleep = sleep
         self._clock = clock
         self._jitter = jitter
+        self.budget = budget  # AI_ORG_DAILY_TOKEN_LIMIT: reserved before each provider call
+        self.gate = gate  # AI_MAX_CONCURRENT_CALLS: each attempt holds a slot while it runs
 
     @property
     def provider_name(self) -> str:
@@ -217,7 +231,13 @@ class LLMService:
                 def embed_batch(batch: Sequence[str] = batch) -> EmbeddingResult:
                     return provider.embed(batch, task=task, timeout=self._timeout)
 
-                part = self._with_retries(tally, embed_batch)
+                reservation = self._reserve(tally, estimate_embedding(batch))
+                try:
+                    part = self._with_retries(tally, embed_batch)
+                except BaseException:
+                    self._release(reservation)
+                    raise
+                self._settle(reservation, part.usage.total)
                 if len(part.vectors) != len(batch):
                     raise LLMInvalidOutput(
                         f"asked for {len(batch)} embeddings but received {len(part.vectors)}"
@@ -237,9 +257,17 @@ class LLMService:
         if request.max_output_tokens is None:
             request = replace(request, max_output_tokens=self._max_output_tokens)
         req = request
-        result = self._with_retries(
-            tally, lambda: self._gen.generate(req, timeout=self._timeout)
+        reservation = self._reserve(
+            tally, estimate_generation(req, req.max_output_tokens or 0)
         )
+        try:
+            result = self._with_retries(
+                tally, lambda: self._gen.generate(req, timeout=self._timeout)
+            )
+        except BaseException:
+            self._release(reservation)
+            raise
+        self._settle(reservation, result.usage.total)
         tally.usage += result.usage
         tally.model = result.model
         tally.provider = result.provider or ""
@@ -249,7 +277,10 @@ class LLMService:
         for attempt in range(self._max_attempts):
             tally.calls += 1
             try:
-                return call()
+                with self._slot():
+                    return call()
+            except LLMBusy:  # it already waited for a slot; the caller decides what's next
+                raise
             except RETRYABLE as exc:
                 if attempt == self._max_attempts - 1:
                     raise
@@ -260,6 +291,20 @@ class LLMService:
                 self._sleep(delay)
         raise AssertionError("unreachable")  # pragma: no cover
 
+    def _slot(self) -> AbstractContextManager[None]:
+        return self.gate.slot() if self.gate else nullcontext()
+
+    def _reserve(self, tally: _Tally, estimate: int) -> Reservation | None:
+        return self.budget.reserve(tally.ctx, estimate) if self.budget else None
+
+    def _settle(self, reservation: Reservation | None, used: int) -> None:
+        if self.budget:
+            self.budget.settle(reservation, used)
+
+    def _release(self, reservation: Reservation | None) -> None:
+        if self.budget:
+            self.budget.release(reservation)
+
     def _backoff(self, attempt: int, exc: LLMError) -> float:
         if isinstance(exc, LLMRateLimited) and exc.retry_after is not None:
             return min(MAX_BACKOFF_SECONDS, max(0.0, exc.retry_after))
@@ -269,7 +314,7 @@ class LLMService:
     def _operation[R](
         self, operation: str, provider: LLMProvider, ctx: CallContext, run: Callable[[_Tally], R]
     ) -> R:
-        tally = _Tally()
+        tally = _Tally(ctx)
         started = self._clock()
         status, error_code = "ok", None
         try:

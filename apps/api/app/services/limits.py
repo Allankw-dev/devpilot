@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete
+from sqlalchemy import case, delete, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
@@ -39,27 +39,28 @@ def try_consume(
     limit: int,
     window_seconds: int,
     *,
+    amount: int = 1,
     now: datetime | None = None,
 ) -> bool:
-    """Take one slot of `key` in the current window. True if there was room, False if the limit
-    is already reached. Safe to call from many requests and many servers at once."""
-    if limit < 1:
+    """Take `amount` slots of `key` in the current window (all or none). True if there was room,
+    False if that would pass the limit. Safe to call from many requests and many servers at once."""
+    if limit < 1 or amount < 1 or amount > limit:
         return False
     bucket = _bucket(now or datetime.now(UTC), window_seconds)
     dialect = bind.dialect.name
     if dialect == "postgresql":
-        pg_stmt = postgresql.insert(RateCounter).values(key=key, window=bucket, count=1)
+        pg_stmt = postgresql.insert(RateCounter).values(key=key, window=bucket, count=amount)
         stmt = pg_stmt.on_conflict_do_update(
             index_elements=[RateCounter.key, RateCounter.window],
-            set_={"count": RateCounter.count + 1},
-            where=RateCounter.count < limit,
+            set_={"count": RateCounter.count + amount},
+            where=RateCounter.count + amount <= limit,
         ).returning(RateCounter.count)
     elif dialect == "sqlite":  # used by the test suite
-        lite_stmt = sqlite.insert(RateCounter).values(key=key, window=bucket, count=1)
+        lite_stmt = sqlite.insert(RateCounter).values(key=key, window=bucket, count=amount)
         stmt = lite_stmt.on_conflict_do_update(
             index_elements=[RateCounter.key, RateCounter.window],
-            set_={"count": RateCounter.count + 1},
-            where=RateCounter.count < limit,
+            set_={"count": RateCounter.count + amount},
+            where=RateCounter.count + amount <= limit,
         ).returning(RateCounter.count)
     else:
         raise NotImplementedError(f"Usage limits need PostgreSQL or SQLite, not {dialect}")
@@ -72,6 +73,23 @@ def try_consume(
             )
         session.commit()
     return taken
+
+
+def adjust(
+    bind: Engine | Connection, key: str, delta: int, window_seconds: int, *, now: datetime
+) -> None:
+    """Add `delta` (may be negative) to `key`'s count in the window that contains `now`, never
+    going below 0. For correcting a reservation once the real amount is known. Does nothing if
+    that window's row is gone (the window ended and a newer one replaced it)."""
+    bucket = _bucket(now, window_seconds)
+    new_count = RateCounter.count + delta
+    with Session(bind=bind) as session:
+        session.execute(
+            update(RateCounter)
+            .where(RateCounter.key == key, RateCounter.window == bucket)
+            .values(count=case((new_count < 0, 0), else_=new_count))
+        )
+        session.commit()
 
 
 def retry_after(window_seconds: int, now: datetime | None = None) -> int:

@@ -9,6 +9,15 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **AI cost controls** (`docs/USAGE.md`), both off until set:
+  - a daily **token budget** per workspace (`AI_ORG_DAILY_TOKEN_LIMIT`), indexing included. Each
+    provider call reserves its estimated tokens atomically before it runs and is corrected to the
+    real count afterwards; a spent budget is a 429 (or a stopped job) that says it resets at
+    midnight UTC;
+  - a **cap on simultaneous AI calls** across every server and worker (`AI_MAX_CONCURRENT_CALLS`,
+    `AI_CALL_WAIT_SECONDS`), held in Redis with leases that expire if a worker dies. A request that
+    finds no free slot in time gets a 503 with `Retry-After`; a job tries again later.
+
 - **Task history** (`docs/TASK_HISTORY.md`): a page listing every issue plan, test draft and docs
   draft that ran in the workspace, with who ran it, on what file or issue, when, how long it took,
   and whether it finished (or the app's message when it failed). Filters for kind, repository,

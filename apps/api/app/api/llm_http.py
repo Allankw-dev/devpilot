@@ -4,6 +4,8 @@ from fastapi import HTTPException, status
 
 from app.services.llm.errors import (
     LLMAuthError,
+    LLMBudgetExhausted,
+    LLMBusy,
     LLMError,
     LLMNotConfigured,
     LLMQuotaExhausted,
@@ -20,8 +22,20 @@ def llm_http_error(exc: LLMError) -> HTTPException:
             status.HTTP_502_BAD_GATEWAY,
             "The AI provider rejected the API key, or the key can't use the configured model.",
         )
+    if isinstance(exc, LLMBudgetExhausted):  # our own budget: say when it resets
+        return HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            exc.user_message(),
+            headers={"Retry-After": str(int(exc.retry_after or 60))},
+        )
     if isinstance(exc, LLMQuotaExhausted):
         return HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, exc.user_message())
+    if isinstance(exc, LLMBusy):  # our own cap on simultaneous calls, not the provider's
+        return HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "DevPilot is handling a lot of AI work right now. Try again in a minute.",
+            headers={"Retry-After": str(int(exc.retry_after or 30))},
+        )
     if isinstance(exc, LLMRateLimited):
         return HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "The AI provider is rate limiting us"

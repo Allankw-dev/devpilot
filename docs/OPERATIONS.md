@@ -67,6 +67,9 @@ One JSON object per line:
 | `DB_CONNECT_TIMEOUT_SECONDS` | `5` | how long a database connection attempt may take |
 | `DATABASE_ROLE` | none | run every database connection as this unprivileged role, so row-level security applies (`/health` shows `row_level_security`) |
 | `AI_ORG_DAILY_REQUEST_LIMIT` | `0` | cap on AI requests (Ask, search, reviews, CI analyses, plans, drafts and starting an index) per workspace per UTC day; 0 is no cap |
+| `AI_ORG_DAILY_TOKEN_LIMIT` | `0` | AI tokens per workspace per UTC day, indexing included; 0 is no budget (`docs/USAGE.md`) |
+| `AI_MAX_CONCURRENT_CALLS` | `0` | AI provider calls running at once across all servers and workers, held in Redis; 0 is no cap |
+| `AI_CALL_WAIT_SECONDS` | `20` | how long a call waits for a free slot before it is refused as busy |
 
 ## Tables that grow
 

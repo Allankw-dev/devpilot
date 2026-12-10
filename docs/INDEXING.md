@@ -119,6 +119,7 @@ A bare name (`legacy`) excludes any folder or file with that name. `docs/generat
 | `INDEX_MAX_RUNTIME_SECONDS` | 1800 | the run pauses and continues automatically |
 | `INDEX_RATE_LIMIT_PER_MINUTE` | 5 | starting another index that minute is refused (429); per person |
 | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) | starting an index counts as one AI request for the workspace that day |
+| `AI_ORG_DAILY_TOKEN_LIMIT` | 0 (no budget) | each embedding batch reserves its tokens; when the workspace's day is spent the run stops with a message, keeping the files already saved |
 
 For a too-big repository, add exclusions rather than raising limits.
 

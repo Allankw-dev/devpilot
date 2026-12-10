@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings, get_settings
 from app.db.session import get_session_factory
 from app.services.llm.base import LLMProvider
+from app.services.llm.budget import TokenBudget
 from app.services.llm.errors import LLMNotConfigured
+from app.services.llm.gate import CallGate, RedisCallGate
 from app.services.llm.service import LLMService
 from app.services.llm.usage import DbUsageRecorder
 
@@ -86,16 +88,38 @@ def build_embedding_provider(settings: Settings) -> LLMProvider | None:
     )
 
 
+def build_call_gate(settings: Settings) -> CallGate | None:
+    """The shared cap on simultaneous AI calls, or None when AI_MAX_CONCURRENT_CALLS is 0."""
+    if settings.ai_max_concurrent_calls <= 0:
+        return None
+    import redis
+
+    client = redis.Redis.from_url(
+        settings.redis_url, socket_connect_timeout=2, socket_timeout=5
+    )
+    return RedisCallGate(
+        client,
+        limit=settings.ai_max_concurrent_calls,
+        wait_seconds=settings.ai_call_wait_seconds,
+        # Longer than one call can take, so a lease only runs out when its holder has died.
+        lease_seconds=settings.llm_timeout_seconds + 30,
+    )
+
+
 def build_llm_service(
     settings: Settings, session_factory: sessionmaker[Session] | None = None
 ) -> LLMService:
+    factory = session_factory or get_session_factory()
+    budget = settings.ai_org_daily_token_limit
     return LLMService(
         build_generation_provider(settings),
         embedding=build_embedding_provider(settings),
-        recorder=DbUsageRecorder(session_factory or get_session_factory()),
+        recorder=DbUsageRecorder(factory),
         timeout_seconds=settings.llm_timeout_seconds,
         max_attempts=settings.llm_max_attempts,
         max_output_tokens=settings.llm_max_output_tokens,
+        budget=TokenBudget(factory, budget) if budget > 0 else None,
+        gate=build_call_gate(settings),
     )
 
 
