@@ -277,6 +277,55 @@ class LlmUsage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+
+TASK_KINDS = ("issue_plan", "test_draft", "doc_draft")
+
+
+class AiTask(Base):
+    """One issue plan, test draft or documentation draft that someone ran: what, on what, by whom,
+    when, and how it went. Never the plan or the draft itself (those are not stored), never code,
+    prompts or replies. `error` is only ever the API's own message for the failure."""
+
+    __tablename__ = "ai_tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('issue_plan', 'test_draft', 'doc_draft')", name="kind_valid"
+        ),
+        CheckConstraint("status IN ('done', 'failed')", name="status_valid"),
+        Index("ix_ai_tasks_org_id_created_at", "org_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    kind: Mapped[str] = mapped_column(String(20))
+    # Kept when the repository is removed, so the history still says where a task ran.
+    repository_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("repositories.id", ondelete="SET NULL")
+    )
+    repository: Mapped[str] = mapped_column(String(200))
+    path: Mapped[str | None] = mapped_column(String(1000))  # drafts
+    issue_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("issues.id", ondelete="SET NULL")
+    )
+    issue_number: Mapped[int | None] = mapped_column(Integer)  # plans
+    status: Mapped[str] = mapped_column(String(10))
+    error: Mapped[str | None] = mapped_column(String(300))
+    confidence: Mapped[str | None] = mapped_column(String(10))
+    items: Mapped[int | None] = mapped_column(Integer)  # plan steps, test cases or doc entries
+    model: Mapped[str | None] = mapped_column(String(100))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
 # ---------- code indexing ----------
 
 # The pgvector column size is fixed by migration 0005. EMBEDDING_DIMENSIONS must match it,

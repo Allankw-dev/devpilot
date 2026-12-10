@@ -23,6 +23,7 @@ from app.services.indexing.retrieval import Retriever, file_list, search_hits
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
 from app.services.planning.plan import IssueText, plan_issue, safe_issue_body, search_text
+from app.services.tasks import TaskTarget, recorded_task
 
 logger = logging.getLogger(__name__)
 
@@ -83,67 +84,83 @@ def run_issue_plan(
     # Take the usage slots before anything that costs: the GitHub read and both AI calls.
     enforce_user_rate(db, user_id, FEATURE, settings.issue_plan_rate_limit_per_minute, what="plans")
     enforce_org_daily(db, settings, org_id)
-
-    data = _read_issue(github, installation, repo, issue)
-    raw_title = data.get("title")
-    raw_body = data.get("body")
-    title = issue.title
-    if isinstance(raw_title, str) and raw_title.strip():
-        title = raw_title.strip()[:300]
-    body, withheld = safe_issue_body(
-        raw_body if isinstance(raw_body, str) else "", settings.issue_plan_max_body_chars
-    )
-    text = IssueText(repository=repo.full_name, number=issue.number, title=title, body=body)
-    ctx = CallContext(feature=FEATURE, org_id=org_id, user_id=user_id)
-
-    try:
-        embedded = llm.embed([search_text(text)], "query", ctx)
-    except LLMError as exc:
-        raise llm_http_error(exc) from exc
-    vector = embedded.vectors[0]
-    if len(vector) != EMBEDDING_COLUMN_DIMENSIONS:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, "The embedding model returned an unexpected vector size"
-        )
-    hits = retrieve(
-        db, org_id, vector, repo.id, settings.ask_top_k, settings.ask_max_chunks_per_file
-    )
-    if not hits:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"{repo.full_name} isn't indexed yet. Index it first, then plan this issue.",
-        )
-
-    try:
-        plan = plan_issue(
-            llm,
-            text,
-            hits,
-            file_list(db, org_id, repo.id),
-            ctx,
-            max_context_chars=settings.ask_max_context_chars,
-            max_output_tokens=settings.issue_plan_max_output_tokens,
-            withheld_lines=withheld,
-        )
-    except LLMError as exc:
-        logger.warning("Issue plan failed: %s", exc.code)
-        raise llm_http_error(exc) from exc
-
-    return IssuePlanOut(
-        issue_id=issue.id,
+    target = TaskTarget(
+        kind="issue_plan",
+        repository_id=repo.id,
         repository=repo.full_name,
-        number=issue.number,
-        title=title,
-        html_url=issue.html_url,
-        summary=plan.summary,
-        steps=[IssuePlanStep(title=s.title, detail=s.detail) for s in plan.steps],
-        risks=plan.risks,
-        open_questions=plan.open_questions,
-        confidence=plan.confidence,
-        citations=citations_out(db, org_id, plan.citations),
-        sources_considered=plan.sources_considered,
-        withheld_lines=plan.withheld_lines,
-        model=plan.model,
-        input_tokens=plan.usage.input_tokens,
-        output_tokens=plan.usage.output_tokens,
+        issue_id=issue.id,
+        issue_number=issue.number,
     )
+    with recorded_task(db, org_id=org_id, user_id=user_id, target=target) as task:
+        data = _read_issue(github, installation, repo, issue)
+        raw_title = data.get("title")
+        raw_body = data.get("body")
+        title = issue.title
+        if isinstance(raw_title, str) and raw_title.strip():
+            title = raw_title.strip()[:300]
+        body, withheld = safe_issue_body(
+            raw_body if isinstance(raw_body, str) else "", settings.issue_plan_max_body_chars
+        )
+        text = IssueText(repository=repo.full_name, number=issue.number, title=title, body=body)
+        ctx = CallContext(feature=FEATURE, org_id=org_id, user_id=user_id)
+
+        try:
+            embedded = llm.embed([search_text(text)], "query", ctx)
+        except LLMError as exc:
+            raise llm_http_error(exc) from exc
+        vector = embedded.vectors[0]
+        if len(vector) != EMBEDDING_COLUMN_DIMENSIONS:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                "The embedding model returned an unexpected vector size",
+            )
+        hits = retrieve(
+            db, org_id, vector, repo.id, settings.ask_top_k, settings.ask_max_chunks_per_file
+        )
+        if not hits:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"{repo.full_name} isn't indexed yet. Index it first, then plan this issue.",
+            )
+
+        try:
+            plan = plan_issue(
+                llm,
+                text,
+                hits,
+                file_list(db, org_id, repo.id),
+                ctx,
+                max_context_chars=settings.ask_max_context_chars,
+                max_output_tokens=settings.issue_plan_max_output_tokens,
+                withheld_lines=withheld,
+            )
+        except LLMError as exc:
+            logger.warning("Issue plan failed: %s", exc.code)
+            raise llm_http_error(exc) from exc
+
+        out = IssuePlanOut(
+            issue_id=issue.id,
+            repository=repo.full_name,
+            number=issue.number,
+            title=title,
+            html_url=issue.html_url,
+            summary=plan.summary,
+            steps=[IssuePlanStep(title=s.title, detail=s.detail) for s in plan.steps],
+            risks=plan.risks,
+            open_questions=plan.open_questions,
+            confidence=plan.confidence,
+            citations=citations_out(db, org_id, plan.citations),
+            sources_considered=plan.sources_considered,
+            withheld_lines=plan.withheld_lines,
+            model=plan.model,
+            input_tokens=plan.usage.input_tokens,
+            output_tokens=plan.usage.output_tokens,
+        )
+        task.finish(
+            model=out.model,
+            input_tokens=out.input_tokens,
+            output_tokens=out.output_tokens,
+            confidence=out.confidence,
+            items=len(out.steps),
+        )
+    return out

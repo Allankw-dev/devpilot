@@ -105,6 +105,39 @@ class AuditLogOut(BaseModel):
     created_at: datetime
 
 
+TaskKind = Literal["issue_plan", "test_draft", "doc_draft"]
+
+
+class TaskOut(BaseModel):
+    """One plan or draft that ran. Never the plan or draft itself."""
+
+    id: uuid.UUID
+    kind: TaskKind
+    status: Literal["done", "failed"]
+    error: str | None  # the API's own message, when it failed
+    repository_id: uuid.UUID | None  # None once the repository was removed
+    repository: str
+    path: str | None  # drafts
+    issue_id: uuid.UUID | None  # plans; None once the issue was removed
+    issue_number: int | None
+    issue_title: str | None  # the issue's current title, when it still exists
+    user_id: uuid.UUID | None
+    user_name: str | None
+    user_email: str | None
+    confidence: str | None
+    items: int | None  # plan steps, test cases or doc entries
+    model: str | None
+    input_tokens: int
+    output_tokens: int
+    duration_ms: int
+    created_at: datetime
+
+
+class TaskPage(BaseModel):
+    items: list[TaskOut]
+    next_before: uuid.UUID | None  # pass as `before` to get the next, older page
+
+
 class AuditLogPage(BaseModel):
     items: list[AuditLogOut]
     next_before: uuid.UUID | None  # pass as `before` to get the next, older page

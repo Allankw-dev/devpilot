@@ -18,6 +18,7 @@ from app.api.v1 import (
     orgs,
     repos,
     reviews,
+    tasks,
     teams,
     testgen,
     webhooks,
@@ -41,6 +42,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(issues.router)
 api_router.include_router(testgen.router)
 api_router.include_router(docgen.router)
+api_router.include_router(tasks.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(repos.router)
 api_router.include_router(webhooks.router)

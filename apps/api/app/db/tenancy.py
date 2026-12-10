@@ -55,6 +55,7 @@ _DIRECT: dict[str, str] = {
     "llm_usage": f"org_id = {_ORG}",
     "conversations": f"org_id = {_ORG}",
     "audit_logs": f"org_id = {_ORG}",
+    "ai_tasks": f"org_id = {_ORG}",
     # A person sees the memberships of the organization they work inside, and always their own.
     "memberships": f"org_id = {_ORG} OR user_id = {_USER}",
     # The GitHub connect flow starts from the user, before an organization is chosen.

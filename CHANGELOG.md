@@ -9,6 +9,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Task history** (`docs/TASK_HISTORY.md`): a page listing every issue plan, test draft and docs
+  draft that ran in the workspace, with who ran it, on what file or issue, when, how long it took,
+  and whether it finished (or the app's message when it failed). Filters for kind, repository,
+  your own and failed tasks. Never holds the plans or drafts. New table `ai_tasks` (migration 0014),
+  protected by row-level security.
 - **Documentation drafts** (`docs/DOC_GENERATION.md`): a **Draft docs** button in the file viewer
   drafts an overview and doc comments for a source file in its language's style, citing its lines.
   Never stored, nothing written to GitHub. The server finds each name's line in the file itself,

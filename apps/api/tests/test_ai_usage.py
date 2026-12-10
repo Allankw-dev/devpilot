@@ -143,7 +143,10 @@ def test_a_spent_quota_is_reported_with_when_it_last_happened(
         )  # fmt: skip
     data = usage(client, world)
     hit = datetime.fromisoformat(data["quota_hit_at"])
-    assert hit.tzinfo is not None and abs((NOW - timedelta(hours=2)) - hit) < timedelta(minutes=2)
+    # Compare with the clock now, not NOW (set when the file was loaded): rows above are stamped
+    # with the time they were added, and a long suite can start this test minutes after loading.
+    expected = datetime.now(UTC) - timedelta(hours=2)
+    assert hit.tzinfo is not None and abs(expected - hit) < timedelta(minutes=2)
     assert data["errors_by_code"] == [{"code": "quota_exhausted", "count": 2}]
 
 

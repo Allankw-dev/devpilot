@@ -772,6 +772,59 @@ export const auditApi = {
 };
 
 
+// ---------- task history: plans and drafts that ran (never their text) ----------
+
+export type TaskKind = "issue_plan" | "test_draft" | "doc_draft";
+
+export interface Task {
+  id: string;
+  kind: TaskKind;
+  status: "done" | "failed";
+  error: string | null; // the API's own message, when it failed
+  repository_id: string | null; // null once the repository was removed
+  repository: string;
+  path: string | null; // drafts
+  issue_id: string | null; // plans
+  issue_number: number | null;
+  issue_title: string | null;
+  user_id: string | null;
+  user_name: string | null;
+  user_email: string | null;
+  confidence: string | null;
+  items: number | null; // plan steps, test cases or doc entries
+  model: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface TaskPage {
+  items: Task[];
+  next_before: string | null;
+}
+
+export interface TaskFilters {
+  kind?: TaskKind;
+  repositoryId?: string;
+  mine?: boolean;
+  failed?: boolean;
+  before?: string;
+}
+
+export const taskApi = {
+  list: (token: string, orgId: string, f: TaskFilters = {}) => {
+    const params = new URLSearchParams();
+    if (f.kind) params.set("kind", f.kind);
+    if (f.repositoryId) params.set("repository_id", f.repositoryId);
+    if (f.mine) params.set("mine", "true");
+    if (f.failed) params.set("failed", "true");
+    if (f.before) params.set("before", f.before);
+    const qs = params.toString();
+    return authed<TaskPage>(`/orgs/${orgId}/tasks${qs ? `?${qs}` : ""}`, token);
+  },
+};
+
 // ---------- assistant conversations ----------
 
 export interface Conversation {
