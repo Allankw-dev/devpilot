@@ -49,6 +49,9 @@ commit SHA, so a request can't name arbitrary refs.
 
 GitHub errors: rate limiting answers 429, a missing file or ref 404, and other failures 502.
 
+On a source file, **Draft tests** asks the AI for a test file to read ([`TEST_GENERATION.md`](TEST_GENERATION.md)),
+and **Draft docs** for an overview and doc comments ([`DOC_GENERATION.md`](DOC_GENERATION.md)).
+
 ## Not yet
 
 - Other branches, and syntax highlighting.
