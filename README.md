@@ -68,7 +68,8 @@ From a repository's **Issues** tab you can ask for a read-only plan for an issue
 ([`docs/PLANNING.md`](docs/PLANNING.md)); nothing is posted to GitHub. The **Files** tab browses the default
 branch and opens files as text, with credential files and lines hidden ([`docs/FILES.md`](docs/FILES.md)).
 On a source file, **Draft tests** proposes a test file for you to read and run yourself; DevPilot never
-runs or stores it ([`docs/TEST_GENERATION.md`](docs/TEST_GENERATION.md)).
+runs or stores it ([`docs/TEST_GENERATION.md`](docs/TEST_GENERATION.md)). **Draft docs** proposes an overview and
+doc comments in the file's own style, for you to paste ([`docs/DOC_GENERATION.md`](docs/DOC_GENERATION.md)).
 
 ## AI
 

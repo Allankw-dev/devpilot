@@ -3,6 +3,29 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Documentation drafts (2026-12-10)
+
+The first part of documentation generation: drafts you read and paste, never stored.
+
+- `app/services/docgen/draft.py` builds and checks the draft; `app/api/docgen_flow.py`;
+  `POST /orgs/{org_id}/repos/{repo_id}/doc-draft` (members). Test files are accepted.
+- Shared with test drafts now: `app/services/source_context.py` (the file in numbered pieces,
+  related code, test paths) and `app/api/file_flow.py` (repository lookup, path and language
+  checks, the live read, related code search). Test drafts behave as before; their 45 tests pass
+  unchanged.
+- The server finds each name's line itself. Two mistakes caught by trying it before the tests: a
+  call on a `def` line (`def other(x): return parse(x)`) counted as defining `parse`, and a bare
+  `parse` matched a method before the top-level function. Both fixed and tested.
+- Every comment must be only a comment in the file's language; Python docstrings are parsed with
+  `ast`, never run.
+- Web: a **Draft docs** button next to **Draft tests**, one draft shown at a time;
+  `components/repositories/doc-draft.tsx`, `lib/doc-draft.ts`. Line numbers link into the viewer.
+- Runs: API on SQLite 1407 passed, 58 skipped; on PostgreSQL 1433 passed, 32 skipped; ruff and mypy
+  clean. Web 363 tests pass; lint, type-check and build clean. A real draft in the browser for
+  `apps/web/lib/github-links.ts` (TypeScript): a JSDoc comment that passed the check, `lineLink` found
+  at line 12, and the line link jumped there.
+- Open: a folder or README draft; telling apart names that already have a doc comment.
+
 ## Test drafts (2026-12-10)
 
 The first part of brief phase 5: drafts you read, never runs.

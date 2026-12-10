@@ -49,8 +49,10 @@ DASH_COMMENTS = frozenset({"lua"})
 # Words that start a definition in the common languages, before the name.
 _DEFINES = (
     r"def|class|function|func|fn|const|let|var|val|fun|interface|type|struct|enum|trait|impl"
-    r"|object|module|record|namespace|static|public|private|protected|internal|export|async"
+    r"|object|module|record|namespace|static|public|private|protected|internal|export|async|pub"
 )
+_DEF_WORD = re.compile(rf"\b(?:{_DEFINES})\b")
+_GO_RECEIVER = re.compile(r"^(\s*func\s*)\([^)]*\)\s*")
 
 SYSTEM_PROMPT = (
     "You are DevPilot, a careful senior engineer. You draft documentation for ONE source file, "
@@ -137,7 +139,7 @@ def locate(name: str, content: str) -> int | None:
     lines = content.split("\n")
     start = 0
     for i, part in enumerate(parts):
-        found = _find(part, lines, start)
+        found = _find(part, lines, start, prefer_top=i == 0)
         if found is None:
             return None
         if i < len(parts) - 1:
@@ -147,15 +149,33 @@ def locate(name: str, content: str) -> int | None:
     return None
 
 
-def _find(part: str, lines: list[str], start: int) -> int | None:
-    word = _word(part)
-    defines = re.compile(rf"^\s*(?:@\w+\s+)*(?:(?:{_DEFINES})\b[^\n]*?){word}")
-    assigns = re.compile(rf"^\s*{word}\s*(?::[^=]*)?=(?!=)")
-    mention = re.compile(word)
-    for pattern in (defines, assigns, mention):
-        for n in range(start, len(lines)):
-            if pattern.search(lines[n]):
-                return n
+def _head(line: str) -> str:
+    """The part of a line before its parameters, value or body: where a defined name sits.
+    A Go method's receiver, `func (p *Parser) Parse(`, is dropped first."""
+    line = _GO_RECEIVER.sub(r"\1", line)
+    cut = min((i for i in (line.find(c) for c in "(=:{;") if i >= 0), default=len(line))
+    return line[:cut]
+
+
+def _find(part: str, lines: list[str], start: int, *, prefer_top: bool) -> int | None:
+    word = re.compile(_word(part))
+    assigns = re.compile(rf"^\s*{_word(part)}\s*(?::[^=]*)?=(?!=)")
+    defining = [
+        n
+        for n in range(start, len(lines))
+        if _DEF_WORD.search(_head(lines[n])) and word.search(_head(lines[n]))
+    ]
+    if defining:
+        # For a bare name, a top-level definition wins over a method with the same name; a
+        # method (`Parser.parse`) is the first definition after its class.
+        top = [n for n in defining if not lines[n][:1].isspace()] if prefer_top else []
+        return (top or defining)[0]
+    for n in range(start, len(lines)):  # an assignment, like a module constant
+        if assigns.search(lines[n]):
+            return n
+    for n in range(start, len(lines)):  # any mention, as a last resort
+        if word.search(lines[n]):
+            return n
     return None
 
 

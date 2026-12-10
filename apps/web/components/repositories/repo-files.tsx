@@ -6,12 +6,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { DocDraftView } from "@/components/repositories/doc-draft";
 import { TestDraftView } from "@/components/repositories/test-draft";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { ApiError, repoApi, testDraftApi, type Repo, type RepoFile, type TreeEntry } from "@/lib/api";
+import { ApiError, docDraftApi, repoApi, testDraftApi, type Repo, type RepoFile, type TreeEntry } from "@/lib/api";
+import { canDraftDocs } from "@/lib/doc-draft";
 import { childrenOf, crumbs, findFiles, formatSize, nameOf, parentOf } from "@/lib/file-tree";
 import { accessToken } from "@/lib/supabase/token";
 import { canDraftTests } from "@/lib/test-draft";
@@ -196,10 +198,15 @@ const NOT_SHOWN: Record<NonNullable<RepoFile["not_shown"]>, string> = {
 
 function FileView({ orgId, repo, entry }: { orgId: string; repo: Repo; entry: TreeEntry }) {
   const repoId = repo.id;
-  // One draft at a time, for this file. Nothing is saved, so closing it is final.
+  // One draft at a time, for this file: starting one clears the other. Nothing is saved, so
+  // closing a draft is final.
   const draft = useMutation({
     mutationFn: async () => testDraftApi.draft(await accessToken(), orgId, repoId, entry.path),
   });
+  const docs = useMutation({
+    mutationFn: async () => docDraftApi.draft(await accessToken(), orgId, repoId, entry.path),
+  });
+  const busy = draft.isPending || docs.isPending;
   const file = useQuery({
     queryKey: ["org", orgId, "repo", repoId, "file", entry.path],
     queryFn: async () => repoApi.file(await accessToken(), orgId, repoId, entry.path),
@@ -219,10 +226,30 @@ function FileView({ orgId, repo, entry }: { orgId: string; repo: Repo; entry: Tr
           {formatSize(f.size)}
           {f.language && ` · ${f.language}`}
         </span>
-        <span className="flex gap-2">
+        <span className="flex flex-wrap gap-2">
           {f.content !== null && canDraftTests(f.path, f.language) && (
-            <Button size="sm" onClick={() => draft.mutate()} disabled={draft.isPending}>
+            <Button
+              size="sm"
+              onClick={() => {
+                docs.reset();
+                draft.mutate();
+              }}
+              disabled={busy}
+            >
               {draft.isPending ? "Drafting…" : "Draft tests"}
+            </Button>
+          )}
+          {f.content !== null && canDraftDocs(f.language) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                draft.reset();
+                docs.mutate();
+              }}
+              disabled={busy}
+            >
+              {docs.isPending ? "Drafting…" : "Draft docs"}
             </Button>
           )}
           <a href={f.html_url} target="_blank" rel="noopener noreferrer" className="rounded-md border border-border px-3 py-1 hover:bg-muted">
@@ -239,6 +266,17 @@ function FileView({ orgId, repo, entry }: { orgId: string; repo: Repo; entry: Tr
             </ErrorState>
           )}
           {draft.isSuccess && <TestDraftView draft={draft.data} repo={repo} onClose={() => draft.reset()} />}
+        </div>
+      )}
+      {!docs.isIdle && (
+        <div className="border-b border-border p-3">
+          {docs.isPending && <LoadingState>Reading the file and drafting documentation…</LoadingState>}
+          {docs.isError && (
+            <ErrorState onRetry={() => docs.mutate()}>
+              {docs.error instanceof ApiError ? docs.error.message : "Couldn’t draft documentation for this file."}
+            </ErrorState>
+          )}
+          {docs.isSuccess && <DocDraftView draft={docs.data} repo={repo} onClose={() => docs.reset()} />}
         </div>
       )}
       {(f.withheld_lines > 0 || f.truncated) && (

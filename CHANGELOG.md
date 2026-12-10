@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Documentation drafts** (`docs/DOC_GENERATION.md`): a **Draft docs** button in the file viewer
+  drafts an overview and doc comments for a source file in its language's style, citing its lines.
+  Never stored, nothing written to GitHub. The server finds each name's line in the file itself,
+  checks that every comment is only a comment (Python docstrings are parsed, not run), and hides
+  credential-looking lines. Its own rate limit (`DOC_DRAFT_RATE_LIMIT_PER_MINUTE`, 5) and the
+  workspace daily cap apply.
 - **Test drafts** (`docs/TEST_GENERATION.md`): a **Draft tests** button in the file viewer drafts
   one test file for a source file, citing its lines. Never run, never stored, nothing written to
   GitHub. The server checks citations, the names it claims to test, the suggested location and

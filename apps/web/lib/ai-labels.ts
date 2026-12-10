@@ -9,6 +9,7 @@ const FEATURES: Record<string, string> = {
   ai_test: "Connection test",
   issue_plan: "Issue planning",
   test_draft: "Test drafts",
+  doc_draft: "Documentation drafts",
 };
 
 const ERRORS: Record<string, string> = {

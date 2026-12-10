@@ -119,7 +119,10 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] CI/CD pages: run history with filters, run detail with the AI analysis
 - [x] Issue planning: read-only plans for a GitHub issue from the repository Issues tab, citing the indexed
       code, nothing posted or stored (`docs/PLANNING.md`)
-- [ ] Documentation generation, task history
+- [x] Documentation drafts for one source file from the file viewer: an overview and doc comments,
+      citing its lines; definitions located by the server; every comment checked to be only a
+      comment; nothing posted or stored (`docs/DOC_GENERATION.md`)
+- [ ] Documentation for a folder, a README draft, task history
 
 ## Brief phase 7: analytics and SaaS: partly done
 

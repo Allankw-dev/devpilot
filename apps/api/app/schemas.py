@@ -547,6 +547,44 @@ class DraftTestsOut(BaseModel):
     output_tokens: int
 
 
+# ---------- documentation drafts ----------
+
+
+class DraftDocsRequest(BaseModel):
+    path: Annotated[str, Field(min_length=1, max_length=1000, pattern=SINGLE_LINE)]
+
+
+class DocEntryOut(BaseModel):
+    name: str
+    kind: Literal["module", "class", "function", "method", "constant", "type", "other"]
+    line: int | None  # where the server found it in the file; None when it isn't there
+    summary: str  # Markdown with [n] citations
+    comment: str  # the doc comment to paste
+    comment_ok: bool  # only a comment in the file's language, so pasting it adds no code
+    comment_note: str | None
+
+
+class DraftDocsOut(BaseModel):
+    """Proposed documentation for one file, for a person to read. Never stored."""
+
+    repository_id: uuid.UUID
+    repository: str
+    path: str
+    ref: str  # the branch it was read from
+    language: str | None
+    overview: str  # Markdown with [n] citations
+    entries: list[DocEntryOut]
+    withheld_comment_lines: int  # lines of the draft hidden because they looked like credentials
+    source_withheld_lines: int  # lines of the file not sent to the model, for the same reason
+    source_truncated: bool  # only the start of a long file was sent
+    confidence: str  # high | medium | low
+    citations: list[AskCitation]
+    sources_considered: int
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
 # ---------- pull request reviews ----------
 
 
