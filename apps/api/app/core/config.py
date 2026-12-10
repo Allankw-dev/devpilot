@@ -163,10 +163,17 @@ class Settings(BaseSettings):
         )
         if inline:
             return inline.replace("\\n", "\n")
-        path = (self.github_app_private_key_path or "").strip()
-        if path:
-            return Path(path).read_text(encoding="utf-8")
-        return None
+        path = self._github_key_file()
+        return path.read_text(encoding="utf-8") if path else None
+
+    def _github_key_file(self) -> Path | None:
+        """The key file, when the path names a file.
+
+        Docker Desktop turns a mistyped bind source into an empty folder, so a path that isn't a
+        file counts as no key rather than a crash.
+        """
+        text = (self.github_app_private_key_path or "").strip()
+        return Path(text) if text and Path(text).is_file() else None
 
     def github_missing_settings(self) -> list[str]:
         """Names (never values) of required GitHub settings that are not set."""
@@ -186,10 +193,7 @@ class Settings(BaseSettings):
             )
             if blank(value)
         ]
-        if (
-            blank(self.github_app_private_key)
-            and not (self.github_app_private_key_path or "").strip()
-        ):
+        if blank(self.github_app_private_key) and self._github_key_file() is None:
             missing.append("GITHUB_APP_PRIVATE_KEY_PATH")
         return missing
 

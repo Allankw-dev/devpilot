@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Docker reads the GitHub App key file (2026-12-10)
+
+Until now the Docker API and worker could not reach GitHub unless the key was pasted into `.env`
+inline: Compose blanked `GITHUB_APP_PRIVATE_KEY_PATH`, because a Windows path means nothing in a
+container. Now that file is mounted read-only at `/run/secrets/github-app.pem`, and the containers
+are pointed there (`${GITHUB_APP_PRIVATE_KEY_PATH:+...}`). With no path in `.env`, an empty
+placeholder folder (`infra/docker/no-github-key/`) is mounted and the path stays empty.
+
+- Tried on a throwaway compose file first: Docker Desktop **ignores `create_host_path: false`** and
+  creates a mistyped bind source on the host as an empty folder. So `Settings` now treats a key
+  path that isn't a file as no key: `github_missing_settings()` lists it, and GitHub calls raise
+  `GitHubNotConfigured` instead of `IsADirectoryError`.
+- Checked in the real Docker app: the API container read `apps/web/lib/github-links.ts` from
+  GitHub with the mounted key, and the worker signed an App token. The web container gets no mount.
+- Tests: compose mounts (read-only, the right target, only migrate/api/worker, placeholder holds
+  only its note); a key path naming a folder or nothing counts as missing.
+- Runs: API on SQLite 1411 passed, 58 skipped; ruff and mypy clean. No web change. PostgreSQL
+  suite not re-run (no database change).
+
 ## Documentation drafts (2026-12-10)
 
 The first part of documentation generation: drafts you read and paste, never stored.

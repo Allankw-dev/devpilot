@@ -25,9 +25,20 @@ x-api: &api
     REDIS_URL: redis://redis:6379/0
     # The browser reaches the web app on WEB_PORT; only that origin may call the API.
     CORS_ORIGINS: http://localhost:${WEB_PORT:-3009},http://127.0.0.1:${WEB_PORT:-3009}
-    # A Windows path in .env means nothing inside a container. In Docker, give the GitHub App key
-    # as GITHUB_APP_PRIVATE_KEY in .env instead (docs/SELF_HOSTING.md, "Running it all in Docker").
-    GITHUB_APP_PRIVATE_KEY_PATH: ""
+    # The GitHub App key file named by GITHUB_APP_PRIVATE_KEY_PATH in .env (a Windows path is fine)
+    # is mounted read-only below; inside the container it is always at this path. Left empty when
+    # .env names no file, e.g. when the key is given inline as GITHUB_APP_PRIVATE_KEY.
+    GITHUB_APP_PRIVATE_KEY_PATH: ${GITHUB_APP_PRIVATE_KEY_PATH:+/run/secrets/github-app.pem}
+  volumes:
+    # With no key file named, an empty placeholder folder is mounted instead and never read.
+    # Docker Desktop creates a mistyped path on the host as an empty folder (it ignores
+    # create_host_path); the API then reports the key as missing (docs/SELF_HOSTING.md).
+    - type: bind
+      source: ${GITHUB_APP_PRIVATE_KEY_PATH:-./infra/docker/no-github-key}
+      target: /run/secrets/github-app.pem
+      read_only: true
+      bind:
+        create_host_path: false
   restart: unless-stopped
 
 services:
