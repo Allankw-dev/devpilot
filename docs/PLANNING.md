@@ -5,7 +5,8 @@ repository's indexed code and cites it the same way answers do ([`ASK.md`](ASK.m
 
 It is **read-only**. DevPilot reads the issue from GitHub and shows you the plan. It posts no
 comment, creates no branch, writes nothing to the repository and doesn't store the plan. What you
-do with it is up to you; **Copy as Markdown** puts it on your clipboard.
+do with it is up to you; **Copy as Markdown** puts it on your clipboard. **Task history** records that
+the plan ran, but not the plan itself ([`TASK_HISTORY.md`](TASK_HISTORY.md)).
 
 ## Try it
 

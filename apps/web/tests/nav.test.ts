@@ -4,7 +4,7 @@ import { NAV_ITEMS, titleFor } from "@/lib/nav";
 
 const PAGES = [
   "/dashboard", "/repositories", "/repositories/r1", "/assistant", "/search", "/code-reviews", "/code-reviews/p1",
-  "/ci-cd", "/ci-cd/r1", "/analytics", "/integrations", "/team", "/settings",
+  "/ci-cd", "/ci-cd/r1", "/tasks", "/analytics", "/integrations", "/team", "/settings",
 ];
 
 describe("navigation", () => {

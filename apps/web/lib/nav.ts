@@ -2,6 +2,7 @@ import {
   BarChart3,
   GitBranch,
   GitPullRequest,
+  History,
   LayoutDashboard,
   MessageSquare,
   Plug,
@@ -75,6 +76,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Workflow,
     href: "/ci-cd",
     match: (p) => p === "/ci-cd" || p.startsWith("/ci-cd/"),
+  },
+  {
+    id: "tasks",
+    group: "Engineering",
+    label: "Task history",
+    icon: History,
+    href: "/tasks",
+    match: (p) => p === "/tasks",
   },
   {
     id: "analytics",

@@ -70,6 +70,8 @@ branch and opens files as text, with credential files and lines hidden ([`docs/F
 On a source file, **Draft tests** proposes a test file for you to read and run yourself; DevPilot never
 runs or stores it ([`docs/TEST_GENERATION.md`](docs/TEST_GENERATION.md)). **Draft docs** proposes an overview and
 doc comments in the file's own style, for you to paste ([`docs/DOC_GENERATION.md`](docs/DOC_GENERATION.md)).
+**Task history** lists every plan and draft that ran, who ran it and how it went, without the plans or drafts
+themselves ([`docs/TASK_HISTORY.md`](docs/TASK_HISTORY.md)).
 
 ## AI
 

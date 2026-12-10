@@ -3,6 +3,34 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Task history (2026-12-10)
+
+The last open item of issue planning: a page listing every issue plan, test draft and docs draft
+that ran, without storing the plans or drafts (`docs/TASK_HISTORY.md`).
+
+- New table `ai_tasks` (migration 0014), direct organization rule in `app/db/tenancy.py`, created with
+  `rls_statements(only=['ai_tasks'])`. On the local Docker database: row-level security on and forced,
+  one policy.
+- `app/services/tasks.py`: `recorded_task(...)` wraps everything in a flow after its usage slots are
+  taken. So refusals and rate limits leave no row, while a failure after the start (AI error, GitHub
+  404, not indexed) is recorded with the API's own message. A row that can't be saved is logged and
+  skipped; the draft still comes back.
+- The three flows (`plan_flow`, `testgen_flow`, `docgen_flow`) are wrapped without other changes.
+- `GET /orgs/{org_id}/tasks`: any member; filters for kind, repository, mine and failed; pages with
+  `before`, like the audit log. The issue title is joined at read time.
+- Web: **Task history** in the sidebar (Engineering), `components/tasks/task-history.tsx`,
+  `lib/tasks.ts`.
+- Checked that the tests catch a broken recorder: with failed tasks not saved, 3 of the 10 tests fail.
+- Also fixed a flaky test, `test_ai_usage.py::test_a_spent_quota_is_reported_with_when_it_last_happened`.
+  It compared rows stamped at run time with a `NOW` fixed when the file was loaded, within 2 minutes.
+  It failed once in a 27-minute PostgreSQL run slowed by a parallel Docker build. It now compares with
+  the clock at assertion time.
+- Runs: API on SQLite 1423 passed, 58 skipped; ruff and mypy clean. API on PostgreSQL: 1448 passed,
+  1 failed (the flaky test above, which then passed 3 times alone and in its file), 32 skipped; the full
+  PostgreSQL suite was not re-run after that test-only fix. Web 371 tests pass; lint and type-check
+  clean; production build passed in the Docker image.
+- Open: a folder or README docs draft; how long history rows are kept.
+
 ## Docker reads the GitHub App key file (2026-12-10)
 
 Until now the Docker API and worker could not reach GitHub unless the key was pasted into `.env`

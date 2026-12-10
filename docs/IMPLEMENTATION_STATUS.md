@@ -122,7 +122,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Documentation drafts for one source file from the file viewer: an overview and doc comments,
       citing its lines; definitions located by the server; every comment checked to be only a
       comment; nothing posted or stored (`docs/DOC_GENERATION.md`)
-- [ ] Documentation for a folder, a README draft, task history
+- [x] Task history: every issue plan, test draft and docs draft that ran (what, on what, who, when, how
+      it went), on its own page with filters; never the plan or draft (`docs/TASK_HISTORY.md`)
+- [ ] Documentation for a folder, a README draft
 
 ## Brief phase 7: analytics and SaaS: partly done
 

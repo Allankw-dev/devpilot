@@ -8,6 +8,8 @@ and shows you proposed tests. It doesn't run them and has no sandbox to run them
 roadmap). It writes nothing to the repository, opens no pull request and doesn't store the draft.
 **Copy code** and **Copy as Markdown** put it on your clipboard. Running it is up to you, on your
 own machine, after you have read it.
+**Task history** records that a draft ran, but not the draft itself
+([`TASK_HISTORY.md`](TASK_HISTORY.md)).
 
 ## Try it
 

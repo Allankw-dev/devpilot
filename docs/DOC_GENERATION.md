@@ -8,6 +8,8 @@ It is a **preview you read**. DevPilot reads the file from GitHub and shows you 
 writes nothing to the repository, opens no pull request and doesn't store the draft. Each comment
 has a **Copy** button, and **Copy as Markdown** copies the whole draft for a README, a wiki or a
 pull request description.
+**Task history** records that a draft ran, but not the draft itself
+([`TASK_HISTORY.md`](TASK_HISTORY.md)).
 
 ## Try it
 
