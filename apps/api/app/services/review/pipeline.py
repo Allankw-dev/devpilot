@@ -70,12 +70,19 @@ class ReviewRequest:
 
 
 def request_review(
-    db: Session, pr: PullRequest, user_id: uuid.UUID | None, *, force: bool = False
+    db: Session,
+    pr: PullRequest,
+    user_id: uuid.UUID | None,
+    *,
+    force: bool = False,
+    audit: Callable[[], None] | None = None,
 ) -> ReviewRequest:
     """Reserve a review for a pull request, or say why none is needed:
     - "active": one is already queued or running for it,
     - "cached": the latest finished review is still current (the PR hasn't changed since),
-    - "created": a new queued review (not yet run)."""
+    - "created": a new queued review (not yet run).
+
+    `audit` runs only for "created", inside the same transaction as the reservation."""
     now = datetime.now(UTC)
     latest = db.scalars(
         select(PullRequestReview)
@@ -105,6 +112,8 @@ def request_review(
         pr_updated_at=pr.gh_updated_at,
     )
     db.add(review)
+    if audit is not None:
+        audit()
     try:
         db.commit()
     except IntegrityError:  # the pull request was deleted meanwhile

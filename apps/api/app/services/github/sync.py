@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(minutes=15)
 MAX_REPOS_PER_SYNC = 100
+MAX_REPO_PAGES = 10  # 100 repositories a page
 
 
 # ---------- small helpers ----------
@@ -75,8 +76,15 @@ def apply_repo_fields(repo: Repository, item: dict[str, Any]) -> None:
 
 
 def upsert_repositories(
-    db: Session, installation: GithubInstallation, items: list[dict[str, Any]]
+    db: Session,
+    installation: GithubInstallation,
+    items: list[dict[str, Any]],
+    *,
+    complete: bool = True,
 ) -> list[Repository]:
+    """Store the installation's repositories. Ones missing from the listing are deleted with
+    their data, but only when `complete` says the listing was whole: a listing cut short by the
+    page limit says nothing about the repositories past it."""
     existing = {
         r.github_id: r
         for r in db.scalars(select(Repository).where(Repository.installation_id == installation.id))
@@ -91,8 +99,9 @@ def upsert_repositories(
             db.add(repo)
             existing[gid] = repo
         apply_repo_fields(repo, item)
-    for gid in [g for g in existing if g not in seen]:  # no longer shared with the app
-        db.delete(existing.pop(gid))
+    if complete:
+        for gid in [g for g in existing if g not in seen]:  # no longer shared with the app
+            db.delete(existing.pop(gid))
     db.flush()
     return list(existing.values())
 
@@ -340,6 +349,30 @@ def begin_sync(db: Session, installation_pk: Any) -> bool:
     return result.rowcount == 1
 
 
+def take_over_sync(db: Session, installation_pk: Any, claim: datetime) -> bool:
+    """Take over a slot the API claimed with begin_sync(). `claim` is the sync_started_at it
+    set. Re-stamping the slot means a second delivery of the same message (Celery delivers
+    again after a crash, and can deliver twice) finds a different stamp and does nothing,
+    exactly like a second begin_sync() would."""
+    aware = claim if claim.tzinfo else claim.replace(tzinfo=UTC)  # SQLite returns naive times
+    now = max(datetime.now(UTC), aware + timedelta(microseconds=1))  # the stamp must change
+    result = cast(
+        CursorResult[Any],
+        db.execute(
+            update(GithubInstallation)
+            .where(
+                GithubInstallation.id == installation_pk,
+                GithubInstallation.sync_status == "running",
+                GithubInstallation.sync_started_at == claim,
+            )
+            .values(sync_started_at=now)
+            .execution_options(synchronize_session=False)
+        ),
+    )
+    db.commit()
+    return result.rowcount == 1
+
+
 def release_sync(db: Session, installation_pk: Any, error: str) -> None:
     """Undo begin_sync() when the job could not be queued, so the installation isn't left
     looking busy until the stale-lock timeout."""
@@ -360,15 +393,21 @@ def run_sync(
     client: GitHubClient,
     installation_pk: Any,
     *,
-    claimed: bool = False,
+    claim: datetime | None = None,
 ) -> bool:
     """Sync one installation. Safe to run as a background task: it owns its session.
 
-    `claimed=True` means the caller already called begin_sync(), so an API response could
-    report "running" straight away.
+    `claim` is the stamp of a begin_sync() the caller already made, so an API response could
+    report "running" straight away. The job still checks the slot carries that stamp before it
+    starts (take_over_sync), so a duplicate delivery never runs a second sync.
     """
     with factory() as db:
-        if not claimed and not begin_sync(db, installation_pk):
+        claimed = (
+            take_over_sync(db, installation_pk, claim)
+            if claim is not None
+            else begin_sync(db, installation_pk)
+        )
+        if not claimed:
             return False
 
         status, error = "idle", None
@@ -413,11 +452,22 @@ def run_sync(
 def _sync_installation(
     db: Session, client: GitHubClient, installation: GithubInstallation
 ) -> str | None:
-    items, _ = client.installation_paginate(
-        installation.installation_id, "/installation/repositories", key="repositories", max_pages=10
+    items, complete = client.installation_paginate(
+        installation.installation_id,
+        "/installation/repositories",
+        key="repositories",
+        max_pages=MAX_REPO_PAGES,
     )
-    repos = upsert_repositories(db, installation, items)
+    repos = upsert_repositories(db, installation, items, complete=complete)
     db.commit()
+    notes = (
+        []
+        if complete
+        else [
+            f"GitHub listed more than {len(items)} repositories; repositories past those"
+            " were not checked or removed"
+        ]
+    )
 
     repos.sort(key=lambda r: r.pushed_at.timestamp() if r.pushed_at else 0, reverse=True)
     failures = 0
@@ -433,7 +483,9 @@ def _sync_installation(
             logger.warning("Could not sync repository %s", repo.full_name)
     if failures:
         total = min(len(repos), MAX_REPOS_PER_SYNC)
-        return f"{failures} of {total} repositories could not be fully synced"
-    if len(repos) > MAX_REPOS_PER_SYNC:
-        return f"Synced the {MAX_REPOS_PER_SYNC} most recently active of {len(repos)} repositories"
-    return None
+        notes.insert(0, f"{failures} of {total} repositories could not be fully synced")
+    elif len(repos) > MAX_REPOS_PER_SYNC:
+        notes.insert(
+            0, f"Synced the {MAX_REPOS_PER_SYNC} most recently active of {len(repos)} repositories"
+        )
+    return clip(". ".join(notes), 500) if notes else None

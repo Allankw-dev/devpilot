@@ -139,16 +139,20 @@ def _dependency_context(
     db: Session, settings: Settings, question: str, hits: list[Hit]
 ) -> GraphContext | None:
     """Import facts for a question about what depends on what. They only add to the answer, so a
-    failure to read them is logged and the question is answered without them."""
+    failure to read them is logged and the question is answered without them.
+
+    The read runs in a savepoint: on PostgreSQL a failed statement aborts the whole transaction,
+    and the citation lookup after the answer would then fail too."""
     if not settings.ask_use_dependency_graph or not wants_dependency_context(question):
         return None
     try:
-        return build_graph_context(
-            db,
-            hits,
-            max_files=settings.ask_graph_max_files,
-            max_lines=settings.ask_graph_max_lines,
-        )
+        with db.begin_nested():
+            return build_graph_context(
+                db,
+                hits,
+                max_files=settings.ask_graph_max_files,
+                max_lines=settings.ask_graph_max_lines,
+            )
     except SQLAlchemyError:
         logger.warning("Ask: could not read the dependency graph; answering without it")
         return None

@@ -245,6 +245,35 @@ def test_cors_preflight_allows_the_headers_the_web_app_sends() -> None:
     assert res.status_code == 200
 
 
+def test_cors_preflight_responses_carry_a_request_id() -> None:
+    """CORS answers preflights itself, before the request-context layer, so they had no id."""
+    client = TestClient(app)
+    preflight = {"Origin": _origin(), "Access-Control-Request-Method": "GET"}
+    res = client.options("/api/v1/me", headers=preflight)
+    assert res.status_code == 200
+    assert len(res.headers["X-Request-ID"]) == 32
+    assert res.headers["X-Content-Type-Options"] == "nosniff"
+    refused = client.options(
+        "/api/v1/me", headers={**preflight, "Access-Control-Request-Method": "TRACE"}
+    )
+    assert refused.status_code == 400 and refused.headers["X-Request-ID"]
+    mine = client.options("/api/v1/me", headers={**preflight, "X-Request-ID": "trace-12345678"})
+    assert mine.headers["X-Request-ID"] == "trace-12345678"
+
+
+def test_the_outer_and_inner_layers_agree_on_the_request_id() -> None:
+    """Both layers may set an id; a response must still carry exactly one, the same one the
+    handler (and so every log line written during the request) sees."""
+    real = create_app()
+    real.add_api_route("/probe-id", lambda: {"request_id": get_request_id()})
+    client = TestClient(real)
+    res = client.get("/probe-id")
+    assert res.headers.get_list("X-Request-ID") == [res.json()["request_id"]]
+    mine = client.get("/probe-id", headers={"X-Request-ID": "one-id-12345678"})
+    assert mine.headers.get_list("X-Request-ID") == ["one-id-12345678"]
+    assert mine.json()["request_id"] == "one-id-12345678"
+
+
 def test_cors_preflight_refuses_unexpected_headers_and_methods() -> None:
     client = TestClient(app)
     odd_header = client.options(

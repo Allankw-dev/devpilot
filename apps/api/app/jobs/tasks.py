@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import datetime
 from typing import Any
 
 from celery import Task
@@ -29,10 +30,18 @@ def retry_delay(retries: int) -> int:
 
 
 @celery_app.task(name="devpilot.sync_installation")
-def sync_installation(installation_pk: str, claimed: bool = False) -> bool:
-    """Sync one GitHub installation. run_sync records its own success or failure."""
+def sync_installation(
+    installation_pk: str, claimed: bool = False, claim: str | None = None
+) -> bool:
+    """Sync one GitHub installation. run_sync records its own success or failure.
+
+    `claim` is the stamp of the API's begin_sync(). `claimed` is kept so messages queued by an
+    older version still load; one of those without a stamp claims the slot itself, and if the
+    API already holds it, waits for the next sync like any other duplicate.
+    """
     r = resources()
-    return run_sync(r.factory, r.github, uuid.UUID(installation_pk), claimed=claimed)
+    stamp = datetime.fromisoformat(claim) if claim else None
+    return run_sync(r.factory, r.github, uuid.UUID(installation_pk), claim=stamp)
 
 
 @celery_app.task(

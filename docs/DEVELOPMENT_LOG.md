@@ -3,6 +3,58 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Hardening from the read-through (2026-12-10)
+
+Eight issues the code read-through confirmed, fixed one at a time. Each has a test that fails
+without its fix; that was checked by putting each bug back and running the test.
+
+1. **Sync deleted repositories past the first 1,000.** `_sync_installation` ignored the `complete`
+   flag from `installation_paginate`, and `upsert_repositories` deleted every stored repository it
+   hadn't seen, with its cascaded data. It now deletes only after a complete listing (`complete=`),
+   and the sync's message says when the listing was cut short (`MAX_REPO_PAGES`).
+2. **A sync job delivered twice ran twice.** The API claims the slot (`begin_sync`) and queued the
+   job with `claimed=True`, which skipped every check. Celery delivers again after a crash
+   (`acks_late`) and can deliver twice. The job now gets the claim's stamp (`sync_started_at`) and
+   `take_over_sync` re-stamps the slot only if it still carries that stamp, so only one delivery
+   runs. A message queued by the old code (no stamp) claims the slot itself, as a webhook-started
+   sync already did. After a worker crash the slot frees itself after 15 minutes, as before.
+3. **Database errors could log bound values.** `make_engine` (and Alembic's engine) now set
+   `hide_parameters=True`.
+4. **A non-ASCII webhook signature was a 500.** `hmac.compare_digest` raises `TypeError` on a
+   non-ASCII `str`; it now compares bytes, so it is a 401.
+5. **Ask broke on PostgreSQL after a failed dependency-graph read.** The handler logged the error and
+   went on, but the transaction was aborted, so `citations_out` failed with "current transaction is
+   aborted". The read now runs in `db.begin_nested()`. The old test only raised an exception; it now
+   runs a real failing statement, and on PostgreSQL it fails without the fix.
+6. **Index, review and CI audit rows were a second transaction**, written after the job was queued.
+   `request_index`, `request_review` and `request_analysis` take an `audit` callback that runs just
+   before the commit that creates the reservation, and only if a reservation is made. Behavior
+   change: a request whose job could not be queued (Redis down) now stays in the audit log; its run
+   shows the queue error.
+7. **CORS preflights had no `X-Request-ID`.** CORS is the outermost layer and answers preflights
+   itself. A new outermost `RequestIdMiddleware` adds the id and security headers to any response
+   that lacks them. The order inside is unchanged, so a 500 still gets CORS headers.
+8. **Indexing took no AI usage slot.** Starting an index now calls `enforce_user_rate` (new setting
+   `INDEX_RATE_LIMIT_PER_MINUTE`, 5) and `enforce_org_daily` before anything is reserved, like reviews
+   and CI analyses. Chosen over a daily embedding-token budget, which stays open.
+
+Checks:
+
+- New tests: 5 in `test_github_sync.py`, 1 in `test_jobs.py`, 1 in `test_security_hardening.py`,
+  1 in `test_github_webhooks.py`, 2 in `test_http_hardening.py`, 4 in `test_index_routes.py`, 1 each
+  in `test_review_routes.py` and `test_ci_routes.py`; `test_ask_graph.py` made to run a real failing
+  statement.
+- **Ask fix on PostgreSQL:** without the savepoint the test fails with `InFailedSqlTransaction`;
+  with it, `test_ask_graph.py` passes in full (28 passed).
+- **ruff:** all checks passed. **mypy:** no issues in 203 files.
+- **API on SQLite:** 1466 passed, 62 skipped, 0 failed (full run on the final code).
+- **API on PostgreSQL:** 1496 passed, 32 skipped, 0 failed (full run on the final code, scratch database, PostgreSQL 16 in Docker on Windows, 28 minutes).
+
+Still open:
+
+- A daily embedding-token budget for indexing, and a provider-wide concurrency limit.
+- A crashed worker still holds a sync slot until `STALE_AFTER` (15 minutes).
+
 ## Private keys withheld whole (2026-12-10)
 
 A read-through found that the credential check worked one line at a time. A private key's
@@ -30,8 +82,9 @@ Checks:
 - **API on SQLite:** 1450 passed, 62 skipped.
 - **ruff:** all checks passed. **mypy:** no issues in 203 files.
 - **The new tests catch the bug:** with `secret_lines` reverted to a per-line check, 9 of them failed.
-- **API on PostgreSQL:** not run for this entry; Docker Desktop was stopped. The last full PostgreSQL
-  run (1465 passed, 32 skipped) was on the code before this change.
+- **API on PostgreSQL:** 1480 passed, 32 skipped (full run after the commit, scratch database,
+  PostgreSQL 16 in Docker on Windows). The first attempt failed to connect because Docker Desktop
+  had stopped, so it was re-run.
 
 Still open:
 

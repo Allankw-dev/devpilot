@@ -69,7 +69,14 @@ Anyone who knows a smee URL can read what passes through it, so use it for devel
 - Stores titles, states, authors, dates, commit headlines and CI results. It does **not** store
   issue or PR bodies or file contents. AI features and the file viewer fetch what they need at the time
   (`docs/FILES.md`).
-- Webhooks are accepted only with a valid signature. Redelivered ones are ignored.
+- Webhooks are accepted only with a valid signature (a malformed one, in any characters, is a 401).
+  Redelivered ones are ignored.
+- A sync reads up to 1,000 repositories (10 pages) from GitHub and fully syncs the 100 most recently
+  active. A repository is removed from DevPilot, with its data, only when a **complete** listing no
+  longer has it. If an installation has more than 1,000 repositories, the ones past that are kept
+  as they were, and the sync says so.
+- Only one sync runs per installation at a time. A sync started from the API is handed to the job
+  with a stamp; if the queue delivers that job twice, the second delivery does nothing.
 - **Disconnect** removes our copy of the data. To revoke access completely, also uninstall the
   app in GitHub, Settings, Applications.
 - Any admin of an organization can connect GitHub. Everyone in the organization can see the

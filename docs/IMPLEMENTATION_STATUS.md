@@ -13,8 +13,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1450 passed, 62 skipped (the skipped ones need PostgreSQL); run 2026-12-10 with private keys withheld whole |
-| API on PostgreSQL 16 + pgvector | 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| API on SQLite | 1466 passed, 62 skipped (the skipped ones need PostgreSQL); run 2026-12-10 after the read-through hardening |
+| API on PostgreSQL 16 + pgvector | 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
 | Web (Vitest) | 317 passed in 39 files (run 2026-12-08 on the dependency-graph web branch); lint, typecheck and `npm run build` pass |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -177,7 +177,14 @@ Milestones A and B, with tests:
       `cancelled` status, three audited API routes and tests for the races (migration 0010)
 - [x] Cancel buttons and the `cancelled` status in the web app (repository overview, code reviews, CI/CD; members and above)
 - [ ] Audit log retention and export; audit entries for the rest of the write routes as they appear
-- [ ] Limits for indexing (embedding calls) and a provider-wide concurrency limit
+- [x] Starting an index takes AI usage slots, per person per minute (`INDEX_RATE_LIMIT_PER_MINUTE`)
+      and from the workspace's daily cap (2026-12-10)
+- [x] Hardening from the code read-through (2026-12-10): a sync no longer removes repositories past
+      the first 1,000; a sync job delivered twice runs once; database errors don't carry the values
+      sent; a non-ASCII webhook signature is a 401, not a 500; a failed dependency-graph read no longer
+      breaks Ask on PostgreSQL; index, review and CI audit rows commit with the reservation; CORS
+      preflights carry a request id
+- [ ] A token budget for indexing (embedding calls per day) and a provider-wide concurrency limit
 - [ ] Per-address rate limits (belong in the reverse proxy; see docs/SECURITY.md)
 - [x] Dependency scanning in CI (pip-audit, npm audit) and Dependabot for npm, Python, Actions and Docker
 - [ ] Metrics, tracing, queue-depth and worker health, Sentry

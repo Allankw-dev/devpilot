@@ -49,8 +49,9 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | Test drafts per person per minute | `TEST_DRAFT_RATE_LIMIT_PER_MINUTE` | 5 |
 | Documentation drafts per person per minute | `DOC_DRAFT_RATE_LIMIT_PER_MINUTE` | 5 |
 | Code searches per person per minute (each embeds the query) | `SEARCH_RATE_LIMIT_PER_MINUTE` | 20 |
+| Indexes started per person per minute (each embeds the repository's changed files) | `INDEX_RATE_LIMIT_PER_MINUTE` | 5 |
 | Connection tests per admin per minute (Settings → Test connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
-| Ask, search, review, CI, issue-plan, test-draft and docs-draft requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+| Ask, search, review, CI, issue-plan, test-draft, docs-draft and index requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
 
 The connection test is left out of the daily workspace cap, so an admin can still check the
 connection on a day the cap has been reached.

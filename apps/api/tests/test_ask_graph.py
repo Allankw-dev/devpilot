@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -181,14 +182,19 @@ def test_the_feature_can_be_switched_off(
 def test_a_failure_reading_the_graph_does_not_fail_the_question(
     env: AskEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(*a: object, **k: object) -> GraphContext:
-        raise OperationalError("select", {}, Exception("db hiccup"))
+    """A real failed statement, not just an exception: on PostgreSQL it aborts the transaction,
+    and the citation lookup that follows the answer must still work."""
+
+    def broken(db: Session, *a: object, **k: object) -> GraphContext:
+        db.execute(text("SELECT * FROM no_such_table_for_this_test"))
+        raise OperationalError("select", {}, Exception("not reached"))
 
     monkeypatch.setattr("app.api.ask_flow.build_graph_context", broken)
     env.script(answer_json("Charging is in [1]."))
     res = env.ask(question=IMPACT)
-    assert res.status_code == 200
+    assert res.status_code == 200, res.text
     assert "dependency summary" not in prompt(env)
+    assert [c["n"] for c in res.json()["citations"]] == [1]
 
 
 def test_only_files_of_the_hits_are_looked_up(env: AskEnv) -> None:

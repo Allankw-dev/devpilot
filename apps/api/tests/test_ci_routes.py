@@ -397,3 +397,19 @@ def test_requesting_an_analysis_is_audited(env: CiEnv) -> None:
         if e["action"] == "ci_analysis.requested"
     ]
     assert entry["target_type"] == "workflow_run" and entry["details"] == {"force": False}
+
+
+def test_an_analysis_request_whose_audit_row_cannot_be_written_reserves_nothing(
+    env: CiEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit row is written in the same transaction as the reservation, so a failed audit
+    write leaves no queued analysis behind (a second request would otherwise be refused)."""
+
+    def audit_down(*a: object, **k: object) -> None:
+        raise RuntimeError("audit store down")
+
+    monkeypatch.setattr("app.api.v1.ci.record_audit", audit_down)
+    assert start(env).status_code == 500
+    monkeypatch.undo()
+    env.script(analysis_json())
+    assert start(env).status_code == 202

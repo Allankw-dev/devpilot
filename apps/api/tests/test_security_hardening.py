@@ -15,12 +15,14 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import exc as sa_exc
+from sqlalchemy import text
 
 from app.api.deps import get_current_user, get_org_context
 from app.core.config import Settings, get_settings
 from app.core.middleware import BodySizeLimitMiddleware
 from app.core.roles import Role, at_least
-from app.db.session import connect_args
+from app.db.session import connect_args, make_engine
 from app.main import UnsafeSettingsError, app, create_app
 from app.services import limits
 from app.services.indexing.secretscan import contains_secret
@@ -383,6 +385,17 @@ def test_postgres_connections_get_a_statement_timeout() -> None:
     off = pg.model_copy(update={"db_statement_timeout_seconds": 0})
     assert "options" not in connect_args(off)
     assert connect_args(Settings(_env_file=None, database_url="sqlite://")) == {}
+
+
+def test_database_errors_do_not_carry_the_values_sent() -> None:
+    """A failed statement's message reaches logs and error reports. It names the statement but
+    not its values, which can be tokens, prompts or repository code."""
+    engine = make_engine(Settings(_env_file=None, database_url="sqlite://"))
+    value = "ghs_" + "s3cr3tvalue" * 4
+    with engine.connect() as conn, pytest.raises(sa_exc.DBAPIError) as caught:
+        conn.execute(text("SELECT * FROM no_such_table WHERE token = :token"), {"token": value})
+    assert value not in str(caught.value)
+    assert "hidden due to hide_parameters" in str(caught.value)
 
 
 # ---------- no credentials in the repository ----------

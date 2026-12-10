@@ -78,12 +78,19 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 def request_analysis(
-    db: Session, run: WorkflowRun, user_id: uuid.UUID | None, *, force: bool = False
+    db: Session,
+    run: WorkflowRun,
+    user_id: uuid.UUID | None,
+    *,
+    force: bool = False,
+    audit: Callable[[], None] | None = None,
 ) -> CiRequest:
     """Reserve an analysis for a run, or say why none is needed:
     - "active": one is already queued or running for it,
     - "cached": the latest finished analysis is still current (the run hasn't changed since),
-    - "created": a new queued analysis (not yet run)."""
+    - "created": a new queued analysis (not yet run).
+
+    `audit` runs only for "created", inside the same transaction as the reservation."""
     now = datetime.now(UTC)
     latest = db.scalars(
         select(CiAnalysis)
@@ -109,6 +116,8 @@ def request_analysis(
         run_updated_at=run.gh_updated_at,
     )
     db.add(analysis)
+    if audit is not None:
+        audit()
     try:
         db.commit()
     except IntegrityError:  # the run was deleted meanwhile

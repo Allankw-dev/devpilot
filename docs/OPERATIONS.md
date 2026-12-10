@@ -66,7 +66,7 @@ One JSON object per line:
 | `LOG_LEVEL` | `INFO` | `DEBUG` also shows probes and health-check tracebacks |
 | `DB_CONNECT_TIMEOUT_SECONDS` | `5` | how long a database connection attempt may take |
 | `DATABASE_ROLE` | none | run every database connection as this unprivileged role, so row-level security applies (`/health` shows `row_level_security`) |
-| `AI_ORG_DAILY_REQUEST_LIMIT` | `0` | cap on Ask, review and CI requests per workspace per UTC day; 0 is no cap |
+| `AI_ORG_DAILY_REQUEST_LIMIT` | `0` | cap on AI requests (Ask, search, reviews, CI analyses, plans, drafts and starting an index) per workspace per UTC day; 0 is no cap |
 
 ## Tables that grow
 

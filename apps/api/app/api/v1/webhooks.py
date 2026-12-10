@@ -93,7 +93,7 @@ async def github_webhook(
     )
     for installation_pk in scheduled:
         try:  # publishing may touch the network, so keep it off the event loop
-            await run_in_threadpool(jobs.sync_installation, installation_pk, claimed=False)
+            await run_in_threadpool(jobs.sync_installation, installation_pk, claim=None)
         except JobQueueUnavailable:
             # The event is already recorded; a missed sync is repaired by the next one.
             logger.error("Could not queue a sync after webhook delivery %s", delivery)

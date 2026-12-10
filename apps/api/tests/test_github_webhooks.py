@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings, get_settings
 from app.db.models import Repository, WebhookDelivery
 from app.main import app
+from app.services.github.webhooks import valid_signature
 from tests.conftest import World
 from tests.github_helpers import (
     INSTALLATION_ID,
@@ -63,6 +64,21 @@ def test_missing_or_malformed_signature_is_rejected(client: TestClient) -> None:
         f"{API}/webhooks/github",
         json={},
         headers={"X-GitHub-Event": "ping", "X-GitHub-Delivery": "d"},
+    )
+    assert res.status_code == 401
+
+
+def test_a_signature_with_non_ascii_characters_is_rejected_not_an_error(client: TestClient) -> None:
+    """compare_digest raises TypeError on a non-ASCII str, which made a forged header a 500."""
+    assert not valid_signature("whsec-test", b"{}", "sha256=\u00ff" * 8)
+    res = client.post(
+        f"{API}/webhooks/github",
+        content=b"{}",
+        headers={
+            b"X-GitHub-Event": b"ping",
+            b"X-GitHub-Delivery": b"d-nonascii",
+            b"X-Hub-Signature-256": b"sha256=" + b"\xff" * 64,
+        },
     )
     assert res.status_code == 401
 

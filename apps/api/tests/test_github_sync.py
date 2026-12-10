@@ -1,12 +1,15 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import Commit, GithubInstallation, PullRequest
-from app.services.github.sync import STALE_AFTER, begin_sync
+from app.services.github import sync as sync_service
+from app.services.github.client import GitHubClient
+from app.services.github.sync import STALE_AFTER, begin_sync, release_sync, take_over_sync
 from tests.conftest import World
 from tests.github_helpers import (
     INSTALLATION_ID,
@@ -225,3 +228,108 @@ def test_repo_with_issues_disabled_still_syncs_everything_else(
     assert fork["open_issues"] == 0
     assert fork["ci"] == "passing"
     assert installation(client, world)["sync_error"] is None
+
+
+# ---------- a listing cut short by the page limit ----------
+
+
+def test_repositories_past_the_listing_limit_are_kept(
+    client: TestClient,
+    world: World,
+    fake_github: FakeGitHub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GitHub lists 100 repositories a page and a sync reads at most MAX_REPO_PAGES pages. The
+    repositories it didn't get to were deleted with all their data, as if they had been removed
+    from the installation. Here one page is the limit and the known repositories are on page 2."""
+    connected(client, world, fake_github)
+    monkeypatch.setattr(sync_service, "MAX_REPO_PAGES", 1)
+    monkeypatch.setattr(sync_service, "MAX_REPOS_PER_SYNC", 2)  # keeps the test quick
+    known = fake_github.repos[INSTALLATION_ID]
+    fake_github.repos[INSTALLATION_ID] = []
+    for n in range(100):
+        fake_github.add_repo(INSTALLATION_ID, make_repo(1000 + n, f"octo-org/extra-{n}"))
+    fake_github.repos[INSTALLATION_ID].extend(known)
+
+    inst = resync(client, world)
+
+    listed = repos(client, world)
+    assert {"octo-org/api", "octo-org/web"} <= set(listed)  # on page 2: unseen, not removed
+    assert len(listed) == 102
+    assert inst["sync_status"] == "idle"
+    assert "more than 100 repositories" in inst["sync_error"]
+
+
+def test_a_complete_listing_still_removes_what_left_the_installation(
+    client: TestClient,
+    world: World,
+    fake_github: FakeGitHub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connected(client, world, fake_github)
+    monkeypatch.setattr(sync_service, "MAX_REPO_PAGES", 1)  # 1 repository fits on one page
+    fake_github.repos[INSTALLATION_ID] = [
+        r for r in fake_github.repos[INSTALLATION_ID] if r["full_name"] != "octo-org/web"
+    ]
+    inst = resync(client, world)
+    assert set(repos(client, world)) == {"octo-org/api"}
+    assert inst["sync_error"] is None
+
+
+# ---------- a sync the API already claimed ----------
+
+
+def test_a_claimed_slot_is_taken_over_once(
+    client: TestClient,
+    world: World,
+    fake_github: FakeGitHub,
+    session_factory: sessionmaker[Session],
+) -> None:
+    """The API claims the slot, then queues the job with the claim's stamp. Celery can deliver
+    that message twice; only the first delivery may run."""
+    connected(client, world, fake_github)
+    with session_factory() as db:
+        pk = db.scalar(select(GithubInstallation.id))
+        assert begin_sync(db, pk) is True
+        stamp = db.scalar(select(GithubInstallation.sync_started_at))
+        assert stamp is not None
+        assert take_over_sync(db, pk, stamp) is True
+        assert take_over_sync(db, pk, stamp) is False  # the duplicate delivery
+        assert db.scalar(select(GithubInstallation.sync_status)) == "running"
+
+
+def test_a_stamp_from_another_claim_takes_over_nothing(
+    client: TestClient,
+    world: World,
+    fake_github: FakeGitHub,
+    session_factory: sessionmaker[Session],
+) -> None:
+    connected(client, world, fake_github)
+    with session_factory() as db:
+        pk = db.scalar(select(GithubInstallation.id))
+        assert begin_sync(db, pk) is True
+        stamp = db.scalar(select(GithubInstallation.sync_started_at))
+        assert stamp is not None
+        assert take_over_sync(db, pk, stamp - timedelta(seconds=1)) is False
+
+        release_sync(db, pk, "queue down")  # the slot is free: nothing to take over either
+        assert take_over_sync(db, pk, stamp) is False
+
+
+def test_a_claimed_sync_runs_once_and_a_redelivery_does_nothing(
+    client: TestClient,
+    world: World,
+    fake_github: FakeGitHub,
+    gh_client: GitHubClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    connected(client, world, fake_github)
+    with session_factory() as db:
+        pk = db.scalar(select(GithubInstallation.id))
+        assert begin_sync(db, pk) is True
+        stamp = db.scalar(select(GithubInstallation.sync_started_at))
+    assert stamp is not None
+
+    assert sync_service.run_sync(session_factory, gh_client, pk, claim=stamp) is True
+    assert sync_service.run_sync(session_factory, gh_client, pk, claim=stamp) is False
+    assert installation(client, world)["sync_status"] == "idle"

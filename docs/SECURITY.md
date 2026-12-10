@@ -12,7 +12,7 @@ Implemented in `apps/api/app/core/middleware.py` and tested in `tests/test_http_
 
 | Header or behavior | Value | Why |
 |---|---|---|
-| `X-Request-ID` | on every response | see [`OPERATIONS.md`](OPERATIONS.md); a caller's own id is kept only if it is 8 to 64 characters of letters, digits, `.`, `_` or `-` |
+| `X-Request-ID` | on every response, CORS preflights included | see [`OPERATIONS.md`](OPERATIONS.md); a caller's own id is kept only if it is 8 to 64 characters of letters, digits, `.`, `_` or `-` |
 | `X-Content-Type-Options` | `nosniff` | browsers must not guess a type for API responses |
 | `X-Frame-Options` and `Content-Security-Policy` | `DENY`; `default-src 'none'; frame-ancestors 'none'` | the API returns only JSON, so nothing it sends should load or be framed |
 | `Referrer-Policy` | `no-referrer` | |
@@ -27,6 +27,11 @@ Also:
 - **CORS.** Only origins in `CORS_ORIGINS` are allowed, with the methods `GET POST PUT PATCH DELETE
   OPTIONS` and the request headers `Authorization`, `Content-Type` and `X-Request-ID`. A preflight
   asking for anything else gets a 400. `X-Request-ID` is exposed so the browser can read it.
+  CORS answers preflights itself, so the outermost layer (`RequestIdMiddleware`) gives those their
+  request id and security headers.
+- **Database errors.** The engine is created with `hide_parameters`, so a failed statement's message
+  (which reaches the log) names the statement but never the values sent with it, such as tokens,
+  prompts or code. Migrations do the same.
 - **Unexpected errors.** The caller gets a JSON 500 naming only the request id. The traceback goes to
   the log. CORS and security headers are still present, so the web app can show the message.
 - **Access log.** One line per request: method, path, status and time. Never the query string,
