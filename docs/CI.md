@@ -39,8 +39,9 @@ Logs are **not stored**. Only the short quotes that back the answer are kept.
 ## Credentials
 
 - **Credential-looking log lines are never sent to the AI.** They are replaced before the model
-  sees the log, and a private key block is replaced from its first line to its last.
-  The analysis tells you how many lines were withheld.
+  sees the log, and a private key block is replaced from its first line to its last. A log tail
+  that starts in the middle of a key is caught too, by the shape of the key's body. Lines are
+  checked whole, before long ones are shortened. The analysis tells you how many lines were withheld.
 - GitHub already masks secrets it knows about; this is a second safety net, not a guarantee.
 - The GitHub token is not sent to the host GitHub redirects log downloads to.
 

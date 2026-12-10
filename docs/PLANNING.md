@@ -28,9 +28,9 @@ again for a new one.
 1. The issue's current title and description are read from GitHub with the installation's
    read-only token (`GET /repos/{owner}/{repo}/issues/{number}`). Descriptions aren't stored in
    DevPilot, so this is the only GitHub call.
-2. Lines of the description that look like credentials are withheld (the same check as CI logs,
-   [`CI.md`](CI.md)). The rest is cut to `ISSUE_PLAN_MAX_BODY_CHARS`. The plan says how many
-   lines were withheld.
+2. A title and lines of the description that look like credentials are withheld (the same check
+   as CI logs, [`CI.md`](CI.md)), before anything is cut. The rest is cut to
+   `ISSUE_PLAN_MAX_BODY_CHARS`. The plan says how many lines were withheld.
 3. The title and the start of the description are embedded. The closest pieces of that
    repository's indexed code are found, with the same limits as Ask (`ASK_TOP_K`,
    `ASK_MAX_CHUNKS_PER_FILE`, `ASK_MAX_CONTEXT_CHARS`).

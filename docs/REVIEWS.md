@@ -41,7 +41,9 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 ## Credentials
 
 - **Credential-looking lines are never sent to the AI.** Any diff line that looks like a key, token or
-  password (added, removed or unchanged) is replaced before the model sees the diff. A removed key
+  password (added, removed or unchanged) is replaced before the model sees the diff. A private key
+  is replaced whole, even when GitHub's hunk shows only part of its body (a rotated key), and the pull
+  request's title and description are checked the same way. A removed key
   matters too: deleting a leaked key from the code does not revoke it. Added ones are also reported by
   DevPilot itself as a **security finding** (marked "found by the credential scanner") with the line
   number.
