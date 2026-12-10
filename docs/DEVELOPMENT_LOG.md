@@ -3,6 +3,49 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Background jobs under row-level security (2026-12-10)
+
+Brief phase 8 groundwork, from the open item in `docs/IMPLEMENTATION_STATUS.md` ("Row-level security
+for background jobs and webhooks") and `ROADMAP.md`. Jobs used to run in system mode from start to
+finish, which every policy lets through (`(rule) OR system`), so a missing filter in a job could read
+or change another organization's rows with nothing in the database to stop it.
+
+- `act_for_org` (`app/db/tenancy.py`): narrows a session, including a system-mode one, to one
+  organization for the rest of its life. `set_org` alone would not have worked: it leaves the system
+  flag on.
+- `app/services/job_scope.py`: finds the organization of an installation, a repository, a review and
+  a CI analysis by following the same foreign keys as the policies, and `act_for`.
+- Indexing, reviews, CI analyses and GitHub syncs call it first thing after a successful claim. The
+  claim, heartbeats, cancel checks, saving and `_finish` on the error paths all keep working, now
+  scoped. If the work is no longer connected to an organization the session is left as it was and
+  the job fails on its own "no longer connected" check, as before.
+- Stays in system mode, documented in `docs/SECURITY.md`: each job's claim and lookup, GitHub
+  webhooks (an event names an installation; finding its organization means looking across all of
+  them), AI usage records (own session, explicit organization) and migrations.
+- No migration, no new setting, no web change.
+
+Checks run:
+
+- `tests/test_job_isolation.py` (16 tests): the helper on every database; on PostgreSQL as the
+  unprivileged role, a system session acting for org A sees only A's rows in every counted table,
+  cannot write B's, keeps that across commit and rollback, and `set_org` afterwards never shows both;
+  the four lookups; each of the four jobs runs its body acting for its own organization (and, where
+  RLS is enforced, sees only that organization's installations and repositories) and still records a
+  failure; the webhook handler is still in system mode.
+- Mutation check: with `act_for_org` keeping the system flag, 9 of the 16 fail on PostgreSQL,
+  including the four database-level ones.
+- API on SQLite: 1435 passed, 62 skipped. API on PostgreSQL 16 as the unprivileged role:
+  PG_RESULT. ruff and mypy clean (202 files).
+- Docker (`docker compose --profile app up -d --build --wait`), on the real database with RLS
+  enforced: a job session sees all 32 repositories in system mode; acting for each of the three
+  workspaces it sees 32, 0 and 0 and no other workspace's installation. One real GitHub sync queued
+  through Celery succeeded (109 s, status idle, no errors in the worker log). Indexing, a review and a
+  CI analysis were not run in Docker, to save the daily AI quota; their tests above run the real
+  claim-narrow-finish path on PostgreSQL.
+
+Still open: GitHub webhooks stay in system mode by design. CI on GitHub has not run since
+2026-11-13 (the account is locked for billing), so these results are local runs only.
+
 ## Task history (2026-12-10)
 
 The last open item of issue planning: a page listing every issue plan, test draft and docs draft

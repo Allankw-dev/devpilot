@@ -1,7 +1,9 @@
 # Implementation status
 
 Checked against the project brief ("Master Development Instruction"). A box is ticked only when
-the feature works and has automated tests. Last updated for **Phase 10, milestone F (navigation finished)**, the open-source readiness step and security foundations milestones A and B (2026-11-26).
+the feature works and has automated tests. Last updated for **background jobs under row-level security** (2026-12-10). The phase headings below
+were last reviewed for Phase 10, milestone F, the open-source readiness step and security foundations
+milestones A and B (2026-11-26).
 
 Numbering note: the brief has its own eight phases. This repo's early commits used a different
 numbering (Phases 1 to 7). To avoid confusion this file uses the brief's names, and the
@@ -43,12 +45,17 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] Playwright end-to-end tests
 - [x] Team page: members, roles (with the same rules the server enforces), teams, leave workspace
 - [ ] Invitations: you can only add people who have already signed in once
-- [x] PostgreSQL row-level security: 21 organization-owned tables (migration 0011), enforced when the API
+- [x] PostgreSQL row-level security: 23 organization-owned tables (migration 0011; `code_imports` in 0012,
+      `ai_tasks` in 0014), enforced when the API
       connects as an unprivileged role (`DATABASE_ROLE`); `/health` reports whether it is enforced
 - [x] Docker creates the unprivileged `devpilot_app` role on first start and `.env.example` sets
       `DATABASE_ROLE` (an existing database needs the one-line command in `SELF_HOSTING.md` step 6)
-- [ ] Row-level security for background jobs and webhooks (they run in system mode, protected by the code's
-      own scoping)
+- [x] Background jobs under row-level security: indexing, reviews, CI analyses and GitHub syncs act for
+      their organization once they have claimed their work (`app/services/job_scope.py`), tested on
+      PostgreSQL as an unprivileged role (2026-12-10). Three places stay in system mode by design, protected by
+      the code's own scoping: each job's claim step (it has to read its own row to learn whose work it is),
+      GitHub webhooks (an event names an installation, not an organization) and AI usage records (their own
+      session, with an explicit organization)
 - [x] Docker images for the API and web app (non-root, hash-checked runtime dependencies, base images pinned by
       digest) and `docker compose --profile app up` for the whole stack with a migration step; built and run on
       Windows with Docker Desktop on 2026-12-09, and built in CI. Not yet: HTTPS, several API containers behind a

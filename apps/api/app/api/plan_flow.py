@@ -22,7 +22,13 @@ from app.services.github.client import GitHubClient, GitHubError
 from app.services.indexing.retrieval import Retriever, file_list, search_hits
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
-from app.services.planning.plan import IssueText, plan_issue, safe_issue_body, search_text
+from app.services.planning.plan import (
+    IssueText,
+    plan_issue,
+    safe_issue_body,
+    safe_issue_title,
+    search_text,
+)
 from app.services.tasks import TaskTarget, recorded_task
 
 logger = logging.getLogger(__name__)
@@ -97,10 +103,13 @@ def run_issue_plan(
         raw_body = data.get("body")
         title = issue.title
         if isinstance(raw_title, str) and raw_title.strip():
-            title = raw_title.strip()[:300]
+            title = raw_title.strip()
+        title, title_withheld = safe_issue_title(title)  # checked whole, then cut
+        title = title[:300]
         body, withheld = safe_issue_body(
             raw_body if isinstance(raw_body, str) else "", settings.issue_plan_max_body_chars
         )
+        withheld += title_withheld
         text = IssueText(repository=repo.full_name, number=issue.number, title=title, body=body)
         ctx = CallContext(feature=FEATURE, org_id=org_id, user_id=user_id)
 

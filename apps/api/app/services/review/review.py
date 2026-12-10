@@ -20,6 +20,7 @@ from app.services.llm import (
     Usage,
     untrusted,
 )
+from app.services.ci.logs import withhold_secrets
 from app.services.review.diff import Redaction, Selection
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
@@ -137,8 +138,12 @@ def coverage_note(sel: Selection) -> str:
 def render_user_message(
     title: str, body: str, base: str, head: str, repository: str, sel: Selection
 ) -> str:
+    # The title and description are the author's text and can hold a pasted credential, so
+    # they are checked like the diff before the model sees them.
+    (title,), _ = withhold_secrets([title])
+    description, _ = withhold_secrets(body.strip().replace("\r\n", "\n").split("\n"))
     context = f"Repository: {repository}\nTitle: {title}\nBranches: {head} into {base}\n\n"
-    context += body.strip() or "(no description)"
+    context += "\n".join(description) or "(no description)"
     parts = [untrusted("pull request title and description", context, max_chars=6000)]
     for f in sel.files:
         parts.append(untrusted(f"diff {f.path}", f.text, max_chars=60_000))

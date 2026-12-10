@@ -27,6 +27,7 @@ from app.db.models import (
 )
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
 from app.services.job_control import JobCancelled, ensure_owned
+from app.services.job_scope import act_for, org_of_review
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -227,6 +228,7 @@ def run_review(
                 return "busy"
             return "skipped"
         try:
+            act_for(db, org_of_review(db, review_id))  # see app.services.job_scope
             _review(db, github, get_llm, settings, review_id, run_id)
             return "ready"
         except JobCancelled:

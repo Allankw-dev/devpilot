@@ -10,7 +10,7 @@ A log is untrusted text and can hold secrets, so before anything is sent to the 
 import re
 from dataclasses import dataclass
 
-from app.services.indexing.secretscan import contains_secret
+from app.services.indexing.secretscan import secret_lines
 
 WITHHELD = "[line withheld: looked like a credential]"
 OMITTED = "[... {n} lines omitted ...]"
@@ -22,8 +22,6 @@ LINES_AFTER = 4
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?")
-_PRIVATE_KEY_START = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")
-_PRIVATE_KEY_END = re.compile(r"-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")
 _ANCHOR = re.compile(
     r"##\[error\]|\berror\b|\bfailed\b|\bfailure\b|\bfatal\b|traceback|exception|"
     r"assertion|exit code|npm err!|\bpanic\b|cannot find|not found|timed out|segmentation",
@@ -53,34 +51,17 @@ def clean_lines(raw: str) -> list[str]:
             line = "ERROR: " + line.removeprefix("##[error]").strip()
         elif line.startswith("##[warning]"):
             line = "WARNING: " + line.removeprefix("##[warning]").strip()
-        out.append(line[:MAX_LINE_CHARS])
+        out.append(line)  # cut to MAX_LINE_CHARS only after the credential check
     return out
 
 
 def withhold_secrets(lines: list[str]) -> tuple[list[str], int]:
-    """Replace credential-looking lines. A private key block is replaced from its first line
-    to its last, because the key body itself looks like harmless text."""
-    safe: list[str] = []
-    count = 0
-    in_key = False
-    for line in lines:
-        if in_key:
-            count += 1
-            safe.append(WITHHELD)
-            if _PRIVATE_KEY_END.search(line):
-                in_key = False
-            continue
-        if _PRIVATE_KEY_START.search(line):
-            count += 1
-            safe.append(WITHHELD)
-            in_key = not _PRIVATE_KEY_END.search(line)
-            continue
-        if contains_secret(line):
-            count += 1
-            safe.append(WITHHELD)
-            continue
-        safe.append(line)
-    return safe, count
+    """Replace credential-looking lines. A private key is replaced from its first line to its
+    last, because the key body itself looks like harmless text; a body whose first line is not
+    there (a log tail that starts inside it) is caught by its shape (`secret_lines`)."""
+    hidden = secret_lines(lines)
+    safe = [WITHHELD if i in hidden else line for i, line in enumerate(lines)]
+    return safe, len(hidden)
 
 
 def _around(anchor: int) -> list[int]:
@@ -97,7 +78,10 @@ def _around(anchor: int) -> list[int]:
 def build_excerpt(raw: str, *, max_chars: int, cut_before: bool = False) -> LogExcerpt:
     """The part of a log worth reading, within `max_chars`. `cut_before` says the download
     already dropped the start of the log."""
+    # Check whole lines, then cut them: cutting first could leave half a credential that no
+    # longer looks like one (a quoted password missing its closing quote).
     lines, withheld = withhold_secrets(clean_lines(raw))
+    lines = [line[:MAX_LINE_CHARS] for line in lines]
     n = len(lines)
     if n == 0:
         return LogExcerpt("", withheld, cut_before, 0)

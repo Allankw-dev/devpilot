@@ -16,10 +16,11 @@ and roles. GitHub access is read-only.
   endpoints.
 - Security basics, part 2 (done): an audit log that admins can read, and AI usage limits that
   concurrent requests can't get past, with an optional daily cap per workspace.
-- Security basics, part 3: cancelling jobs is done in the API (the web buttons are next), and enforcing the
-  web Content-Security-Policy once it has been checked in a browser.
-- Row-level security is in and on by default for new Docker installs; later: per-organization context for
-  background jobs.
+- Security basics, part 3 (done): cancelling jobs from the API and the web app, and the web
+  Content-Security-Policy enforced in production after a check in a browser.
+- Row-level security is in and on by default for new Docker installs, and background jobs (indexing,
+  reviews, CI analyses, GitHub syncs) act for their workspace once they have claimed their work. GitHub
+  webhooks still look across workspaces, by design.
 - Dockerfiles for the API and web app (done: `docker compose --profile app up` runs the whole stack); next: a
   documented internet-facing deployment with HTTPS and backups.
 

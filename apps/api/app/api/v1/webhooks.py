@@ -30,6 +30,9 @@ def _apply(
     retention: timedelta,
 ) -> tuple[str, list[uuid.UUID]]:
     scheduled: list[uuid.UUID] = []
+    # System mode on purpose: an event names a GitHub installation, not one of our organizations,
+    # and finding which organization holds it means looking across all of them. The jobs it
+    # schedules act for their own organization once they run (app.services.job_scope).
     with factory() as db:
         db.add(WebhookDelivery(delivery_id=delivery, event=event))
         try:
