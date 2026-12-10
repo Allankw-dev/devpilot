@@ -95,6 +95,15 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **Parts of a private key could reach the AI model.** Only a key's `BEGIN` line was caught where
+  text was checked line by line, so a key's body went through in review diffs, in a CI log tail
+  that started inside a key, and in indexed chunks when the chunker cut a key in two. One check
+  (`secret_lines` in `app/services/indexing/secretscan.py`) now reads the text as a whole and
+  withholds a key from its first line to its last, and recognises a key's body even without its
+  first line. CI log lines are checked before they are shortened (shortening first could hide a
+  password). Pull request titles and descriptions in reviews, and issue titles in plans, are now
+  checked too. Files with a withheld line are indexed again once, so chunks stored before this fix
+  are replaced. No migration and no new setting.
 - A control character such as NUL in a search box or `?q=` filter reached PostgreSQL and came back as a
   500; such input is now refused with a 422. Names also refuse text-direction characters, which could
   make an audit-log entry display as something else.

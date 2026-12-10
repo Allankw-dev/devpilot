@@ -92,7 +92,11 @@ Never indexed:
 Dropped before embedding: any chunk that looks like a credential (private key blocks, AWS, GitHub,
 Google, Anthropic, Slack, Stripe, npm, GitLab and Hugging Face keys, JWTs and bearer tokens, passwords in
 connection URLs, and `password = "..."` or `AWS_SECRET_ACCESS_KEY=...` style assignments). The table shows
-how many. The same detector protects review diffs and CI logs (`app/services/indexing/secretscan.py`).
+how many. A file is checked as a whole before it is cut into chunks, so every chunk holding part of a
+private key is dropped, not only the one with its first line. A file with a withheld line is read
+again when the check changes (`SECRETSCAN_VERSION`), so chunks stored under an older check are
+replaced; other files keep what is stored. The same detector protects review diffs and CI logs
+(`app/services/indexing/secretscan.py`).
 This is a safety net, not a guarantee: still keep real secrets out of repositories.
 
 Add your own exclusions with `INDEX_EXCLUDE` (comma separated):

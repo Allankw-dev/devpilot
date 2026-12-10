@@ -294,6 +294,20 @@ def test_citations_in_several_texts_share_one_numbering() -> None:
     assert [(c.n, c.hit) for c in cited] == [(1, hits[2]), (2, hits[0])]
 
 
+def test_a_credential_in_the_issue_title_reaches_neither_the_model_nor_the_search(
+    env: PlanEnv,
+) -> None:
+    env.set_issue(10, title=f"Login fails with {TOKEN}", body="Steps to reproduce")
+    env.ask.script(plan_json())
+    body = env.plan().json()
+
+    assert body["withheld_lines"] == 1
+    prompt = env.ask.generation.requests[0].messages[0].content
+    assert TOKEN not in prompt and "Steps to reproduce" in prompt
+    assert env.ask.embedder is not None and env.ask.embedder.texts
+    assert all(TOKEN not in t for t in env.ask.embedder.texts)
+
+
 def test_the_issue_body_is_cut_after_credentials_are_withheld() -> None:
     body, withheld = safe_issue_body(f"a\n{TOKEN}\n" + "b" * 50, max_chars=20)
     assert withheld == 1 and TOKEN not in body and len(body) == 20

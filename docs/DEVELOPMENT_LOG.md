@@ -3,6 +3,42 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Private keys withheld whole (2026-12-10)
+
+A read-through found that the credential check worked one line at a time. A private key's
+`BEGIN` line was caught, but its body lines (plain base64) were not. A key split across chunks, a
+review hunk that changed only body lines, or a CI log tail that started inside a key could send part
+of a key to the model.
+
+- `secretscan.secret_lines(lines)` marks whole key blocks: everything from `BEGIN` to `END`, plus
+  standalone base64 key-body lines (40+ characters mixing upper case, lower case and digits) and the
+  short line that ends a body. Every other line still goes through `contains_secret`.
+- It is used by:
+  - CI logs (`withhold_secrets`); lines are now cut to length after the check, not before;
+  - review diffs (`render_file`, per hunk); `scan_for_credentials` still reports one finding per key;
+  - indexing (chunks overlapping a withheld line are skipped);
+  - PR titles and descriptions in review prompts;
+  - issue titles in plans (`safe_issue_title`, checked before the title is cut).
+- `SECRETSCAN_VERSION` is added to the indexing digest **only** for files that have withheld lines,
+  so a change to the check re-reads those files once. Other files are not re-embedded.
+- The production code reached main in `6bbb410` (pull request #49) without its tests. This entry
+  adds the tests, a fix to `test_ci_logs.py`, and the import order in `review/review.py`. Without
+  them, main has one failing test (`test_very_long_lines_are_clipped`) and one ruff error.
+
+Checks:
+
+- **API on SQLite:** 1450 passed, 62 skipped.
+- **ruff:** all checks passed. **mypy:** no issues in 203 files.
+- **The new tests catch the bug:** with `secret_lines` reverted to a per-line check, 9 of them failed.
+- **API on PostgreSQL:** not run for this entry; Docker Desktop was stopped. The last full PostgreSQL
+  run (1465 passed, 32 skipped) was on the code before this change.
+
+Still open:
+
+- Prompt text in `ci/analysis.py` built outside `untrusted()` was not re-checked.
+- The key-body rule may also withhold standalone base64 blobs, such as certificates or embedded data.
+  This is deliberate: it errs toward withholding.
+
 ## Background jobs under row-level security (2026-12-10)
 
 Brief phase 8 groundwork, from the open item in `docs/IMPLEMENTATION_STATUS.md` ("Row-level security
@@ -35,7 +71,12 @@ Checks run:
 - Mutation check: with `act_for_org` keeping the system flag, 9 of the 16 fail on PostgreSQL,
   including the four database-level ones.
 - API on SQLite: 1435 passed, 62 skipped. API on PostgreSQL 16 as the unprivileged role:
-  PG_RESULT. ruff and mypy clean (202 files).
+  1465 passed, 32 skipped (scratch database, PostgreSQL 16 in Docker on Windows; the job-isolation
+  file alone: 16 passed, none skipped). ruff and mypy clean (202 files).
+- Docs brought in line: the `app.system` description in `app/db/tenancy.py` and `docs/SECURITY.md`,
+  the table count there (23, not 21), the reasons for the three system-mode exceptions in
+  `docs/IMPLEMENTATION_STATUS.md`, and the roadmap line on security basics part 3 (the cancel buttons
+  and the enforced CSP are both done).
 - Docker (`docker compose --profile app up -d --build --wait`), on the real database with RLS
   enforced: a job session sees all 32 repositories in system mode; acting for each of the three
   workspaces it sees 32, 0 and 0 and no other workspace's installation. One real GitHub sync queued

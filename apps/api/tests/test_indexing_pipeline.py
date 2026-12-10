@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings
 from app.db.models import CodeChunk, IndexedFile, Repository
 from app.services.github.client import GitHubClient
+from app.services.indexing import pipeline as index_pipeline
 from app.services.indexing.chunker import chunk_file
 from app.services.indexing.pipeline import (
     FLUSH_FILES,
@@ -19,6 +20,7 @@ from app.services.indexing.pipeline import (
     request_index,
 )
 from app.services.indexing.retrieval import commit_shas
+from app.services.indexing.secretscan import SECRETSCAN_VERSION
 from app.services.llm import LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -209,6 +211,43 @@ def test_skipped_secret_chunks_stay_counted_across_incremental_runs(env: IndexEn
     env.run()
     env.run()  # nothing changed, so main.py isn't re-chunked
     assert env.index().chunks_skipped == 1
+
+
+# Shaped like a PEM key, long enough that the chunker has to cut it into several pieces.
+KEY_BODY = [
+    "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7Vq3pF0b8Qz" + f"{i:02d}" for i in range(80)
+]
+KEY_FILE = "\n".join(
+    ["Deploy notes", "", "-----BEGIN PRIVATE KEY-----", *KEY_BODY, "Wq3pF0b8Q==",
+     "-----END PRIVATE KEY-----", "", "Rotate it every month."]
+)  # fmt: skip
+
+
+def test_a_key_the_chunker_splits_is_withheld_whole(env: IndexEnv) -> None:
+    env.files["docs/deploy.txt"] = KEY_FILE
+    env.run()
+
+    sent = "\n".join(env.embedder.texts)
+    stored = "".join(c.content for c in env.chunks())
+    assert not any(line in sent or line in stored for line in KEY_BODY)
+    assert "Wq3pF0b8Q==" not in sent and "Wq3pF0b8Q==" not in stored
+    assert env.stored_files()["docs/deploy.txt"].chunks_skipped >= 2  # it was cut in pieces
+
+
+def test_a_file_with_withheld_lines_is_read_again_when_the_check_changes(
+    env: IndexEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env.files["docs/deploy.txt"] = KEY_FILE
+    env.run()
+    calls = env.embedder.calls
+    env.run()
+    assert env.embedder.calls == calls  # unchanged, and the check unchanged: reused
+
+    monkeypatch.setattr(index_pipeline, "SECRETSCAN_VERSION", SECRETSCAN_VERSION + 1)
+    env.embedder.texts.clear()
+    env.run()
+    # Only that file is read again: files with nothing withheld keep what is stored.
+    assert env.embedder.texts and all("docs/deploy.txt" in t for t in env.embedder.texts)
 
 
 def test_files_over_the_size_limit_are_skipped(env: IndexEnv, gh_settings: Settings) -> None:

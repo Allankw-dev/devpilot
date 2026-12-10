@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.services.ci.logs import withhold_secrets
 from app.services.llm import (
     UNTRUSTED_CONTENT_NOTICE,
     CallContext,
@@ -20,7 +21,6 @@ from app.services.llm import (
     Usage,
     untrusted,
 )
-from app.services.ci.logs import withhold_secrets
 from app.services.review.diff import Redaction, Selection
 
 Severity = Literal["critical", "high", "medium", "low", "info"]

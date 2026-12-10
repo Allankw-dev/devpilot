@@ -24,9 +24,10 @@ def test_clean_lines_strips_timestamps_escape_codes_and_noise() -> None:
     ]
 
 
-def test_very_long_lines_are_clipped() -> None:
+def test_very_long_lines_are_clipped_after_the_credential_check() -> None:
     (line,) = clean_lines("x" * 5000)
-    assert len(line) == 400
+    assert len(line) == 5000  # whole here, so the check sees all of it
+    assert len(build_excerpt("x" * 5000, max_chars=10_000).text) == 400
 
 
 def test_credential_looking_lines_are_withheld_and_counted() -> None:

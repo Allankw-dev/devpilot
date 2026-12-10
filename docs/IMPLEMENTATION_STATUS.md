@@ -13,8 +13,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1071 passed, 27 skipped (the skipped ones need PostgreSQL); run 2026-12-08 on the Ask-impact branch |
-| API on PostgreSQL 16 + pgvector | 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| API on SQLite | 1450 passed, 62 skipped (the skipped ones need PostgreSQL); run 2026-12-10 with private keys withheld whole |
+| API on PostgreSQL 16 + pgvector | 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
 | Web (Vitest) | 317 passed in 39 files (run 2026-12-08 on the dependency-graph web branch); lint, typecheck and `npm run build` pass |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -165,6 +165,10 @@ Milestones A and B, with tests:
       unsafe settings (`Settings.unsafe_settings()`)
 - [x] A test that every route is signed-in, membership-checked and role-checked as it should be, and a
       test that no tracked file holds a credential
+- [x] A private key is withheld whole wherever text goes to the model (review diffs, CI logs, indexed
+      chunks, the file viewer and drafts), even when the text starts inside it; CI log lines are checked
+      before they are shortened; pull request titles and descriptions and issue titles are checked too
+      (2026-12-10, `secret_lines` in `app/services/indexing/secretscan.py`)
 - [x] Atomic AI usage limits for Ask, reviews and CI analyses (per person per minute), tested with real
       concurrent connections on PostgreSQL; optional daily cap per workspace
 - [x] Audit log (member, team, GitHub, indexing, review, CI and AI-connection actions) with an
