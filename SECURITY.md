@@ -56,7 +56,8 @@ Be aware of these before you expose an instance to the internet. The current lis
 [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md); at the time of writing it includes:
 
 - Row-level security in PostgreSQL only applies when the API connects as an unprivileged role
-  (`DATABASE_ROLE`); background jobs and webhooks act across workspaces by design.
+  (`DATABASE_ROLE`). GitHub webhooks, and each background job until it has claimed its work, act
+  across workspaces by design; after the claim a job acts for one workspace.
 - The audit log can be changed by anyone with database access, has no retention setting and no export.
 - The web app's Content-Security-Policy is enforced in production but allows inline scripts;
   details in [`docs/SECURITY.md`](docs/SECURITY.md).

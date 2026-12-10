@@ -63,6 +63,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **Background jobs act for one workspace.** Indexing, reviews, CI analyses and GitHub syncs used to
+  run in system mode from start to finish, protected only by their own queries. Each now claims its
+  work, looks up which workspace it belongs to and narrows its database session to that workspace,
+  so PostgreSQL row-level security applies to the rest of the job as it does to a web request
+  (`app/services/job_scope.py`, `act_for_org` in `app/db/tenancy.py`). GitHub webhooks stay in
+  system mode by design. No migration and no new setting.
 - **Docker reads the GitHub App key file.** Compose mounts the file named by
   `GITHUB_APP_PRIVATE_KEY_PATH` in `.env` (a Windows path is fine) read-only into the API, worker
   and migration containers, so the Files tab, drafts, indexing and reviews work in Docker without

@@ -11,7 +11,8 @@ that last for one transaction only:
 
 - `app.org_id`:  the organization the request works inside (set once membership is verified).
 - `app.user_id`: the signed-in user (lets someone list their own organizations and memberships).
-- `app.system`:  `on` for background jobs, webhooks and migrations, which act across organizations.
+- `app.system`:  `on` where no single organization applies yet: a background job until it has
+  claimed its work and found whose it is (then `act_for_org`), webhooks and migrations.
 
 Each protected table has one policy that compares a row to those settings. A setting that was never
 set reads as NULL, so a request that forgot to say who it is sees nothing (it fails closed).
@@ -27,7 +28,11 @@ What it does NOT do
 - It only applies to a database role that is neither a superuser nor `BYPASSRLS`. A superuser (the
   default user of the stock Docker image) skips every policy. Run the API as an unprivileged role,
   or set `DATABASE_ROLE`; `rls_status()` and `/health` tell you whether it is being enforced.
-- Background jobs run in system mode, so they are protected by the code's own scoping, not by RLS.
+- System mode is left only where no single organization applies yet: a job claiming its row and
+  finding out whose it is (`app.services.job_scope`), a GitHub webhook working out which
+  installation an event is for, AI usage records (written with an explicit `org_id`) and
+  migrations. Indexing, reviews, CI analyses and GitHub syncs then act for their organization
+  (`act_for_org`), so the policies apply to them as they do to a request.
 """
 
 import uuid
@@ -210,7 +215,21 @@ def _apply_now(db: Session) -> None:
 
 def set_org(db: Session, org_id: uuid.UUID | str) -> None:
     """From here on this session acts inside one organization. Call it only after checking that
-    the signed-in user is a member."""
+    the signed-in user is a member.
+
+    It does not narrow a system-mode session: every policy is "(rule) OR system", so such a
+    session would still see every organization. A background job uses `act_for_org` instead."""
+    db.info["org_id"] = str(org_id)
+    _apply_now(db)
+
+
+def act_for_org(db: Session, org_id: uuid.UUID | str) -> None:
+    """Narrow a session, including a system-mode one, to one organization for the rest of its
+    life. A background job calls it once it has claimed its work and read, from a row it owns,
+    which organization that work belongs to; after that the database shows and accepts only
+    that organization's rows, as for a web request. Nothing turns system mode back on for this
+    session (the session's factory is not changed)."""
+    db.info.pop("system", None)
     db.info["org_id"] = str(org_id)
     _apply_now(db)
 

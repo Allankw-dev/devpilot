@@ -24,6 +24,7 @@ from app.services.ci.analysis import JobInput, analyze_failure
 from app.services.ci.logs import build_excerpt
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
 from app.services.job_control import JobCancelled, ensure_owned
+from app.services.job_scope import act_for, org_of_analysis
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -225,6 +226,7 @@ def run_analysis(
                 return "busy"
             return "skipped"
         try:
+            act_for(db, org_of_analysis(db, analysis_id))  # see app.services.job_scope
             _analyze(db, github, get_llm, settings, analysis_id, run_id)
             return "ready"
         except JobCancelled:

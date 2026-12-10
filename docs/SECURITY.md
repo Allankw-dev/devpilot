@@ -165,14 +165,15 @@ turned on by migration `0011`.
 
 **How it works.** A request tells the database who it acts for with three settings that last for one
 transaction: the organization (`app.org_id`, set once membership is verified), the user
-(`app.user_id`, so someone can list their own organizations) and `app.system` (background jobs,
-webhooks and migrations, which act across organizations). Each protected table has one policy that
+(`app.user_id`, so someone can list their own organizations) and `app.system` (where no single
+organization applies yet: a background job until it has claimed its work, webhooks and
+migrations; see below). Each protected table has one policy that
 compares its rows to those settings. A setting nobody set reads as NULL, so a request that forgot to
 say who it is sees nothing. Tables without their own `org_id` (a review finding, a code chunk) are
 visible only if their parent is: finding, review, pull request, repository, installation,
 organization.
 
-**What it protects.** 21 tables: everything that holds organization data, including repositories,
+**What it protects.** 23 tables: everything that holds organization data, including repositories,
 pull requests, reviews, code chunks, CI analyses, conversations, memberships, teams, audit logs and
 AI usage. Three tables are exempt on purpose and say why in `EXEMPT_TABLES`: `users` (sign-in looks
 a user up before any organization is known), `webhook_deliveries` and `rate_counters` (no
@@ -189,8 +190,15 @@ connection skips them, or the migration has not run) or `not_applicable` (not Po
 
 - It is not a defense against SQL injection or a stolen database login: anyone who can run
   arbitrary SQL can also set the settings. It defends against application bugs.
-- Background jobs, webhooks and migrations run in system mode, so for them the code's own scoping
-  is the only lock.
+- Background jobs act for one organization once they have claimed their work. Indexing, reviews,
+  CI analyses and GitHub syncs start in system mode (a job has to read its own row to learn whose
+  work it is), then narrow their session to that organization (`act_for_org`, looked up in
+  `app/services/job_scope.py`), so the policies hold for the rest of the job;
+  `tests/test_job_isolation.py` checks each of them on PostgreSQL.
+- System mode stays where no single organization applies: each job's claim and lookup, GitHub
+  webhooks (an event names an installation, and finding its organization means looking across all
+  of them), AI usage records (written by their own session with an explicit organization) and
+  migrations. For these the code's own scoping is the only lock.
 - Cross-organization facts cannot be looked up from a request any more. Where the code needed one,
   it now lets a unique index decide (an organization address, a GitHub installation already
   connected elsewhere).
@@ -207,7 +215,8 @@ connection skips them, or the migration has not run) or `not_applicable` (not Po
 - All limits use fixed windows (up to twice the limit across a boundary), and the workspace AI cap
   counts requests, not model calls.
 - Row-level security applies only if the API connects as an unprivileged database role
-  (`DATABASE_ROLE`); a superuser skips it (above). Jobs and webhooks run in system mode.
+  (`DATABASE_ROLE`); a superuser skips it (above). GitHub webhooks, each job's claim step and AI
+  usage records still run in system mode (above).
 - The audit log is not tamper-proof (someone with database access can change it), has no retention
   setting and no export, and records job requests when accepted, not when they finish.
 - Uvicorn's own start-up and error lines are not JSON (the app's lines are).

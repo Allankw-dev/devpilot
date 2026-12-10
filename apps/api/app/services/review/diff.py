@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from app.services.indexing.filters import FileRules, clean_path
 from app.services.indexing.languages import language_of
-from app.services.indexing.secretscan import contains_secret
+from app.services.indexing.secretscan import contains_secret, secret_lines
 
 MAX_LINE_CHARS = 400
 MAX_DELETED_LISTED = 30
@@ -163,11 +163,13 @@ def render_file(fd: FileDiff, budget: int) -> RenderedFile:
         block: list[str] = [hunk.header]
         hunk_visible: list[int] = []
         hunk_added: list[int] = []
-        for ln in hunk.lines:
+        # Every kind of line, not only added ones: a PR that deletes a leaked key still shows
+        # the key on its removed lines, and the key is usually still live. The hunk is read as
+        # one text, so a private key is withheld whole, even when the hunk starts inside it.
+        hidden = secret_lines([ln.text for ln in hunk.lines])
+        for i, ln in enumerate(hunk.lines):
             text = ln.text
-            # Every kind of line, not only added ones: a PR that deletes a leaked key still
-            # shows the key on its removed line, and the key is usually still live.
-            if contains_secret(text):
+            if i in hidden:
                 text = REDACTED
             if len(text) > MAX_LINE_CHARS:
                 text = text[:MAX_LINE_CHARS] + " …[cut]"

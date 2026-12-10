@@ -111,6 +111,13 @@ def safe_issue_body(body: str, max_chars: int) -> tuple[str, int]:
     return "\n".join(lines)[:max_chars], withheld
 
 
+def safe_issue_title(title: str) -> tuple[str, int]:
+    """The issue title as the model and the code search may see it: withheld if it looks like a
+    credential. Returns the text and 1 if it was withheld, else 0."""
+    (line,), withheld = withhold_secrets([title])
+    return line, withheld
+
+
 def search_text(issue: IssueText, max_chars: int = 2000) -> str:
     """What the code search looks for: the title, then the start of the (already safe) body."""
     return f"{issue.title}\n\n{issue.body}"[:max_chars]

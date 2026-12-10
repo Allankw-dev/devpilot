@@ -22,6 +22,7 @@ from app.db.models import (
     WorkflowRun,
 )
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
+from app.services.job_scope import act_for, org_of_installation
 
 logger = logging.getLogger(__name__)
 
@@ -372,6 +373,7 @@ def run_sync(
 
         status, error = "idle", None
         try:
+            act_for(db, org_of_installation(db, installation_pk))  # see app.services.job_scope
             installation = db.get(GithubInstallation, installation_pk)
             if installation is None:
                 return False

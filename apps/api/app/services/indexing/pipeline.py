@@ -52,8 +52,9 @@ from app.services.indexing.relationships import (
     extract_imports,
     names_column,
 )
-from app.services.indexing.secretscan import contains_secret
+from app.services.indexing.secretscan import SECRETSCAN_VERSION, contains_secret, secret_lines
 from app.services.job_control import JobCancelled, ensure_owned
+from app.services.job_scope import act_for, org_of_repository
 from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
 from app.services.llm.errors import (
     LLMAuthError,
@@ -316,6 +317,7 @@ def run_index(
                 return "busy"
             return "skipped"
         try:
+            act_for(db, org_of_repository(db, repo_id))  # see app.services.job_scope
             _index(db, github, get_llm, settings, repo_id, run_id, clock)
             return "ready"
         except JobCancelled:
@@ -483,7 +485,14 @@ def _index(
                     )
                 seen.add(path)
 
-                digest = hashlib.sha256(f"{CHUNKER_VERSION}\n".encode() + data).hexdigest()
+                # Read as one text, so a private key is caught whole even when the chunker
+                # splits it. For a file with such lines the check's version is part of the
+                # digest: when the check improves, the file is read again, not reused as stored.
+                hidden = secret_lines(text.splitlines())
+                version = f"{CHUNKER_VERSION}\n"
+                if hidden:
+                    version += f"secretscan {SECRETSCAN_VERSION}\n"
+                digest = hashlib.sha256(version.encode() + data).hexdigest()
                 known = reuse.get(path)
                 if known is not None and known.content_hash == digest:
                     running_chunks += known.chunk_count
@@ -503,7 +512,12 @@ def _index(
 
                 language = language_of(path)
                 chunks = chunk_file(text, language)
-                kept = [c for c in chunks if not contains_secret(c.text)]
+                kept = [
+                    c
+                    for c in chunks
+                    if not contains_secret(c.text)
+                    and not any(i in hidden for i in range(c.start_line - 1, c.end_line))
+                ]
                 running_chunks += len(kept)
                 if running_chunks > limits.max_chunks:
                     raise IndexFailed(

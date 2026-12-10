@@ -2,10 +2,16 @@
 
 This is a safety net, not a guarantee: it catches well-known token formats, `password = "..."`
 style assignments (quoted, or unquoted as in .env files, shell and YAML), bearer tokens and
-passwords inside connection URLs. A chunk that matches is skipped entirely.
+passwords inside connection URLs. A chunk that matches is skipped entirely. `secret_lines` reads
+a whole text, so a private key is withheld from its first line to its last.
 """
 
 import re
+from collections.abc import Sequence
+
+# Bump when the check changes: indexing then reads again every file with a line it withholds,
+# so chunks stored under an older check are replaced (app.services.indexing.pipeline).
+SECRETSCAN_VERSION = 2
 
 _PATTERNS = [
     re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"),
@@ -66,3 +72,45 @@ def _url_has_password(text: str) -> bool:
 
 def contains_secret(text: str) -> bool:
     return any(p.search(text) for p in _PATTERNS) or _url_has_password(text)
+
+
+# A private key spans many lines, and only its first one matches a pattern above: the body looks
+# like harmless text on its own.
+_KEY_START = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")
+_KEY_END = re.compile(r"-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")
+# A line of a key's body seen without its first line: a log tail or a diff hunk that starts
+# inside the key, or a piece of a long file. Nothing but base64, long, mixing cases and digits.
+# Only a line holding nothing else matches, so ordinary code is never caught by it.
+_KEY_BODY = re.compile(r"(?=[^a-z]*[a-z])(?=[^A-Z]*[A-Z])(?=[^0-9]*[0-9])[A-Za-z0-9+/]{40,}={0,2}")
+# The short last line of a body, right after it. It needs a digit, `+`, `/` or `=`, so a plain
+# word on the next line (`return`, `after`) is not taken for one.
+_KEY_BODY_END = re.compile(r"(?=.*[0-9+/=])[A-Za-z0-9+/]{2,}={0,2}")
+
+
+def secret_lines(lines: Sequence[str]) -> set[int]:
+    """The indexes of the lines to withhold from `lines`, read as one text in order: each line
+    that looks like a credential, and the whole of every private key, from its first line to its
+    last. A key whose first line is not there (the text starts inside it) is caught by the shape
+    of its body. Check full lines: cutting a line first can hide what makes it a credential."""
+    hidden: set[int] = set()
+    in_key = False
+    body = False  # the previous line was part of a key's body
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if in_key:
+            hidden.add(i)
+            in_key = not _KEY_END.search(line)
+            continue
+        if _KEY_START.search(line):
+            hidden.add(i)
+            in_key = not _KEY_END.search(line)  # a key written on one line closes itself
+            body = False
+            continue
+        if _KEY_BODY.fullmatch(stripped) or (body and _KEY_BODY_END.fullmatch(stripped)):
+            hidden.add(i)  # the body, then its short last line
+            body = True
+            continue
+        body = False
+        if contains_secret(line):
+            hidden.add(i)
+    return hidden
