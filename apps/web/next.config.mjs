@@ -18,6 +18,7 @@ const nextConfig = {
           isProd,
           apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001",
           supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          paddle: process.env.NEXT_PUBLIC_BILLING_PROVIDER === "paddle",
         }),
       },
     ];

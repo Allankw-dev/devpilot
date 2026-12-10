@@ -959,3 +959,62 @@ class MessageCreate(BaseModel):
 class MessagePairOut(BaseModel):
     user: ConversationMessageOut
     assistant: ConversationMessageOut
+
+
+# ---------- billing (docs/BILLING.md) ----------
+
+
+class PlanLimitsOut(BaseModel):
+    members: int
+    repos: int
+    daily_tokens: int
+    daily_requests: int
+
+
+class PlanOut(BaseModel):
+    name: Literal["free", "starter", "team"]
+    price_label: str  # shown on the page; Paddle's checkout shows the exact price with tax
+    limits: PlanLimitsOut
+    available: bool  # its Paddle prices are configured, so it can be bought
+
+
+class BillingUsageOut(BaseModel):
+    members: int
+    repos: int
+    tokens_today: int
+    requests_today: int
+
+
+class CheckoutConfigOut(BaseModel):
+    """What the browser needs to open Paddle's checkout. The client-side token is public by
+    design; the API key never leaves the server."""
+
+    environment: Literal["sandbox", "production"]
+    client_token: str
+
+
+class BillingOut(BaseModel):
+    enabled: bool  # BILLING_PROVIDER=paddle; when false nothing is limited by plan
+    plan: Literal["free", "starter", "team"]
+    status: str | None  # the subscription's status at Paddle, None on Free
+    interval: Literal["month", "year"] | None
+    renews_at: datetime | None
+    cancel_at: datetime | None
+    limits: PlanLimitsOut | None
+    usage: BillingUsageOut
+    plans: list[PlanOut]
+    checkout: CheckoutConfigOut | None
+    can_manage: bool  # admins and owners can upgrade, change plan and open the portal
+
+
+class CheckoutIn(BaseModel):
+    plan: Literal["starter", "team"]
+    interval: Literal["month", "year"] = "month"
+
+
+class CheckoutOut(BaseModel):
+    transaction_id: str
+
+
+class PortalOut(BaseModel):
+    url: str

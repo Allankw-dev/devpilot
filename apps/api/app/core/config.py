@@ -90,6 +90,34 @@ class Settings(BaseSettings):
     # AI provider calls running at once across every API server and worker. 0 = no cap.
     ai_max_concurrent_calls: int = Field(default=0, ge=0)
     ai_call_wait_seconds: float = Field(default=20.0, ge=0)  # wait for a free slot, then "busy"
+
+    # Billing (docs/BILLING.md). "none": no plans, nothing is limited by plan (self-hosting).
+    billing_provider: Literal["none", "paddle"] = "none"
+    paddle_environment: Literal["sandbox", "production"] = "sandbox"
+    paddle_api_key: SecretStr | None = None  # server only
+    paddle_webhook_secret: SecretStr | None = None  # the notification destination's secret key
+    paddle_client_token: str | None = None  # public by design: Paddle.js in the browser uses it
+    paddle_webhook_tolerance_seconds: int = Field(default=300, ge=5)
+    paddle_price_starter_monthly: str | None = None
+    paddle_price_starter_yearly: str | None = None
+    paddle_price_team_monthly: str | None = None
+    paddle_price_team_yearly: str | None = None
+    # What each plan allows. Change them here; Paddle only knows prices.
+    plan_free_members: int = Field(default=3, ge=1)
+    plan_free_repos: int = Field(default=1, ge=0)
+    plan_free_daily_tokens: int = Field(default=100_000, ge=0)
+    plan_free_daily_requests: int = Field(default=30, ge=0)
+    plan_free_price_label: str = "Free"
+    plan_starter_members: int = Field(default=5, ge=1)
+    plan_starter_repos: int = Field(default=5, ge=0)
+    plan_starter_daily_tokens: int = Field(default=300_000, ge=0)
+    plan_starter_daily_requests: int = Field(default=300, ge=0)
+    plan_starter_price_label: str = "$29 a month, or $290 a year"
+    plan_team_members: int = Field(default=15, ge=1)
+    plan_team_repos: int = Field(default=25, ge=0)
+    plan_team_daily_tokens: int = Field(default=1_000_000, ge=0)
+    plan_team_daily_requests: int = Field(default=1_500, ge=0)
+    plan_team_price_label: str = "$99 a month, or $990 a year"
     llm_max_output_tokens: int = 4096
     embedding_dimensions: int = 768  # must match the pgvector column added with indexing
 

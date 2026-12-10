@@ -33,8 +33,15 @@ API = "/api/v1"
 # ---------- every route is guarded ----------
 
 # The only routes anyone may call without signing in. Health probes reveal no data; the webhook
-# checks GitHub's signature over the raw body before reading anything.
-PUBLIC = {f"{API}/health", f"{API}/health/live", f"{API}/health/ready", f"{API}/webhooks/github"}
+# checks GitHub's signature over the raw body before reading anything, and the Paddle one checks
+# Paddle's.
+PUBLIC = {
+    f"{API}/health",
+    f"{API}/health/live",
+    f"{API}/health/ready",
+    f"{API}/webhooks/github",
+    f"{API}/webhooks/paddle",
+}
 
 # Changes inside a workspace that any member, viewers included, may make, and why.
 ANY_MEMBER_WRITES = {

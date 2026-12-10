@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, delete, update
+from sqlalchemy import case, delete, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
@@ -141,11 +141,34 @@ def enforce_user_rate(
     )
 
 
+def current_count(db: Session, key: str, window_seconds: int) -> int:
+    """How many of `key` were taken in the current window (0 if none)."""
+    bucket = _bucket(datetime.now(UTC), window_seconds)
+    count = db.scalar(
+        select(RateCounter.count).where(RateCounter.key == key, RateCounter.window == bucket)
+    )
+    return count or 0
+
+
+def org_daily_request_limit(db: Session, settings: Settings, org_id: uuid.UUID) -> int:
+    """The workspace's plan's daily AI requests when billing is on, else
+    AI_ORG_DAILY_REQUEST_LIMIT (0 = no cap)."""
+    from app.services.billing.plans import org_limits  # imports models; keep this module light
+
+    limits = org_limits(db, settings, org_id)
+    return limits.daily_requests if limits is not None else settings.ai_org_daily_request_limit
+
+
 def enforce_org_daily(db: Session, settings: Settings, org_id: uuid.UUID) -> None:
     """One organization's cap on AI requests (Ask, reviews, CI analyses, issue plans) per UTC
-    day.
-    Does nothing when AI_ORG_DAILY_REQUEST_LIMIT is 0."""
-    limit = settings.ai_org_daily_request_limit
+    day: its plan's when billing is on, else AI_ORG_DAILY_REQUEST_LIMIT.
+    Does nothing when billing is off and that setting is 0."""
+    limit = org_daily_request_limit(db, settings, org_id)
+    if limit <= 0 and settings.billing_provider == "paddle":
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Your workspace's plan includes no AI requests. Upgrade the plan in Settings.",
+        )
     if limit <= 0:
         return
     enforce(

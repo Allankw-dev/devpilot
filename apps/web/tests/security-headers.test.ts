@@ -92,3 +92,24 @@ describe("contentSecurityPolicy", () => {
     expect(dev).toContain("ws://localhost:*");
   });
 });
+
+describe("Paddle checkout", () => {
+  it("allows nothing from Paddle unless billing is on", () => {
+    for (const isProd of [true, false]) {
+      const csp = contentSecurityPolicy({ isProd, ...urls });
+      expect(csp).not.toContain("paddle.com");
+      expect(csp).not.toContain("frame-src");
+      expect(header(securityHeaders({ isProd, ...urls }), "Permissions-Policy")).toContain("payment=()");
+    }
+  });
+
+  it("allows Paddle's script, checkout frame and API when billing is on", () => {
+    const csp = contentSecurityPolicy({ isProd: true, ...urls, paddle: true });
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' https://cdn.paddle.com;");
+    expect(csp).toContain("frame-src https://buy.paddle.com https://sandbox-buy.paddle.com");
+    expect(csp).toContain("https://*.paddle.com");
+    expect(csp).toContain("frame-ancestors 'none'"); // nobody may frame DevPilot itself
+    const policy = header(securityHeaders({ isProd: true, ...urls, paddle: true }), "Permissions-Policy");
+    expect(policy).toContain('payment=("https://buy.paddle.com" "https://sandbox-buy.paddle.com")');
+  });
+});
