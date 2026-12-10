@@ -1,12 +1,12 @@
 import type { TestDraft } from "@/lib/api";
 
-/** Languages the API drafts tests for (apps/api/app/api/testgen_flow.py, CODE_LANGUAGES). */
-const CODE_LANGUAGES = new Set([
+/** Languages the API drafts tests and docs for (apps/api/app/api/file_flow.py, CODE_LANGUAGES). */
+export const CODE_LANGUAGES = new Set([
   "c", "cpp", "csharp", "dart", "go", "groovy", "java", "javascript", "kotlin", "lua",
   "php", "python", "r", "ruby", "rust", "scala", "shell", "svelte", "swift", "typescript", "vue",
 ]);
 
-/** Paths that already hold tests (apps/api/app/services/testgen/draft.py, _TEST_PATH). */
+/** Paths that already hold tests (apps/api/app/services/source_context.py, _TEST_PATH). */
 const TEST_PATH =
   /(^|\/)(tests?|__tests__|spec|specs)\/|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.(java|kt|cs)$/i;
 

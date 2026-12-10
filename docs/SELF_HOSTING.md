@@ -163,15 +163,16 @@ Every port listens on this machine's loopback addresses only (`127.0.0.1` and `:
    are compiled into the web image when it is built. Copy `NEXT_PUBLIC_SUPABASE_URL` and
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` across, then rebuild (`--build`). Both are public values.
    The browser's API address is set for you from `API_PORT`.
-2. **The GitHub App key goes in `.env` itself.** A Windows path such as
-   `GITHUB_APP_PRIVATE_KEY_PATH=C:\...` means nothing inside a container, so Compose ignores it there.
-   This PowerShell command adds the key to `.env` as one line (replace the path with yours):
+2. **The GitHub App key file is mounted for you.** Compose takes `GITHUB_APP_PRIVATE_KEY_PATH` from
+   `.env` (a Windows path such as `C:\Users\you\secrets\devpilot-github.pem` is fine) and mounts that
+   one file read-only into the API, the worker and the migration job. The web app never gets it.
+   Use a full path. There is nothing to copy; after changing the path, run `up -d` again.
 
-   ```powershell
-   $pem = (Get-Content -Raw "C:\path\to\your-app.private-key.pem").Trim() -replace "`r?`n", '\n'; Add-Content .env "GITHUB_APP_PRIVATE_KEY=$pem"
-   ```
-
-   Running the API by hand keeps working: it prefers the inline key when both are set.
+   - **Check the path.** Docker Desktop creates a mistyped path on your disk as an empty folder, and
+     mounts that. The API then says the key is missing (on the GitHub settings page, and in the
+     `missing` list admins see). Fix the path in `.env`, delete the empty folder, and run `up -d` again.
+   - **An inline key still works.** `GITHUB_APP_PRIVATE_KEY` in `.env` (the whole key on one line, with
+     `\n` for line breaks) wins over the file, in Docker and when running by hand.
 3. **Inside Docker the containers reach PostgreSQL and Redis by name** (`db`, `redis`); Compose sets
    `DATABASE_URL` and `REDIS_URL` for them, so leave those in `.env` as they are for running by hand.
    It also sets `CORS_ORIGINS` to the web app's address.
@@ -253,7 +254,7 @@ Restart the API, the worker and the web app. Read the newest entries of
 | Port already in use | something else holds 3001, 8001, 15433 or 6380; stop it or change the port in `docker-compose.yml`, `.env` and the commands |
 | Docker: the `migrate` container exits with an error | `docker compose logs migrate`; usually the database role or a setting in `.env` |
 | Docker: the sign-in page says Supabase isn't configured | `NEXT_PUBLIC_SUPABASE_*` are not in the root `.env`, or the web image was not rebuilt: add `--build` |
-| Docker: GitHub features say the private key is missing | add `GITHUB_APP_PRIVATE_KEY` to `.env` (see "Running it all in Docker") and restart with `up -d` |
+| Docker: GitHub features say the private key is missing | `GITHUB_APP_PRIVATE_KEY_PATH` in `.env` must be the full path of the `.pem` file; fix it, delete any empty folder Docker made at the wrong path, then `docker compose --profile app up -d` |
 
 More detail per feature: [`INDEXING.md`](INDEXING.md), [`ASK.md`](ASK.md), [`REVIEWS.md`](REVIEWS.md),
 [`CI.md`](CI.md), [`USAGE.md`](USAGE.md).

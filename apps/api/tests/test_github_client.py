@@ -50,6 +50,20 @@ def test_private_key_from_file_and_escaped_newlines(tmp_path, private_pem: str) 
     assert from_env == private_pem.strip()
 
 
+@pytest.mark.parametrize("kind", ["folder", "missing"])
+def test_a_key_path_that_is_not_a_file_counts_as_no_key(tmp_path, kind: str) -> None:  # type: ignore[no-untyped-def]
+    # Docker Desktop turns a mistyped bind source into an empty folder: report the key as missing
+    # instead of failing on every GitHub call.
+    path = tmp_path / "key.pem"
+    if kind == "folder":
+        path.mkdir()
+    settings = Settings(_env_file=None, github_app_id="1", github_app_private_key_path=str(path))
+    assert settings.github_private_key() is None
+    assert "GITHUB_APP_PRIVATE_KEY_PATH" in settings.github_missing_settings()
+    with pytest.raises(GitHubNotConfigured):
+        GitHubClient(settings).app_jwt()
+
+
 def test_missing_settings_reports_names_only() -> None:
     missing = Settings(_env_file=None).github_missing_settings()
     assert "GITHUB_APP_ID" in missing and "GITHUB_WEBHOOK_SECRET" in missing

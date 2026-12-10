@@ -111,4 +111,27 @@ def test_containers_reach_the_database_and_redis_by_service_name() -> None:
     for name in ("migrate", "api", "worker"):
         env = compose()["services"][name]["environment"]
         assert "@db:5432/" in env["DATABASE_URL"] and env["REDIS_URL"].startswith("redis://redis:")
-        assert env["GITHUB_APP_PRIVATE_KEY_PATH"] == ""  # a host path means nothing in a container
+
+
+KEY_TARGET = "/run/secrets/github-app.pem"
+
+
+def test_the_github_key_file_is_mounted_read_only_where_the_api_looks() -> None:
+    # The host path in .env (often a Windows path) becomes a read-only bind mount; inside the
+    # container the API is pointed at the mount, and only when .env names a file at all.
+    for name in ("migrate", "api", "worker"):
+        service = compose()["services"][name]
+        assert (
+            service["environment"]["GITHUB_APP_PRIVATE_KEY_PATH"]
+            == "${GITHUB_APP_PRIVATE_KEY_PATH:+" + KEY_TARGET + "}"
+        )
+        (mount,) = [v for v in service["volumes"] if v["target"] == KEY_TARGET]
+        assert mount["type"] == "bind" and mount["read_only"] is True
+        assert mount["bind"] == {"create_host_path": False}
+        assert mount["source"] == "${GITHUB_APP_PRIVATE_KEY_PATH:-./infra/docker/no-github-key}"
+    assert "volumes" not in compose()["services"]["web"]  # the web app never sees the key
+
+
+def test_the_no_key_placeholder_is_an_empty_folder_but_for_its_note() -> None:
+    folder = ROOT / "infra" / "docker" / "no-github-key"
+    assert sorted(p.name for p in folder.iterdir()) == ["README.md"]

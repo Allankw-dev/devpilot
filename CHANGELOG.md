@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Documentation drafts** (`docs/DOC_GENERATION.md`): a **Draft docs** button in the file viewer
+  drafts an overview and doc comments for a source file in its language's style, citing its lines.
+  Never stored, nothing written to GitHub. The server finds each name's line in the file itself,
+  checks that every comment is only a comment (Python docstrings are parsed, not run), and hides
+  credential-looking lines. Its own rate limit (`DOC_DRAFT_RATE_LIMIT_PER_MINUTE`, 5) and the
+  workspace daily cap apply.
 - **Test drafts** (`docs/TEST_GENERATION.md`): a **Draft tests** button in the file viewer drafts
   one test file for a source file, citing its lines. Never run, never stored, nothing written to
   GitHub. The server checks citations, the names it claims to test, the suggested location and
@@ -52,6 +58,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **Docker reads the GitHub App key file.** Compose mounts the file named by
+  `GITHUB_APP_PRIVATE_KEY_PATH` in `.env` (a Windows path is fine) read-only into the API, worker
+  and migration containers, so the Files tab, drafts, indexing and reviews work in Docker without
+  copying the key into `.env`. An inline `GITHUB_APP_PRIVATE_KEY` still wins. A key path that
+  isn't a file now counts as a missing setting instead of failing every GitHub call.
 - The web app's Content-Security-Policy is now **enforced** in production, after a production build
   was checked page by page in a browser with no blocks (still report-only in development), and it no
   longer sends `X-Powered-By`.

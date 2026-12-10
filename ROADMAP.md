@@ -29,7 +29,8 @@ and roles. GitHub access is read-only.
   history.
 - Test generation (started: drafts for one file, never run; `docs/TEST_GENERATION.md`); next: more
   languages checked, and drafts for a pull request's changes.
-- Documentation generation with preview and approval.
+- Documentation generation (started: drafts for one file, never stored; `docs/DOC_GENERATION.md`); next: a
+  folder or README draft.
 - Follow-up questions in conversations (done: the last few turns go along as context only); next: streaming
   answers with a Stop button.
 - Diff viewer on review pages (done); file browser and code viewer (done); next: other branches and syntax highlighting.
