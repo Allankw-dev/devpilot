@@ -215,7 +215,7 @@ def claim_installation(
         db.refresh(installation)
         reported = _out(installation)  # says "running", whatever the job does next
         try:
-            jobs.sync_installation(installation.id, claimed=True)
+            jobs.sync_installation(installation.id, claim=installation.sync_started_at)
         except JobQueueUnavailable as exc:
             # The connection itself succeeded, so keep it and say why the first sync didn't start.
             release_sync(db, installation.id, str(exc))
@@ -257,7 +257,7 @@ def trigger_sync(
     db.refresh(installation)
     reported = _out(installation)
     try:
-        jobs.sync_installation(installation.id, claimed=True)
+        jobs.sync_installation(installation.id, claim=installation.sync_started_at)
     except JobQueueUnavailable as exc:
         release_sync(db, installation.id, str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc

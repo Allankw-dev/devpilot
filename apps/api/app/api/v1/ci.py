@@ -219,7 +219,22 @@ def start_analysis(
     enforce_user_rate(db, ctx.user.id, "ci", settings.ci_rate_limit_per_minute, what="analyses")
     enforce_org_daily(db, settings, ctx.org.id)
 
-    request = request_analysis(db, run, ctx.user.id, force=bool(body and body.force))
+    force = bool(body and body.force)
+    request = request_analysis(
+        db,
+        run,
+        ctx.user.id,
+        force=force,
+        audit=lambda: record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="ci_analysis.requested",
+            target_type="workflow_run",
+            target_id=run.id,
+            details={"force": force},
+        ),
+    )
     analysis = request.analysis
     if request.outcome == "active":
         raise HTTPException(
@@ -236,16 +251,6 @@ def start_analysis(
     except JobQueueUnavailable as exc:
         abort_analysis(db, analysis.id, analysis.run_id, str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    record_audit(
-        db,
-        org_id=ctx.org.id,
-        actor_id=ctx.user.id,
-        action="ci_analysis.requested",
-        target_type="workflow_run",
-        target_id=run.id,
-        details={"force": bool(body and body.force)},
-    )
-    db.commit()
     response.status_code = status.HTTP_202_ACCEPTED
     return queued
 

@@ -25,6 +25,7 @@ from app.jobs.context import JobResources, set_resources
 from app.jobs.dispatch import JobQueueUnavailable, Jobs
 from app.main import app
 from app.services.github.client import GitHubClient
+from app.services.github.sync import begin_sync
 from app.services.indexing.pipeline import STALE_RUNNING
 from app.services.llm.errors import LLMAuthError, LLMRateLimited
 from tests.conftest import World
@@ -215,6 +216,20 @@ def test_sync_runs_through_the_task(env: IndexEnv) -> None:
     with env.factory() as db:
         pk = db.scalars(select(GithubInstallation.id)).one()
     assert tasks.sync_installation.apply(args=(str(pk), False)).result is True
+
+
+@pytest.mark.usefixtures("eager")
+def test_a_claimed_sync_delivered_twice_runs_once(env: IndexEnv) -> None:
+    """The API claims the slot and queues the job with the claim's stamp, as text. Celery
+    delivers again after a crash and can deliver twice; the second delivery must not run."""
+    with env.factory() as db:
+        pk = db.scalars(select(GithubInstallation.id)).one()
+        assert begin_sync(db, pk) is True
+        stamp = db.scalars(select(GithubInstallation.sync_started_at)).one()
+    assert stamp is not None
+    message = (str(pk), True, stamp.isoformat())
+    assert tasks.sync_installation.apply(args=message).result is True
+    assert tasks.sync_installation.apply(args=message).result is False
 
 
 # ---------- when the queue is down ----------

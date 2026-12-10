@@ -9,6 +9,7 @@ Two backends (setting JOB_BACKEND):
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from typing import Literal
 
 from fastapi import BackgroundTasks
@@ -52,15 +53,22 @@ class Jobs:
         self._get_llm = get_llm
         self._settings = settings
 
-    def sync_installation(self, installation_pk: uuid.UUID, *, claimed: bool) -> None:
+    def sync_installation(self, installation_pk: uuid.UUID, *, claim: datetime | None) -> None:
+        """`claim` is the sync_started_at of a begin_sync() the caller made, or None to let the
+        job claim the slot itself."""
         if self._backend == "inline":
             self._background.add_task(
-                run_sync, self._factory, self._github, installation_pk, claimed=claimed
+                run_sync, self._factory, self._github, installation_pk, claim=claim
             )
             return
         from app.jobs.tasks import sync_installation
 
-        self._publish(sync_installation, str(installation_pk), claimed)
+        self._publish(
+            sync_installation,
+            str(installation_pk),
+            claim is not None,
+            claim.isoformat() if claim is not None else None,
+        )
 
     def index_repository(self, repo_id: uuid.UUID, run_id: uuid.UUID) -> None:
         if self._backend == "inline":

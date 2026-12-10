@@ -20,7 +20,8 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    engine = create_engine(get_settings().database_url)
+    # no statement timeout here (a migration may run long); values stay out of error messages
+    engine = create_engine(get_settings().database_url, hide_parameters=True)
     with engine.connect() as connection:
         if connection.dialect.name == "postgresql":
             # Migrations act across organizations. Without this, FORCE ROW LEVEL SECURITY would

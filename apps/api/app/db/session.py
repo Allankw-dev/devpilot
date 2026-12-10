@@ -38,13 +38,22 @@ def connect_args(settings: Settings) -> dict[str, int | str]:
     return args
 
 
+def make_engine(settings: Settings) -> Engine:
+    """The app's engine. `hide_parameters` keeps bound values (tokens, prompts, chunk text) out
+    of database error messages, which end up in logs and in exception reports."""
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args=connect_args(settings),
+    )
+
+
 def get_engine() -> Engine:
     global _engine, _session_factory, _system_factory
     if _engine is None:
         settings = get_settings()
-        _engine = create_engine(
-            settings.database_url, pool_pre_ping=True, connect_args=connect_args(settings)
-        )
+        _engine = make_engine(settings)
         if settings.database_role and settings.database_url.startswith("postgresql"):
             _run_as_role(_engine, settings.database_role)
         # Web requests start with no organization, user or system flag: they must establish who

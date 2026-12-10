@@ -300,7 +300,22 @@ def start_review(
     )
     enforce_org_daily(db, settings, ctx.org.id)
 
-    request = request_review(db, pr, ctx.user.id, force=bool(body and body.force))
+    force = bool(body and body.force)
+    request = request_review(
+        db,
+        pr,
+        ctx.user.id,
+        force=force,
+        audit=lambda: record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="review.requested",
+            target_type="pull_request",
+            target_id=pr.id,
+            details={"number": pr.number, "force": force},
+        ),
+    )
     review = request.review
     if request.outcome == "active":
         raise HTTPException(
@@ -317,16 +332,6 @@ def start_review(
     except JobQueueUnavailable as exc:
         abort_review(db, review.id, review.run_id, str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    record_audit(
-        db,
-        org_id=ctx.org.id,
-        actor_id=ctx.user.id,
-        action="review.requested",
-        target_type="pull_request",
-        target_id=pr.id,
-        details={"number": pr.number, "force": bool(body and body.force)},
-    )
-    db.commit()
     response.status_code = status.HTTP_202_ACCEPTED
     return queued
 

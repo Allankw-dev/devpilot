@@ -114,9 +114,16 @@ class IndexLimits:
 # ---------- claiming and status (shared by the API and the worker) ----------
 
 
-def request_index(db: Session, repo_id: uuid.UUID, user_id: uuid.UUID | None) -> uuid.UUID | None:
+def request_index(
+    db: Session,
+    repo_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    *,
+    audit: Callable[[], None] | None = None,
+) -> uuid.UUID | None:
     """Reserve an index run for a repository. Returns its run id, or None if one is already
-    active (queued recently or running with a live heartbeat)."""
+    active (queued recently or running with a live heartbeat). `audit` runs only when the run is
+    reserved, inside the same transaction, so the audit row and the reservation commit together."""
     now = datetime.now(UTC)
     run_id = uuid.uuid4()
     if db.get(RepositoryIndex, repo_id) is None:
@@ -129,6 +136,8 @@ def request_index(db: Session, repo_id: uuid.UUID, user_id: uuid.UUID | None) ->
                 queued_at=now,
             )
         )
+        if audit is not None:
+            audit()
         try:
             db.commit()
             return run_id
@@ -160,8 +169,11 @@ def request_index(db: Session, repo_id: uuid.UUID, user_id: uuid.UUID | None) ->
             .execution_options(synchronize_session=False)
         ),
     )
+    reserved = result.rowcount == 1
+    if reserved and audit is not None:
+        audit()
     db.commit()
-    return run_id if result.rowcount == 1 else None
+    return run_id if reserved else None
 
 
 def claim_index(db: Session, repo_id: uuid.UUID, run_id: uuid.UUID) -> bool:

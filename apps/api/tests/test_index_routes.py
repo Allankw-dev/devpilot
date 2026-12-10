@@ -236,3 +236,54 @@ def test_requesting_an_index_is_audited_and_a_refused_one_is_not(
     assert entry["target_type"] == "repository"
     assert entry["details"] == {"repository": REPO}
     assert entry["actor_email"] == env.world.owner.email
+
+
+def test_an_index_request_whose_audit_row_cannot_be_written_reserves_nothing(
+    env: IndexEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit row is written in the same transaction as the reservation. Before, the run was
+    reserved and queued first, so a failed audit write left an index running with no record."""
+
+    def audit_down(*a: object, **k: object) -> None:
+        raise RuntimeError("audit store down")
+
+    monkeypatch.setattr("app.api.v1.indexing.record_audit", audit_down)
+    assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 500
+    monkeypatch.undo()
+    assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 202
+
+
+def test_a_refused_index_reservation_writes_no_audit_row(env: IndexEnv) -> None:
+    calls: list[str] = []
+    with env.factory() as db:
+        assert request_index(db, env.repo_id, None, audit=lambda: calls.append("x")) is not None
+        assert request_index(db, env.repo_id, None, audit=lambda: calls.append("x")) is None
+    assert calls == ["x"]
+
+
+def test_starting_an_index_takes_an_ai_usage_slot(
+    env: IndexEnv, person: PersonFactory
+) -> None:
+    """Indexing makes embedding calls, so starting one counts against the person's per-minute
+    limit and the organization's daily AI request cap, like a review or a CI analysis."""
+    limited = env.settings.model_copy(update={"index_rate_limit_per_minute": 2})
+    app.dependency_overrides[get_settings] = lambda: limited
+    owner = env.world.owner.headers
+    assert env.client.post(url(env), headers=owner).status_code == 202
+    assert env.client.post(url(env), headers=owner).status_code == 202  # the first one finished
+    third = env.client.post(url(env), headers=owner)
+    assert third.status_code == 429 and "index requests" in third.json()["detail"]
+    assert "Retry-After" in third.headers
+    teammate = add_member(env, person, "member")
+    assert env.client.post(url(env), headers=teammate.headers).status_code == 202
+
+
+def test_an_organization_daily_cap_covers_indexing(env: IndexEnv, person: PersonFactory) -> None:
+    capped = env.settings.model_copy(
+        update={"index_rate_limit_per_minute": 100, "ai_org_daily_request_limit": 1}
+    )
+    app.dependency_overrides[get_settings] = lambda: capped
+    assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 202
+    teammate = add_member(env, person, "member")
+    refused = env.client.post(url(env), headers=teammate.headers)
+    assert refused.status_code == 429 and "organization" in refused.json()["detail"]

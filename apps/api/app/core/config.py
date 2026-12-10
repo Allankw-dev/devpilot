@@ -132,6 +132,7 @@ class Settings(BaseSettings):
     ci_max_output_tokens: int = 4096  # includes the model's hidden reasoning tokens
     ci_rate_limit_per_minute: int = 5  # per user
     search_rate_limit_per_minute: int = 20  # per user; each search embeds the query (an AI call)
+    index_rate_limit_per_minute: int = 5  # per user; starting an index (it embeds every file)
     ai_test_rate_limit_per_minute: int = 3  # per user; the admin's "Test connection" button
 
     # Every signed-in request, per person per minute: reads (GET) and changes (everything else) are

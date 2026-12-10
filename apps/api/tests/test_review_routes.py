@@ -419,3 +419,19 @@ def test_an_organization_can_be_capped_per_day(
     assert third.status_code == 429 and "organization" in third.json()["detail"]
     teammate = add_member(env, person, "member")  # the cap is for everyone in the organization
     assert start(env, teammate, number=1, force=True).status_code == 429
+
+
+def test_a_review_request_whose_audit_row_cannot_be_written_reserves_nothing(
+    env: ReviewEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit row is written in the same transaction as the reservation, so a failed audit
+    write leaves no queued review behind (a second request would otherwise be refused)."""
+
+    def audit_down(*a: object, **k: object) -> None:
+        raise RuntimeError("audit store down")
+
+    monkeypatch.setattr("app.api.v1.reviews.record_audit", audit_down)
+    assert start(env).status_code == 500
+    monkeypatch.undo()
+    env.script(review_json([]))
+    assert start(env).status_code == 202

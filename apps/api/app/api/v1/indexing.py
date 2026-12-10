@@ -99,8 +99,28 @@ def start_index(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
     if not repo.default_branch:
         raise HTTPException(status.HTTP_409_CONFLICT, "This repository has no default branch yet")
+    # An index makes embedding calls, so it takes AI usage slots before anything is reserved,
+    # like a review or a CI analysis: one from the person's per-minute limit and one from the
+    # organization's daily AI request cap.
+    enforce_user_rate(
+        db, ctx.user.id, "index", settings.index_rate_limit_per_minute, what="index requests"
+    )
+    enforce_org_daily(db, settings, ctx.org.id)
 
-    run_id = request_index(db, repo.id, ctx.user.id)
+    run_id = request_index(
+        db,
+        repo.id,
+        ctx.user.id,
+        audit=lambda: record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="repository.index_requested",
+            target_type="repository",
+            target_id=repo.id,
+            details={"repository": repo.full_name},
+        ),
+    )
     if run_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This repository is already being indexed")
     queued = index_out(db.get(RepositoryIndex, repo.id))
@@ -109,16 +129,6 @@ def start_index(
     except JobQueueUnavailable as exc:
         abort_request(db, repo.id, run_id, str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    record_audit(
-        db,
-        org_id=ctx.org.id,
-        actor_id=ctx.user.id,
-        action="repository.index_requested",
-        target_type="repository",
-        target_id=repo.id,
-        details={"repository": repo.full_name},
-    )
-    db.commit()
     return queued
 
 

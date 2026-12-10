@@ -6,7 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.core.middleware import REQUEST_ID_HEADER, BodySizeLimitMiddleware, RequestContextMiddleware
+from app.core.middleware import (
+    REQUEST_ID_HEADER,
+    BodySizeLimitMiddleware,
+    RequestContextMiddleware,
+    RequestIdMiddleware,
+)
 from app.version import __version__
 
 logger = logging.getLogger(__name__)
@@ -54,6 +59,9 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER],
         expose_headers=[REQUEST_ID_HEADER],
     )
+    # Outermost: CORS answers preflight requests itself, so the request id (and the security
+    # headers) for those come from here. Every other response already has them from inside.
+    app.add_middleware(RequestIdMiddleware, hsts=settings.is_production)
     app.include_router(api_router, prefix=settings.api_v1_prefix)
     return app
 

@@ -63,6 +63,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **Starting an index takes AI usage slots.** Indexing makes embedding calls but was not limited.
+  Starting one now counts against a per-person limit (`INDEX_RATE_LIMIT_PER_MINUTE`, 5) and the
+  workspace's daily AI request cap (`AI_ORG_DAILY_REQUEST_LIMIT`), like a review or a CI analysis.
 - **Background jobs act for one workspace.** Indexing, reviews, CI analyses and GitHub syncs used to
   run in system mode from start to finish, protected only by their own queries. Each now claims its
   work, looks up which workspace it belongs to and narrows its database session to that workspace,
@@ -95,6 +98,25 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **A sync could delete repositories.** A sync reads at most 1,000 repositories from GitHub, and it
+  deleted every stored repository it hadn't seen, along with its index, reviews and CI data. So an
+  installation with more than 1,000 lost the rest on every sync. Repositories are now removed only
+  after a complete listing; otherwise the sync keeps them and says the listing was cut short.
+- **A sync job delivered twice ran twice.** A sync started from the API skipped the claim step, so
+  a duplicate delivery from the queue ran a second sync, possibly at the same time. The job now
+  takes over the API's claim by its stamp, which only one delivery can do.
+- **Database errors could log the values sent.** The engine now hides bound parameters in error
+  messages, so tokens, prompts and code never reach the log that way.
+- **A webhook signature with non-ASCII characters caused a 500.** It is now refused with a 401.
+- **Ask failed on PostgreSQL after a dependency-graph read failed.** The failed read aborted the
+  request's transaction, so the citation lookup after it failed too. The read now runs in a
+  savepoint, and the question is answered without the graph, as intended.
+- **Audit rows for index, review and CI requests were written in a second transaction**, after the
+  job was queued, so a failure in between left a job with no audit entry. They now commit with the
+  reservation. A request whose job could not be queued (Redis down) is still in the audit log; its
+  run shows the failure.
+- **CORS preflight responses had no `X-Request-ID`** (CORS answers them before the request-id
+  layer). They now carry one, with the security headers.
 - **Parts of a private key could reach the AI model.** Only a key's `BEGIN` line was caught where
   text was checked line by line, so a key's body went through in review diffs, in a CI log tail
   that started inside a key, and in indexed chunks when the chunker cut a key in two. One check

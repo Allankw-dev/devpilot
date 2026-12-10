@@ -67,6 +67,39 @@ def _incoming_request_id(scope: Scope) -> str:
     return uuid.uuid4().hex
 
 
+class RequestIdMiddleware:
+    """The outermost layer. CORS answers preflight (OPTIONS) requests itself, so those never reach
+    `RequestContextMiddleware` inside it. This gives every request its id first, and puts the id
+    and the security headers on any response that doesn't have them yet: in practice, preflights.
+    Everything that does reach `RequestContextMiddleware` gets its id from there, as before."""
+
+    def __init__(self, app: ASGIApp, *, hsts: bool = False) -> None:
+        self.app = app
+        self.hsts = hsts
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request_id = _incoming_request_id(scope)
+        token = REQUEST_ID.set(request_id)
+        path: str = scope["path"]
+
+        async def send_with_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault(REQUEST_ID_HEADER, request_id)
+                for name, value in security_headers(path, hsts=self.hsts).items():
+                    headers.setdefault(name, value)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        finally:
+            REQUEST_ID.reset(token)
+
+
 class RequestContextMiddleware:
     def __init__(self, app: ASGIApp, *, hsts: bool = False) -> None:
         self.app = app
