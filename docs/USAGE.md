@@ -52,6 +52,8 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | Indexes started per person per minute (each embeds the repository's changed files) | `INDEX_RATE_LIMIT_PER_MINUTE` | 5 |
 | Connection tests per admin per minute (Settings → Test connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
 | Ask, search, review, CI, issue-plan, test-draft, docs-draft and index requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
+| AI **tokens** per **workspace** per UTC day, indexing included | `AI_ORG_DAILY_TOKEN_LIMIT` | 0 (no budget) |
+| AI provider calls running at the same time, across all servers and workers | `AI_MAX_CONCURRENT_CALLS` | 0 (no cap) |
 
 The connection test is left out of the daily workspace cap, so an admin can still check the
 connection on a day the cap has been reached.
@@ -72,11 +74,46 @@ How they behave:
 - **Windows are fixed, not sliding:** "this minute" and "this UTC day". Right at a boundary someone can
   use up to twice the limit across two windows.
 - **The workspace cap counts requests, not provider calls.** One review can make several model
-  calls, and indexing (which embeds code) isn't counted at all.
+  calls, and one index embeds every changed file. The token budget below covers what they cost.
 - **They work across several API servers**, because the counters live in the database, as long as the
   servers' clocks agree to within a few seconds.
 - A blocked request gets a 429 with a message and a `Retry-After` header (seconds until the window
   ends), and nothing is queued.
+
+## The daily token budget
+
+`AI_ORG_DAILY_TOKEN_LIMIT` caps what one workspace's AI work costs per UTC day, in tokens (input and
+output, embeddings included). Request caps can't do that: one request can cost a hundred tokens or
+a million.
+
+- **Each provider call reserves its tokens before it runs**, with one atomic database statement, so
+  parallel jobs can't all see room and pass the budget together. The reservation is an estimate
+  (about four characters per token of input, plus the most output the call may produce) and is
+  corrected to what the provider reported once the call returns. Gemini doesn't report embedding
+  tokens, so embeddings keep the estimate. A call that fails gives its reservation back.
+- **When the budget is spent**, the call is refused before it reaches the provider. Ask and the
+  other request routes return a 429 that says the budget resets at midnight UTC, with a
+  `Retry-After` header. Indexing, reviews and CI analyses stop with the same message; an index keeps
+  the files it already saved, and when it is started again those are reused, not embedded again.
+- **Set it well above one call.** A single question can reserve about 15,000 tokens (its context
+  plus `ASK_MAX_OUTPUT_TOKENS`). A budget smaller than one call refuses that call every time.
+- Calls made for no workspace (an admin's connection test) are not counted. The counters live in
+  `rate_counters` under `org:<id>:ai-tokens`.
+
+## The cap on simultaneous AI calls
+
+`AI_MAX_CONCURRENT_CALLS` caps how many provider calls run at once across every API server and
+worker. A burst of indexing and questions then queues briefly instead of all being rate limited by
+the provider and all retrying.
+
+- Each attempt holds a slot only while it runs, not while it waits to retry.
+- A call that finds no free slot waits up to `AI_CALL_WAIT_SECONDS` (20). Then a request gets a 503
+  ("DevPilot is handling a lot of AI work right now") with `Retry-After`, and a background job
+  tries again later, as it does for a provider rate limit.
+- Slots live in Redis and expire on their own after `LLM_TIMEOUT_SECONDS` + 30 seconds, so a worker
+  that crashes while holding one frees it within that time.
+- If Redis can't be reached the call goes ahead without a slot (logged as a warning): the cap smooths
+  load, and losing it for a moment must not stop AI features working.
 
 ## Why the numbers may differ from your provider's
 

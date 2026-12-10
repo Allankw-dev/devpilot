@@ -66,8 +66,30 @@ class LLMQuotaExhausted(LLMError):
         return text
 
 
+class LLMBudgetExhausted(LLMQuotaExhausted):
+    """The organization's daily AI token budget (AI_ORG_DAILY_TOKEN_LIMIT) is used up. A quota
+    error, so every caller already gives up instead of retrying; its own code keeps it apart from
+    the provider's quota on the usage page."""
+
+    code = "budget_exhausted"
+
+    def user_message(self) -> str:
+        return (
+            "Your organization has used its AI token budget for today. "
+            "It resets at midnight UTC."
+        )
+
+
 class LLMTimeout(LLMError):
     code = "timeout"
+
+
+class LLMBusy(LLMRateLimited):
+    """Every slot of AI_MAX_CONCURRENT_CALLS stayed in use for the whole wait. Our own limit, not
+    the provider's. A rate limit, so background jobs try again later; LLMService does not retry
+    it inside the call, because it has already waited."""
+
+    code = "busy"
 
 
 class LLMUnavailable(LLMError):

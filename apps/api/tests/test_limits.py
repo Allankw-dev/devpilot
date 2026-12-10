@@ -15,6 +15,7 @@ from app.db.models import RateCounter
 from app.services.limits import (
     DAY,
     MINUTE,
+    adjust,
     enforce,
     enforce_org_daily,
     enforce_user_rate,
@@ -117,3 +118,49 @@ def test_concurrent_callers_cannot_exceed_the_limit(engine: Engine) -> None:
         assert (
             s.scalar(select(func.max(RateCounter.count)).where(RateCounter.key == "burst")) == limit
         )
+
+
+# ---------- taking several at once (token budgets) ----------
+
+
+def test_an_amount_is_taken_whole_or_not_at_all(engine: Engine) -> None:
+    assert try_consume(engine, "t", 100, DAY, amount=60, now=NOON)
+    assert not try_consume(engine, "t", 100, DAY, amount=41, now=NOON)  # would pass the limit
+    assert try_consume(engine, "t", 100, DAY, amount=40, now=NOON)  # exactly reaches it
+    assert [r[2] for r in rows(engine, "t")] == [100]
+
+
+@pytest.mark.parametrize("amount", [0, -5, 101])
+def test_an_amount_that_can_never_fit_is_refused(engine: Engine, amount: int) -> None:
+    assert not try_consume(engine, "t", 100, DAY, amount=amount, now=NOON)
+    assert rows(engine, "t") == []
+
+
+def test_adjust_corrects_the_count_and_never_goes_below_zero(engine: Engine) -> None:
+    try_consume(engine, "t", 100, DAY, amount=50, now=NOON)
+    adjust(engine, "t", -20, DAY, now=NOON)
+    assert [r[2] for r in rows(engine, "t")] == [30]
+    adjust(engine, "t", 500, DAY, now=NOON)  # a correction may pass the limit: it was used
+    assert [r[2] for r in rows(engine, "t")] == [530]
+    adjust(engine, "t", -9999, DAY, now=NOON)
+    assert [r[2] for r in rows(engine, "t")] == [0]
+
+
+def test_adjust_touches_only_the_window_it_was_reserved_in(engine: Engine) -> None:
+    try_consume(engine, "t", 100, DAY, amount=50, now=NOON)
+    adjust(engine, "t", -10, DAY, now=datetime(2026, 11, 26, 0, 0, 1, tzinfo=UTC))
+    assert [r[2] for r in rows(engine, "t")] == [50]  # the next day has no row: nothing changed
+
+
+@pytest.mark.skipif(not ON_POSTGRES, reason="needs real concurrent connections (PostgreSQL)")
+def test_concurrent_reservations_cannot_pass_the_budget(engine: Engine) -> None:
+    limit, callers, each = 1000, 60, 70
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(
+            pool.map(
+                lambda _: try_consume(engine, "tokens", limit, DAY, amount=each, now=NOON),
+                range(callers),
+            )
+        )
+    assert sum(results) == limit // each
+    assert [r[2] for r in rows(engine, "tokens")] == [(limit // each) * each]

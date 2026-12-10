@@ -3,6 +3,45 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## AI cost controls (2026-12-10)
+
+Step 1 toward charging for DevPilot: a free tier must not be able to run up the AI bill. Both
+controls sit in `LLMService`, which every feature's AI call goes through, and both are off (0)
+until set, so nothing changes for existing installs.
+
+- **Daily token budget per workspace** (`AI_ORG_DAILY_TOKEN_LIMIT`, `app/services/llm/budget.py`).
+  Each provider call (each generation and each embedding batch of 64) reserves an estimate before
+  it runs: input characters / 4 plus the call's output limit. The reservation uses the existing
+  atomic counter (`try_consume`, which now takes an `amount`), so parallel jobs can't overshoot
+  together. Afterwards `adjust` corrects it to the provider's count; a provider that reports none
+  (Gemini embeddings) keeps the estimate; a failed call gives it back. A spent budget raises
+  `LLMBudgetExhausted`, a subclass of `LLMQuotaExhausted`, so every pipeline already gives up
+  instead of retrying; the HTTP mapping returns 429 with `Retry-After` to midnight UTC. Its code
+  `budget_exhausted` keeps it apart from the provider's quota on the usage page. No new table: the
+  counters are `rate_counters` rows (`org:<id>:ai-tokens`).
+- **Cap on simultaneous provider calls** (`AI_MAX_CONCURRENT_CALLS`, `AI_CALL_WAIT_SECONDS`,
+  `app/services/llm/gate.py`). A Redis sorted set of leases, taken with one Lua script that drops
+  expired leases (Redis server time) and adds one if there is room. Each attempt holds a slot only
+  while it runs, not during retry backoff. No slot within the wait raises `LLMBusy` (a
+  `LLMRateLimited`): not retried inside the call, 503 with `Retry-After` for requests, a transient
+  error (retried later) for jobs. Leases expire after `LLM_TIMEOUT_SECONDS` + 30, so a crashed
+  worker frees its slot. If Redis is unreachable the call goes ahead (warning logged).
+
+Checks:
+
+- New `tests/test_llm_cost_controls.py` (26 tests; 3 need a real Redis via `TEST_REDIS_URL` and ran
+  against the local Docker Redis, database 15) and 5 new tests in `test_limits.py`, 7 with parameters (one is
+  PostgreSQL-only: 60 concurrent reservations of 70 tokens against a 1,000 budget take exactly 14).
+- Each fix was taken out again and its test failed (7 checks: the amount check, refund on failure,
+  keeping the estimate, not retrying busy, holding a slot per attempt, Redis failing open, the 503).
+- New tests on PostgreSQL with a real Redis: 44 passed.
+- **API on SQLite:** 1495 passed, 66 skipped, 0 failed (3m49s; the skips need PostgreSQL or `TEST_REDIS_URL`).
+- **API on PostgreSQL:** 1529 passed, 32 skipped, 0 failed (19m18s, PostgreSQL 16 in Docker on Windows, whole suite as an unprivileged role, with `TEST_REDIS_URL` set so the Redis call-cap tests ran).
+- **ruff:** all checks passed. **mypy:** no issues in 206 files.
+
+Still open: plans and billing (step 2), showing the token budget on the usage page, and setting
+`TEST_REDIS_URL` in CI so the Redis tests run there.
+
 ## Hardening from the read-through (2026-12-10)
 
 Eight issues the code read-through confirmed, fixed one at a time. Each has a test that fails

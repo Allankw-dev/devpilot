@@ -67,6 +67,12 @@ Built in: per-call timeout (`LLM_TIMEOUT_SECONDS`), retries with backoff on rate
 timeouts and 5xx (`LLM_MAX_ATTEMPTS`), and one `llm_usage` row per operation
 (provider, model, tokens, latency, ok/error). Prompts and replies are never stored.
 
+Two optional cost controls sit here too, so every feature gets them (`docs/USAGE.md`): a workspace's
+daily **token budget** (`AI_ORG_DAILY_TOKEN_LIMIT`, reserved before each provider call and corrected
+afterwards; refused with `LLMBudgetExhausted`) and a **cap on simultaneous calls** across all
+processes (`AI_MAX_CONCURRENT_CALLS`, Redis; refused with `LLMBusy` after `AI_CALL_WAIT_SECONDS`).
+`LLMBudgetExhausted` is a quota error and `LLMBusy` a rate limit, so callers already handle them.
+
 A spent **daily quota** (for example the free tier's small daily request limit) is different from a
 short rate limit: waiting minutes can't fix it, so it is **not retried**. Reviews, CI analyses and
 indexing fail at once with a clear message, and Ask and the connection test return a 429 that says
@@ -101,5 +107,8 @@ Each embedding batch is recorded in `llm_usage` (feature `indexing`, `code_searc
 | `LLM_TIMEOUT_SECONDS` | 60 | per provider call |
 | `LLM_MAX_ATTEMPTS` | 3 | calls per operation, retries included |
 | `LLM_MAX_OUTPUT_TOKENS` | 4096 | default cap when a caller doesn't set one |
+| `AI_ORG_DAILY_TOKEN_LIMIT` | 0 | tokens per workspace per UTC day; 0 is no budget |
+| `AI_MAX_CONCURRENT_CALLS` | 0 | provider calls at once across all processes; 0 is no cap |
+| `AI_CALL_WAIT_SECONDS` | 20 | wait for a free call slot before giving up as busy |
 | `EMBEDDING_DIMENSIONS` | 768 | must match the pgvector column (added with indexing) |
 | `WEBHOOK_DELIVERY_RETENTION_DAYS` | 7 | how long GitHub delivery ids are remembered |

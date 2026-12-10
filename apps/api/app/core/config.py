@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     ai_daily_request_limit: int = 0  # provider's daily request limit, shown on the usage page
     # Cap on Ask, review and CI-analysis requests per organization per UTC day. 0 = no cap.
     ai_org_daily_request_limit: int = 0
+    # An organization's AI tokens per UTC day, indexing included (docs/USAGE.md). 0 = no budget.
+    ai_org_daily_token_limit: int = Field(default=0, ge=0)
+    # AI provider calls running at once across every API server and worker. 0 = no cap.
+    ai_max_concurrent_calls: int = Field(default=0, ge=0)
+    ai_call_wait_seconds: float = Field(default=20.0, ge=0)  # wait for a free slot, then "busy"
     llm_max_output_tokens: int = 4096
     embedding_dimensions: int = 768  # must match the pgvector column added with indexing
 
