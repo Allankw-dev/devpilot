@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -26,7 +27,7 @@ from app.db.models import (
     Subscription,
 )
 from app.main import app
-from app.services.billing.paddle import PaddleError, valid_signature
+from app.services.billing.paddle import PaddleClient, PaddleError, valid_signature
 from app.services.billing.plans import (
     check_repo_room,
     current_plan,
@@ -605,3 +606,32 @@ def test_without_billing_the_single_token_setting_still_applies(
     assert one is not None
     with pytest.raises(LLMBudgetExhausted):
         one.reserve(CallContext(feature="t", org_id=uuid.uuid4()), 11)
+
+
+def test_the_real_client_sends_the_workspace_id_and_price_to_paddle() -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(201, json={"data": {"id": "txn_01real"}})
+
+    org = uuid.uuid4()
+    client = PaddleClient("pdl_sdbx_apikey_test", "sandbox", transport=httpx.MockTransport(answer))
+    assert client.create_checkout(price_id="pri_team_y", org_id=org, customer_id=None) == "txn_01real"
+    (request,) = sent
+    assert str(request.url) == "https://sandbox-api.paddle.com/transactions"
+    assert request.headers["authorization"] == "Bearer pdl_sdbx_apikey_test"
+    body = json.loads(request.content)
+    assert body["custom_data"] == {"org_id": str(org)}
+    assert body["items"] == [{"price_id": "pri_team_y", "quantity": 1}]
+    assert "customer_id" not in body
+
+
+def test_a_plan_with_no_tokens_allows_no_ai_not_unlimited(
+    world: World, billing_settings: Settings, session_factory: sessionmaker[Session]
+) -> None:
+    zero = billing_settings.model_copy(update={"plan_free_daily_tokens": 0})
+    budget = build_token_budget(zero, session_factory)
+    assert budget is not None
+    with pytest.raises(LLMBudgetExhausted):
+        budget.reserve(CallContext(feature="unit_test", org_id=uuid.UUID(world.org_id)), 1)

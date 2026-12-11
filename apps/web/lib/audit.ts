@@ -5,6 +5,8 @@ const quoted = (value: unknown): string => `“${text(value)}”`;
 
 /** Who did it, as a name a person would recognise. */
 export function actorLabel(entry: AuditEntry): string {
+  // Subscription changes arrive from Paddle's webhook, with no signed-in person behind them.
+  if (entry.actor_id === null && entry.action === "billing.subscription_changed") return "Paddle";
   return entry.actor_name || entry.actor_email || "A removed user";
 }
 
@@ -50,6 +52,12 @@ export function describeAudit(entry: AuditEntry): string {
       return d.force === true ? "re-ran a CI failure analysis" : "requested a CI failure analysis";
     case "ai.connection_tested":
       return "tested the AI connection";
+    case "billing.checkout_started":
+      return `started a checkout for the ${text(d.plan)} plan, billed ${d.interval === "year" ? "yearly" : "monthly"}`;
+    case "billing.plan_change_requested":
+      return `asked to change the plan from ${text(d.from)} to ${text(d.to)}`;
+    case "billing.subscription_changed":
+      return `set the subscription to ${text(d.plan)} (${text(d.status)})`;
     default:
       return entry.action;
   }

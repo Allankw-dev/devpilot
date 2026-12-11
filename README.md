@@ -119,6 +119,12 @@ Web tests: `cd apps/web; npm test`.
 See where AI requests, tokens and errors go, per feature and model, and how close you are to your
 provider's daily limit. See [`docs/USAGE.md`](docs/USAGE.md).
 
+## Plans and billing
+
+Off by default. With `BILLING_PROVIDER=paddle`, workspaces are on Free, Starter or Team, each with
+member, repository and daily AI limits, and admins upgrade in Settings through Paddle's checkout.
+See [`docs/BILLING.md`](docs/BILLING.md).
+
 ## Ports
 
 DevPilot uses non-default host ports so it doesn't clash with other dev tools

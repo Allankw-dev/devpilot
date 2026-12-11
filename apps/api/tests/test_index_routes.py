@@ -5,10 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_llm, get_llm_getter
 from app.core.config import Settings, get_settings
+from app.db.models import RateCounter
 from app.main import app
 from app.services.github.client import GitHubClient
 from app.services.indexing.pipeline import request_index
@@ -287,3 +289,25 @@ def test_an_organization_daily_cap_covers_indexing(env: IndexEnv, person: Person
     teammate = add_member(env, person, "member")
     refused = env.client.post(url(env), headers=teammate.headers)
     assert refused.status_code == 429 and "organization" in refused.json()["detail"]
+
+
+def test_the_plans_repository_limit_refuses_an_index_before_any_usage_slot(
+    env: IndexEnv, session_factory: sessionmaker[Session]
+) -> None:
+    """With billing on, indexing a new repository past the plan's limit is a 402 (docs/BILLING.md),
+    and the refused request takes no AI usage slot."""
+    no_repos = env.settings.model_copy(update={"billing_provider": "paddle", "plan_free_repos": 0})
+    app.dependency_overrides[get_settings] = lambda: no_repos
+
+    def taken() -> int:  # AI slots only; every request also counts toward the API rate limits
+        with session_factory() as s:
+            ai = select(func.coalesce(func.sum(RateCounter.count), 0)).where(
+                RateCounter.key.not_like("%:api-%")
+            )
+            return int(s.scalar(ai) or 0)
+
+    before = taken()
+    res = env.client.post(url(env), headers=env.world.owner.headers)
+    assert res.status_code == 402, res.text
+    assert "0 indexed repositories" in res.json()["detail"]
+    assert taken() == before

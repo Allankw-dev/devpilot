@@ -40,7 +40,11 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - Web security headers live in `apps/web/lib/security-headers.mjs`. The CSP is enforced in production
   (checked in a browser, December 2026) and report-only in development; anything loaded from another
   site needs its origin added there and a browser re-check. Framing and HSTS headers are production-only
-  (VS Code's browser frames the dev page).
+  (VS Code's browser frames the dev page). Paddle's origins are added only when
+  `NEXT_PUBLIC_BILLING_PROVIDER=paddle` and have not been checked in a browser yet (`docs/BILLING.md`).
+- With billing on, plan limits are checked before the action, in its transaction: `check_member_room`
+  before adding a member, `check_repo_room` before indexing (and before any usage slot). A plan's 0
+  means none, never unlimited. Plans change only from a signed Paddle webhook, never from the browser.
 - Every route needs a signed-in user, `/orgs/{org_id}` routes check membership, and changes need at least
   the member role; `tests/test_security_hardening.py` checks every route. A setting that is unsafe on a
   server belongs in `Settings.unsafe_settings()`, which stops a production API from starting.

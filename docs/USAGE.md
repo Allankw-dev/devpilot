@@ -55,6 +55,11 @@ the provider's own limits and from the **Last 24 hours** bar above.
 | AI **tokens** per **workspace** per UTC day, indexing included | `AI_ORG_DAILY_TOKEN_LIMIT` | 0 (no budget) |
 | AI provider calls running at the same time, across all servers and workers | `AI_MAX_CONCURRENT_CALLS` | 0 (no cap) |
 
+**With billing on** (`BILLING_PROVIDER=paddle`, [`BILLING.md`](BILLING.md)), a workspace's daily
+request cap and token budget come from its plan (Free, Starter or Team) instead of the two
+`AI_ORG_DAILY_*` settings, and a plan's 0 means none at all, not unlimited. The per-person limits and
+the cap on simultaneous calls stay as set.
+
 The connection test is left out of the daily workspace cap, so an admin can still check the
 connection on a day the cap has been reached.
 

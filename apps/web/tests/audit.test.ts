@@ -34,6 +34,10 @@ describe("describeAudit", () => {
     ["review.finding_updated", { status: "dismissed" }, "marked a review finding as dismissed"],
     ["ci_analysis.requested", { force: false }, "requested a CI failure analysis"],
     ["ai.connection_tested", null, "tested the AI connection"],
+    ["billing.checkout_started", { plan: "team", interval: "year" }, "started a checkout for the team plan, billed yearly"],
+    ["billing.checkout_started", { plan: "starter", interval: "month" }, "started a checkout for the starter plan, billed monthly"],
+    ["billing.plan_change_requested", { from: "starter/month", to: "team/month" }, "asked to change the plan from starter/month to team/month"],
+    ["billing.subscription_changed", { plan: "team", status: "active" }, "set the subscription to team (active)"],
   ])("%s → %s", (action, details, expected) => {
     expect(describeAudit(entry(action, details as AuditEntry["details"]))).toBe(expected);
   });
@@ -53,5 +57,11 @@ describe("actorLabel", () => {
     expect(actorLabel(entry("x"))).toBe("Ada Lovelace");
     expect(actorLabel(entry("x", null, { actor_name: null }))).toBe("ada@example.com");
     expect(actorLabel(entry("x", null, { actor_name: null, actor_email: null, actor_id: null }))).toBe("A removed user");
+  });
+
+  it("names Paddle for subscription changes its webhook made, and only those", () => {
+    const fromPaddle = { actor_name: null, actor_email: null, actor_id: null };
+    expect(actorLabel(entry("billing.subscription_changed", null, fromPaddle))).toBe("Paddle");
+    expect(actorLabel(entry("billing.checkout_started", null, fromPaddle))).toBe("A removed user");
   });
 });
