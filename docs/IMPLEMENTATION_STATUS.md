@@ -13,9 +13,9 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1495 passed, 66 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-10 after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
-| API on PostgreSQL 16 + pgvector | 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
-| Web (Vitest) | 317 passed in 39 files (run 2026-12-08 on the dependency-graph web branch); lint, typecheck and `npm run build` pass |
+| API on SQLite | 1547 passed, 66 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-11 after plans and billing. Before that: 1495 passed, 66 skipped after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
+| API on PostgreSQL 16 + pgvector | 1581 passed, 32 skipped (full run 2026-12-11 after plans and billing, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| Web (Vitest) | 386 passed in 48 files (run 2026-12-11 after plans and billing); typecheck and `npm run build` pass with TypeScript 7.0.2; `npm run lint` fails with TypeScript 7.0.2 (typescript-eslint does not support it yet) and passed with 5.9.3. Before that: 317 passed in 39 files (2026-12-08) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
 | Load tests | **not run** |
@@ -138,7 +138,10 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] AI usage dashboard (calls, tokens, errors, quota status) and usage records
 - [x] Analytics page: AI work and CI outcomes per day, CI success rate, average review and analysis
       times, findings by severity, tokens per day (activity counts, not productivity claims)
-- [ ] Subscriptions, entitlements, billing, audit log, team analytics
+- [x] Subscriptions, entitlements and billing through Paddle: Free, Starter and Team plans with
+      member, repository, daily request and daily token limits (`docs/BILLING.md`). Off by default;
+      the Paddle checkout's CSP has not been checked in a browser yet
+- [ ] Audit log, team analytics
 
 ## Brief phase 8: production hardening: not started
 

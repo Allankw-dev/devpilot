@@ -1,10 +1,12 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminCtx, AnyMember, CurrentUser, DbSession, OwnerCtx
+from app.core.config import Settings, get_settings
 from app.core.roles import Role
 from app.db.models import Membership, Organization, User
 from app.schemas import (
@@ -18,6 +20,7 @@ from app.schemas import (
 )
 from app.services import orgs as org_service
 from app.services.audit import record_audit
+from app.services.billing.plans import check_member_room
 
 router = APIRouter(prefix="/orgs", tags=["organizations"])
 
@@ -105,7 +108,12 @@ def list_members(ctx: AnyMember, db: DbSession) -> list[MemberOut]:
 
 
 @router.post("/{org_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-def add_member(body: MemberAdd, ctx: AdminCtx, db: DbSession) -> MemberOut:
+def add_member(
+    body: MemberAdd,
+    ctx: AdminCtx,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MemberOut:
     org_service.check_can_manage(ctx.role, None, body.role)
 
     target = db.scalar(select(User).where(User.email == body.email))
@@ -116,6 +124,7 @@ def add_member(body: MemberAdd, ctx: AdminCtx, db: DbSession) -> MemberOut:
         )
     if db.get(Membership, (ctx.org.id, target.id)) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That user is already a member")
+    check_member_room(db, settings, ctx.org.id)  # the plan's member limit (billing on only)
 
     membership = Membership(org_id=ctx.org.id, user_id=target.id, role=body.role.value)
     db.add(membership)

@@ -9,6 +9,18 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Plans and billing through Paddle** (`docs/BILLING.md`), off until `BILLING_PROVIDER=paddle`:
+  - Free ($0; 3 members, 1 indexed repository, 100,000 AI tokens and 30 AI requests a day), Starter
+    ($29 a month or $290 a year; 5, 5, 300,000, 300) and Team ($99 a month or $990 a year; 15, 25,
+    1,000,000, 1,500). Limits are settings; prices live in Paddle;
+  - a **Plan and billing** card in Settings: current plan and status, today's AI use against the
+    plan, and Upgrade, Switch and Manage billing (Paddle's checkout and customer portal) for admins;
+  - `POST /webhooks/paddle` with signature, timestamp, repeat and ordering checks; a new
+    `subscriptions` table (migration 0015) under row-level security;
+  - plan limits on adding members and on indexing new repositories (402), and the plan's daily
+    request cap and token budget in place of the global settings;
+  - three audit actions: `billing.checkout_started`, `billing.plan_change_requested`,
+    `billing.subscription_changed`.
 - **AI cost controls** (`docs/USAGE.md`), both off until set:
   - a daily **token budget** per workspace (`AI_ORG_DAILY_TOKEN_LIMIT`), indexing included. Each
     provider call reserves its estimated tokens atomically before it runs and is corrected to the

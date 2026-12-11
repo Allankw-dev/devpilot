@@ -994,3 +994,52 @@ export const docDraftApi = {
       body: JSON.stringify({ path }),
     }),
 };
+
+// ---------- plans and billing (docs/BILLING.md) ----------
+
+export type PlanName = "free" | "starter" | "team";
+export type BillingInterval = "month" | "year";
+
+export interface PlanLimits {
+  members: number;
+  repos: number;
+  daily_tokens: number;
+  daily_requests: number;
+}
+
+export interface PlanInfo {
+  name: PlanName;
+  price_label: string;
+  limits: PlanLimits;
+  available: boolean;
+}
+
+export interface Billing {
+  enabled: boolean;
+  plan: PlanName;
+  status: string | null;
+  interval: BillingInterval | null;
+  renews_at: string | null;
+  cancel_at: string | null;
+  limits: PlanLimits | null;
+  usage: { members: number; repos: number; tokens_today: number; requests_today: number };
+  plans: PlanInfo[];
+  checkout: { environment: "sandbox" | "production"; client_token: string } | null;
+  can_manage: boolean;
+}
+
+export const billingApi = {
+  get: (token: string, orgId: string) => authed<Billing>(`/orgs/${orgId}/billing`, token),
+  checkout: (token: string, orgId: string, plan: Exclude<PlanName, "free">, interval: BillingInterval) =>
+    authed<{ transaction_id: string }>(`/orgs/${orgId}/billing/checkout`, token, {
+      method: "POST",
+      body: JSON.stringify({ plan, interval }),
+    }),
+  changePlan: (token: string, orgId: string, plan: Exclude<PlanName, "free">, interval: BillingInterval) =>
+    authed<{ status: string }>(`/orgs/${orgId}/billing/plan`, token, {
+      method: "POST",
+      body: JSON.stringify({ plan, interval }),
+    }),
+  portal: (token: string, orgId: string) =>
+    authed<{ url: string }>(`/orgs/${orgId}/billing/portal`, token, { method: "POST" }),
+};

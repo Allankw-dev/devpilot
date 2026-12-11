@@ -1,5 +1,6 @@
 """Builds the configured LLMService from settings."""
 
+import uuid
 from functools import lru_cache
 
 from pydantic import SecretStr
@@ -106,11 +107,28 @@ def build_call_gate(settings: Settings) -> CallGate | None:
     )
 
 
+def build_token_budget(
+    settings: Settings, factory: sessionmaker[Session]
+) -> TokenBudget | None:
+    """Each workspace's plan's daily tokens when billing is on; otherwise one budget for all
+    (AI_ORG_DAILY_TOKEN_LIMIT), or none when that is 0."""
+    if settings.billing_provider == "paddle":
+        from app.services.billing.plans import current_plan, limits_for
+
+        def plan_tokens(org_id: uuid.UUID) -> int:
+            # A system-mode session: the plan is read for an explicit organization id.
+            with factory() as db:
+                return limits_for(settings, current_plan(db, org_id)).daily_tokens
+
+        return TokenBudget(factory, plan_tokens)
+    budget = settings.ai_org_daily_token_limit
+    return TokenBudget(factory, budget) if budget > 0 else None
+
+
 def build_llm_service(
     settings: Settings, session_factory: sessionmaker[Session] | None = None
 ) -> LLMService:
     factory = session_factory or get_session_factory()
-    budget = settings.ai_org_daily_token_limit
     return LLMService(
         build_generation_provider(settings),
         embedding=build_embedding_provider(settings),
@@ -118,7 +136,7 @@ def build_llm_service(
         timeout_seconds=settings.llm_timeout_seconds,
         max_attempts=settings.llm_max_attempts,
         max_output_tokens=settings.llm_max_output_tokens,
-        budget=TokenBudget(factory, budget) if budget > 0 else None,
+        budget=build_token_budget(settings, factory),
         gate=build_call_gate(settings),
     )
 

@@ -25,6 +25,9 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `review.cancelled` | a queued or running review is cancelled | `number` |
 | `ci_analysis.cancelled` | a queued or running analysis is cancelled | none |
 | `ai.connection_tested` | an admin runs "Test AI connection" | none |
+| `billing.checkout_started` | an admin opens a checkout for a plan | `plan`, `interval` |
+| `billing.plan_change_requested` | an admin switches a subscription's plan or billing period | `from`, `to` |
+| `billing.subscription_changed` | a Paddle webhook changes the workspace's plan or status (no actor; shown as "Paddle") | `plan`, `status`, `previous_plan`, `previous_status` |
 
 Each entry also stores who did it, what it was about (`target_type`, `target_id`), when, and the
 **request id** of the request that caused it, so it can be matched to the server log.

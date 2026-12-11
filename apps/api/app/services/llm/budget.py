@@ -15,7 +15,7 @@ produce, so it is usually above the real cost and is corrected down afterwards.
 import logging
 import math
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -48,19 +48,32 @@ def estimate_embedding(texts: Sequence[str]) -> int:
 
 
 class TokenBudget:
-    def __init__(self, factory: sessionmaker[Session], daily_limit: int) -> None:
+    def __init__(
+        self, factory: sessionmaker[Session], daily_limit: int | Callable[[uuid.UUID], int]
+    ) -> None:
+        """`daily_limit`: one budget for every organization (0 = none), or a function giving each
+        its own (its plan's, when billing is on; 0 = no AI that day)."""
         self._factory = factory
         self._limit = daily_limit
+
+    def _limit_for(self, org_id: uuid.UUID) -> int | None:
+        """None: no budget. A plan's 0 means no AI at all; the single setting's 0 means off."""
+        if callable(self._limit):
+            return max(0, self._limit(org_id))
+        return self._limit if self._limit > 0 else None
 
     def reserve(self, ctx: CallContext, estimate: int) -> Reservation | None:
         """Reserve `estimate` tokens of the organization's day, or raise LLMBudgetExhausted.
         None when there is nothing to count against (no budget set, or no organization)."""
-        if self._limit <= 0 or ctx.org_id is None:
+        if ctx.org_id is None:
+            return None
+        limit = self._limit_for(ctx.org_id)
+        if limit is None:
             return None
         at = datetime.now(UTC)
         key = _key(ctx.org_id)
         with self._factory() as db:
-            taken = try_consume(db.get_bind(), key, self._limit, DAY, amount=estimate, now=at)
+            taken = try_consume(db.get_bind(), key, limit, DAY, amount=estimate, now=at)
         if not taken:
             raise LLMBudgetExhausted(
                 "The organization's daily AI token budget is used up", retry_after(DAY, at)

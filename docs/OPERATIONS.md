@@ -70,11 +70,18 @@ One JSON object per line:
 | `AI_ORG_DAILY_TOKEN_LIMIT` | `0` | AI tokens per workspace per UTC day, indexing included; 0 is no budget (`docs/USAGE.md`) |
 | `AI_MAX_CONCURRENT_CALLS` | `0` | AI provider calls running at once across all servers and workers, held in Redis; 0 is no cap |
 | `AI_CALL_WAIT_SECONDS` | `20` | how long a call waits for a free slot before it is refused as busy |
+| `BILLING_PROVIDER` | `none` | `paddle` turns on plans and plan limits ([`BILLING.md`](BILLING.md)); the plan then sets the daily AI request cap and token budget |
+| `PADDLE_ENVIRONMENT` | `sandbox` | `production` once Paddle has approved the account; the keys differ between the two |
+| `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | none | server secrets. Without the webhook secret `POST /webhooks/paddle` answers 503 |
+| `PADDLE_WEBHOOK_TOLERANCE_SECONDS` | `300` | how far a webhook's signed timestamp may be from the server's clock |
 
 ## Tables that grow
 
 - `audit_logs` grows with activity and is kept until the workspace is deleted. There is no retention
   setting yet.
+- `subscriptions` holds at most one row per workspace that has ever paid; it is deleted with the
+  workspace. Paddle event ids go in `webhook_deliveries` (prefixed `paddle:`) and are cleaned up
+  with GitHub's delivery ids.
 - `rate_counters` cleans itself: each new window deletes that counter's finished windows, so it holds
   roughly one row per active person and feature.
 

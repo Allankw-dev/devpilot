@@ -3,6 +3,56 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Plans and billing through Paddle (2026-12-11)
+
+Step 2 toward charging for DevPilot. Paddle was chosen because it is the merchant of record (it
+handles sales tax and VAT) and pays out to Kenya, where Stripe does not open accounts. Billing is off
+by default (`BILLING_PROVIDER=none`), so self-hosted installs are unchanged.
+
+- **Plans** (`app/services/billing/plans.py`): Free, Starter ($29/$290) and Team ($99/$990), with
+  member, indexed-repository, daily-token and daily-request limits from settings. A workspace is on
+  its paid plan while its subscription is `active`, `trialing` or `past_due`; otherwise Free.
+- **Limits**: adding a member and indexing a never-indexed repository are refused with 402 at the
+  limit (the organization row is locked first, so two requests can't both take the last place).
+  Re-indexing is always allowed. The daily request cap and the token budget come from the plan; a
+  plan's 0 means none.
+- **Paddle** (`app/services/billing/paddle.py`, `events.py`, `app/api/v1/billing.py`): checkout
+  transactions stamped with the workspace id on the server, prorated plan switches, the customer
+  portal, and `POST /webhooks/paddle` (signature before parsing, 5-minute timestamp window, repeats
+  dropped by event id, older events ignored, a second subscription ending can't downgrade the
+  workspace). Paddle's reply bodies are never logged.
+- **Data**: `subscriptions` (migration 0015), one row per workspace, under row-level security.
+- **Web**: a Plan and billing card in Settings (hidden while billing is off), Paddle.js loaded from
+  Paddle's CDN only when a checkout opens, and Paddle's origins in the CSP only with
+  `NEXT_PUBLIC_BILLING_PROVIDER=paddle`. The audit log names Paddle for webhook changes.
+
+Checks:
+
+- New tests: 44 in `test_billing.py`, 1 in `test_index_routes.py`, 8 in `billing-card.test.tsx`, plus
+  audit-label and CSP tests.
+- Each safeguard was broken on purpose and its test failed: 18 of 18 (signature, timestamp window,
+  stale and other-subscription events, repeats, member and repository limits and their wiring,
+  re-indexing, `past_due`, a plan's 0 tokens and 0 requests, the plan's request cap, a second
+  checkout, viewers checking out, the workspace stamp, and the repository check running before any
+  usage slot). The first run caught 14 of 17; the three gaps got new tests.
+- Migration 0015 on a new database: `alembic upgrade head`, `alembic check` clean, downgrade to 0014
+  and up again, `alembic check` clean; row-level security on and forced with the tenant policy.
+- **API on SQLite:** 1547 passed, 66 skipped, 0 failed (9m17s).
+- **API on PostgreSQL:** 1581 passed, 32 skipped, 0 failed (24m07s, PostgreSQL 16 in Docker on Windows,
+  unprivileged role, real Redis). The three tests added after the mutation checks were run on their own
+  afterwards: `test_billing.py` and `test_index_routes.py` on PostgreSQL, 70 passed, 1 skipped (SQLite-only).
+- **ruff:** all checks passed. **mypy:** no issues in 213 files.
+- **Web:** Vitest 386 passed in 48 files; `npm run build` and `tsc --noEmit` (TypeScript 7.0.2) pass. `npm run lint`
+  fails before reaching any file: typescript-eslint does not support TypeScript 7, which main's
+  Dependabot update brought in. With TypeScript 5.9.3 put in `node_modules` temporarily, eslint and
+  `tsc` passed on every file.
+
+Not checked: Paddle's checkout in a real browser (the CSP list comes from Paddle's documentation), and
+a real sandbox payment end to end.
+
+Still open: a cap on Free workspaces per person, two admins starting checkouts at the same moment
+(both get a transaction; Paddle would create two subscriptions), and emails about payments.
+
 ## AI cost controls (2026-12-10)
 
 Step 1 toward charging for DevPilot: a free tier must not be able to run up the AI bill. Both

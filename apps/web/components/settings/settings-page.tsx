@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { BillingCard } from "@/components/settings/billing-card";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -206,6 +207,7 @@ export function SettingsPage() {
         {org ? (
           <>
             <WorkspaceCard />
+            <BillingCard />
             <DangerCard />
           </>
         ) : (

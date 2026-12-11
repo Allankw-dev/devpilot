@@ -105,6 +105,12 @@ more than it stops injected scripts. Against injected scripts the main defence i
 React 19 refuses `javascript:` links; `tests/xss-guards.test.tsx` checks both. A nonce-based policy is
 later work.
 
+**Paddle (billing).** With `NEXT_PUBLIC_BILLING_PROVIDER=paddle` at build time, the policy also allows
+`https://cdn.paddle.com` for scripts, Paddle's checkout frames (`https://buy.paddle.com`,
+`https://sandbox-buy.paddle.com`) and `https://*.paddle.com` for connections, and the Payment Request
+API for those frames only. Without the setting none of this is added. **This has not been checked in a
+browser yet**; see [`BILLING.md`](BILLING.md) before relying on it in production.
+
 **If you add anything loaded from another site** (an image host, a font CDN, an analytics script), add
 its origin to `contentSecurityPolicy()` in `apps/web/lib/security-headers.mjs` and check the pages in a
 browser again; otherwise production will block it.
@@ -117,6 +123,12 @@ browser again; otherwise production will block it.
 - **Usage limits.** Per-person per-minute limits on Ask, reviews and CI analyses, plus an optional
   per-workspace daily cap, are taken *before* any AI call with one atomic database statement, so
   concurrent requests can't get past them. Details: [`USAGE.md`](USAGE.md).
+- **Payments.** DevPilot never sees card details: Paddle's checkout takes them. Each checkout is
+  stamped with the workspace id on the server, and a plan changes only when a Paddle webhook with a
+  valid `Paddle-Signature` (HMAC-SHA256, timestamp within 5 minutes) arrives. The signature is checked
+  before the body is parsed, repeats and out-of-order events are dropped, and only the event type and
+  outcome are logged. Only admins and owners can start a checkout, change plan or open the billing
+  portal. Details: [`BILLING.md`](BILLING.md).
 
 ## How to check the headers yourself
 
@@ -133,7 +145,7 @@ echoed back; the third shows the web app's headers (no `X-Frame-Options` in deve
 
 ## Who can call what
 
-Every route except the health probes and the GitHub webhook needs a signed-in user, and every route
+Every route except the health probes and the GitHub and Paddle webhooks needs a signed-in user, and every route
 under `/orgs/{org_id}` checks that the caller belongs to that workspace (others get a 404, so workspace
 ids don't leak). Changing anything needs at least the member role (viewers only read), and admin work
 (members, teams, the GitHub connection, the audit log, the AI connection test, workspace settings)

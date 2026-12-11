@@ -61,6 +61,7 @@ _DIRECT: dict[str, str] = {
     "conversations": f"org_id = {_ORG}",
     "audit_logs": f"org_id = {_ORG}",
     "ai_tasks": f"org_id = {_ORG}",
+    "subscriptions": f"org_id = {_ORG}",
     # A person sees the memberships of the organization they work inside, and always their own.
     "memberships": f"org_id = {_ORG} OR user_id = {_USER}",
     # The GitHub connect flow starts from the user, before an organization is chosen.
@@ -98,8 +99,8 @@ EXEMPT_TABLES: dict[str, str] = {
         "is known, so it cannot depend on the organization setting."
     ),
     "webhook_deliveries": (
-        "A global table of GitHub delivery ids, used only to skip redelivered webhooks. "
-        "No organization data."
+        "A global table of GitHub delivery ids and Paddle event ids, used only to skip "
+        "redelivered webhooks. No organization data."
     ),
     "rate_counters": (
         "Request counters keyed by an opaque string, for rate limits. No organization data."

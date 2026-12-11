@@ -16,15 +16,24 @@ function originOf(url) {
   }
 }
 
+// Paddle's checkout (docs/BILLING.md), allowed only when the app is built with
+// NEXT_PUBLIC_BILLING_PROVIDER=paddle. Paddle.js must come from its CDN; the checkout itself runs in
+// Paddle's frame. Checked in a browser? See docs/BILLING.md before relying on this list.
+export const PADDLE_SCRIPT_ORIGIN = "https://cdn.paddle.com";
+export const PADDLE_FRAME_ORIGINS = ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"];
+export const PADDLE_CONNECT_ORIGIN = "https://*.paddle.com";
+
 /**
- * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string }} options
+ * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean }} options
  * @returns {string}
  */
-export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl }) {
+export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl, paddle = false }) {
   const connect = ["'self'", originOf(apiUrl), originOf(supabaseUrl)].filter(Boolean);
+  if (paddle) connect.push(PADDLE_CONNECT_ORIGIN);
   // `next dev` needs eval for hot reload and a websocket back to the dev server.
   if (!isProd) connect.push("ws://localhost:*", "ws://127.0.0.1:*");
-  const scripts = isProd ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'";
+  let scripts = isProd ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'";
+  if (paddle) scripts += ` ${PADDLE_SCRIPT_ORIGIN}`;
 
   const directives = [
     "default-src 'self'",
@@ -37,20 +46,25 @@ export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl }) {
     "base-uri 'self'",
     "form-action 'self'",
   ];
+  if (paddle) directives.push(`frame-src ${PADDLE_FRAME_ORIGINS.join(" ")}`);
   // Not in development: VS Code's built-in browser shows pages inside a frame.
   if (isProd) directives.push("frame-ancestors 'none'");
   return directives.join("; ");
 }
 
 /**
- * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string }} options
+ * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean }} options
  * @returns {{ key: string, value: string }[]}
  */
 export function securityHeaders(options) {
+  // Paddle's checkout frame may offer Apple Pay and Google Pay, which need the Payment Request API.
+  const payment = options.paddle
+    ? `payment=(${PADDLE_FRAME_ORIGINS.map((o) => `"${o}"`).join(" ")})`
+    : "payment=()";
   const headers = [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+    { key: "Permissions-Policy", value: `camera=(), microphone=(), geolocation=(), ${payment}` },
     // Another site that opens DevPilot in a window (or that DevPilot opens) gets no handle on it.
     // Sign-in redirects rather than using a popup, so this doesn't get in its way.
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

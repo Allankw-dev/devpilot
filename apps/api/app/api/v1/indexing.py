@@ -19,6 +19,7 @@ from app.db.models import (
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import IndexOut, SearchHit, SearchOut, SearchRequest
 from app.services.audit import record_audit
+from app.services.billing.plans import check_repo_room
 from app.services.indexing.pipeline import abort_request, request_index
 from app.services.indexing.retrieval import commit_shas, search_hits
 from app.services.job_control import cancel_job
@@ -99,6 +100,8 @@ def start_index(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
     if not repo.default_branch:
         raise HTTPException(status.HTTP_409_CONFLICT, "This repository has no default branch yet")
+    # The plan's repository limit first, so a refused index costs no usage slot.
+    check_repo_room(db, settings, ctx.org.id, repo.id)
     # An index makes embedding calls, so it takes AI usage slots before anything is reserved,
     # like a review or a CI analysis: one from the person's per-minute limit and one from the
     # organization's daily AI request cap.

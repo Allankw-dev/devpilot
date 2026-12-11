@@ -14,6 +14,8 @@ from app.api.deps import JobsDep, get_session_factory_dep
 from app.core.config import Settings, get_settings
 from app.db.models import WebhookDelivery
 from app.jobs.dispatch import JobQueueUnavailable
+from app.services.billing.events import apply_event as apply_billing_event
+from app.services.billing.paddle import valid_signature as valid_paddle_signature
 from app.services.github.webhooks import process_event, valid_signature
 
 logger = logging.getLogger(__name__)
@@ -99,4 +101,80 @@ async def github_webhook(
             logger.error("Could not queue a sync after webhook delivery %s", delivery)
 
     logger.info("github webhook event=%s delivery=%s outcome=%s", event, delivery, outcome)
+    return {"status": outcome}
+
+
+# ---------- Paddle (docs/BILLING.md) ----------
+
+PADDLE_MAX_BODY_BYTES = 1024 * 1024  # subscription events are a few kilobytes
+
+
+def _apply_paddle(
+    factory: sessionmaker[Session],
+    settings: Settings,
+    payload: dict[str, Any],
+    retention: timedelta,
+) -> str:
+    event_id = payload.get("event_id")
+    event_type = payload.get("event_type")
+    if not isinstance(event_id, str) or not event_id or len(event_id) > 50:
+        return "unreadable"
+    # System mode, as for GitHub: the event names a workspace only inside its data, and the
+    # subscription row is found from it. The event id goes in the same table as GitHub's delivery
+    # ids, prefixed, so a redelivered event is applied once.
+    with factory() as db:
+        db.add(
+            WebhookDelivery(
+                delivery_id=f"paddle:{event_id}", event=str(event_type or "unknown")[:50]
+            )
+        )
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            return "duplicate"
+        outcome = apply_billing_event(db, settings, payload)
+        cutoff = datetime.now(UTC) - retention
+        db.execute(delete(WebhookDelivery).where(WebhookDelivery.received_at < cutoff))
+        db.commit()  # the event id and its effect commit together
+    return outcome
+
+
+@router.post("/paddle")
+async def paddle_webhook(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory_dep)],
+) -> dict[str, str]:
+    secret = (
+        settings.paddle_webhook_secret.get_secret_value() if settings.paddle_webhook_secret else ""
+    )
+    if settings.billing_provider != "paddle" or not secret:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Billing is not set up")
+
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > PADDLE_MAX_BODY_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Payload too large")
+    body = await request.body()
+    if len(body) > PADDLE_MAX_BODY_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Payload too large")
+
+    # Nothing is parsed or stored until the signature over the raw bytes checks out.
+    if not valid_paddle_signature(
+        secret,
+        body,
+        request.headers.get("paddle-signature"),
+        tolerance_seconds=settings.paddle_webhook_tolerance_seconds,
+    ):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid signature")
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Body is not JSON") from None
+    if not isinstance(payload, dict):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Body is not a JSON object")
+
+    retention = timedelta(days=settings.webhook_delivery_retention_days)
+    outcome = await run_in_threadpool(_apply_paddle, factory, settings, payload, retention)
+    logger.info("Paddle event %s: %s", str(payload.get("event_type"))[:50], outcome)
     return {"status": outcome}

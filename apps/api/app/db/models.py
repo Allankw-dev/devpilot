@@ -236,7 +236,8 @@ class WorkflowRun(Base):
 
 
 class WebhookDelivery(Base):
-    """Processed GitHub delivery ids, so a redelivered webhook is not applied twice."""
+    """Processed webhook ids, so a redelivered webhook is not applied twice: GitHub delivery ids,
+    and Paddle event ids prefixed `paddle:`."""
 
     __tablename__ = "webhook_deliveries"
 
@@ -654,5 +655,39 @@ class AuditLog(Base):
     request_id: Mapped[str | None] = mapped_column(String(64))  # matches the API log lines
     # Set in Python as well, so rows written in one request keep their order to the microsecond.
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+# ---------- billing ----------
+
+
+class Subscription(Base):
+    """A workspace's paid plan, as Paddle last reported it (docs/BILLING.md). Written only by
+    verified Paddle webhooks. No row means Free. Never holds card or payment details."""
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (
+        CheckConstraint("plan IN ('starter', 'team')", name="plan_valid"),
+        CheckConstraint("interval IN ('month', 'year')", name="interval_valid"),
+    )
+
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(String(20), default="paddle")
+    customer_id: Mapped[str] = mapped_column(String(64))  # ctm_...
+    subscription_id: Mapped[str] = mapped_column(String(64), unique=True)  # sub_...
+    plan: Mapped[str] = mapped_column(String(20))
+    interval: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(20))  # Paddle's: active, past_due, canceled, ...
+    current_period_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # scheduled
+    # When the newest event applied to this row happened: an older event arriving late is ignored.
+    event_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
     )

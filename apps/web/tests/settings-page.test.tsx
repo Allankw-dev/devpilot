@@ -22,6 +22,7 @@ vi.mock("@/lib/api", async (orig) => {
   return {
     ...actual,
     workspaceApi: { rename: (...a: unknown[]) => rename(...a), remove: (...a: unknown[]) => removeWorkspace(...a) },
+    billingApi: { get: async () => ({ enabled: false }) }, // tested in billing-card.test.tsx
   };
 });
 
