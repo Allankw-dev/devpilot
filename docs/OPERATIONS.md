@@ -107,7 +107,20 @@ the images in `apps/api/Dockerfile` and `apps/web/Dockerfile` ([`SELF_HOSTING.md
   request state in memory, and limits and job claims live in PostgreSQL.
 - **Logs** go to standard output as JSON (the format above); `docker compose logs` reads them.
 
+## Running on Render
+
+`render.yaml` deploys the same images to Render ([`DEPLOY_RENDER.md`](DEPLOY_RENDER.md)).
+
+- **Before each API deploy** Render runs `python -m app.db.prepare`: it creates the unprivileged
+  role `DATABASE_ROLE` names if missing (the same SQL as `infra/db/init/01-app-role.sql`) and then
+  migrates. Only the API runs it, so migrations run once per release. A failure stops the deploy.
+- **Health.** Render checks the API on `/health/ready`, so a release that can't reach PostgreSQL
+  or Redis never takes traffic, and the web app on `/login`.
+- **Private.** PostgreSQL and Key Value have empty IP allow lists: only Render services in the same
+  workspace reach them.
+- **Backups.** Render's point-in-time recovery on paid databases (3 or 7 days, by workspace plan).
+
 ## Not available yet
 
 Metrics, tracing, queue-depth and worker health, error monitoring (Sentry), database pool
-monitoring, backups and restore tests. They are on the roadmap, and none of them is claimed here.
+monitoring, and restore tests (Render backs the database up; restoring has not been tried). They are on the roadmap, and none of them is claimed here.

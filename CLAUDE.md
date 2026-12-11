@@ -59,6 +59,11 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   green, amber and red are for status only; tables and lists instead of card grids; mono for anything
   copyable; serif for page titles only. Say exactly what was verified.
 
+- Production runs on Render from `render.yaml` (`docs/DEPLOY_RENDER.md`). A setting production needs
+  goes in `render.yaml` (never a secret) or the guide's `devpilot-settings` list, and a `NEXT_PUBLIC_`
+  value needs an `ARG` in `apps/web/Dockerfile`; `tests/test_render_blueprint.py` checks the names.
+  Database changes a deploy needs belong in migrations or `app/db/prepare.py`, which run before the API goes live.
+
 ## Commands
 - API: `cd apps/api && pytest && ruff check . && mypy .`
 - Web: `cd apps/web && npm run lint && npm run typecheck && npm run build`

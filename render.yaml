@@ -1,0 +1,141 @@
+# DevPilot on Render (docs/DEPLOY_RENDER.md walks through it step by step).
+#
+#   devpilot-web     the Next.js app people open             (Docker, apps/web)
+#   devpilot-api     the FastAPI API; migrates before deploy (Docker, apps/api)
+#   devpilot-worker  background jobs (Celery)                 (Docker, apps/api)
+#   devpilot-redis   job queue and rate limits                (Key Value, private)
+#   devpilot-db      PostgreSQL 16 with pgvector              (private)
+#
+# Secrets are NOT in this file. They live in an environment group you create in the Render
+# dashboard before applying this Blueprint, named devpilot-settings (Render does not allow
+# prompted secrets inside a Blueprint-defined group). The few values Render asks for when the
+# Blueprint is first applied are marked `sync: false`.
+#
+# Region: Frankfurt, the closest Render region to East Africa. A database's region can't change
+# later. Plans are the smallest paid ones: free web services sleep after 15 minutes, free
+# databases are deleted after 30 days and have no backups, and workers have no free plan.
+# tests/test_render_blueprint.py checks this file against the API's settings.
+
+projects:
+  - name: devpilot
+    environments:
+      - name: production
+        services:
+          - type: web
+            name: devpilot-web
+            runtime: docker
+            region: frankfurt
+            plan: starter
+            branch: main
+            autoDeployTrigger: commit
+            dockerContext: ./apps/web
+            dockerfilePath: ./apps/web/Dockerfile
+            buildFilter:
+              paths:
+                - apps/web/**
+            healthCheckPath: /login
+            envVars:
+              - key: PORT
+                value: "3000"
+              # NEXT_PUBLIC_* values are compiled into the browser code (public by design), so
+              # changing one needs a rebuild: "Manual Deploy" > "Clear build cache & deploy".
+              - key: NEXT_PUBLIC_API_URL # the API's https://….onrender.com address, no path
+                sync: false
+              - key: NEXT_PUBLIC_SUPABASE_URL
+                sync: false
+              - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+                sync: false
+
+          - type: web
+            name: devpilot-api
+            runtime: docker
+            region: frankfurt
+            plan: starter
+            branch: main
+            autoDeployTrigger: commit
+            dockerContext: ./apps/api
+            dockerfilePath: ./apps/api/Dockerfile
+            buildFilter:
+              paths:
+                - apps/api/**
+            # Creates the unprivileged database role if missing, then runs migrations. A failure
+            # stops the deploy and the previous release keeps running.
+            preDeployCommand: python -m app.db.prepare
+            # Checks PostgreSQL and Redis, so a release that can't reach them never goes live.
+            healthCheckPath: /api/v1/health/ready
+            envVars:
+              - key: PORT
+                value: "8000"
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: devpilot-db
+                  property: connectionString
+              - key: REDIS_URL
+                fromService:
+                  type: keyvalue
+                  name: devpilot-redis
+                  property: connectionString
+              - key: CORS_ORIGINS # the web app's https://….onrender.com address
+                sync: false
+              - key: WEB_APP_URL # the same address; invitation links point here
+                sync: false
+              - fromGroup: devpilot-config
+              - fromGroup: devpilot-settings
+
+          - type: worker
+            name: devpilot-worker
+            runtime: docker
+            region: frankfurt
+            plan: starter
+            branch: main
+            autoDeployTrigger: commit
+            dockerContext: ./apps/api
+            dockerfilePath: ./apps/api/Dockerfile
+            buildFilter:
+              paths:
+                - apps/api/**
+            dockerCommand: celery -A app.jobs.celery_app worker --loglevel=info --concurrency=2
+            envVars:
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: devpilot-db
+                  property: connectionString
+              - key: REDIS_URL
+                fromService:
+                  type: keyvalue
+                  name: devpilot-redis
+                  property: connectionString
+              - fromGroup: devpilot-config
+              - fromGroup: devpilot-settings
+
+          - type: keyvalue
+            name: devpilot-redis
+            region: frankfurt
+            plan: starter
+            # Celery's queue lives here: never drop keys to make room.
+            maxmemoryPolicy: noeviction
+            # Reachable only from these services, over Render's private network.
+            ipAllowList: []
+
+        databases:
+          - name: devpilot-db
+            databaseName: devpilot
+            user: devpilot
+            region: frankfurt
+            plan: basic-256mb
+            postgresMajorVersion: "16"
+            # Reachable only from these services, over Render's private network.
+            ipAllowList: []
+
+        envVarGroups:
+          # Settings that are the same for every Render install and hold no secret.
+          - name: devpilot-config
+            envVars:
+              - key: ENVIRONMENT
+                value: production
+              - key: LOG_LEVEL
+                value: INFO
+              - key: DATABASE_ROLE
+                value: devpilot_app
+              - key: JOB_BACKEND
+                value: celery

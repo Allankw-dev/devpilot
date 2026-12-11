@@ -3,6 +3,70 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Deploying to Render (2026-12-11)
+
+Step 4 toward charging for DevPilot: putting it on the internet. Render was chosen for HTTPS,
+deploys from GitHub, managed PostgreSQL with backups and managed Redis, so there is no server to
+patch. Until a domain is bought the addresses are Render's `onrender.com` ones.
+
+- **`render.yaml`**: the web app, API and worker from the existing Dockerfiles, Key Value (Redis,
+  `noeviction` so Celery's queue is never dropped) and PostgreSQL 16, all in Frankfurt, the closest
+  Render region to East Africa. The database and Redis have empty IP allow lists (private network
+  only). Smallest paid plans, because free web services sleep, free databases are deleted after 30
+  days and workers have no free plan. Deploys from `main`; each app rebuilds only when its folder
+  changes.
+- **Secrets** live in an environment group made in the Render dashboard (`devpilot-settings`),
+  because Render ignores prompted secrets inside a Blueprint-defined group. Non-secret production
+  settings are in a Blueprint group; the five addresses are asked for when the Blueprint is applied.
+- **`python -m app.db.prepare`** (`app/db/prepare.py`) runs before each API deploy: it creates the
+  unprivileged role `DATABASE_ROLE` names if missing (the SQL of `infra/db/init/01-app-role.sql`; a
+  test keeps them identical), refuses a role that is a superuser or may bypass row-level security,
+  explains when the database user may not create roles, and then migrates. Render's documentation
+  doesn't say whether its database user may create roles, so that is the first thing a real deploy
+  will show.
+- **`DATABASE_URL`** now accepts `postgresql://` and `postgres://` (Render's form) and reads them as
+  `postgresql+psycopg://`; before, SQLAlchemy would have looked for psycopg2, which isn't installed.
+- **Web image**: `NEXT_PUBLIC_BILLING_PROVIDER` is now a build argument (also passed by Docker
+  Compose). Before, any image built from the Dockerfile had billing hidden and no Paddle origins in
+  its CSP.
+- **Guide**: `docs/DEPLOY_RENDER.md`, from merging to `main` to Supabase redirect URLs, "Confirm
+  email", the GitHub App's URLs, and what to do when a step fails.
+
+Checks:
+
+- New tests: 14 in `test_render_blueprint.py` (every setting name in `render.yaml` and in the
+  guide's list is a real setting; no secret value in the file; each web value is a Dockerfile build
+  argument; the production settings pass the startup check; the health route exists; private
+  database and Redis; one region), 13 in `test_db_prepare.py` (4 on PostgreSQL only: the role made
+  twice, unprivileged and able to use tables made later; a bypassing role refused; a user who may
+  not create roles gets the message), and 4 in `test_config.py`.
+- Each safeguard was broken on purpose and its test failed: 19 of 19 on the first run (both URL
+  forms, the bypass check, the no-privilege message, the role step and its order, role-name
+  checking, the SQL matching Docker's, a misspelt setting in `render.yaml` and in the guide,
+  `ENVIRONMENT`, Redis eviction and privacy, the pre-deploy step, the worker's secrets, a secret
+  written in the file, the health path, the region, and two Dockerfile build arguments).
+- `render.yaml` validated against Render's published schema (`render.com/schema/render.yaml.json`)
+  with `jsonschema`: 0 errors; a copy with four deliberate mistakes gave 8 errors.
+- `python -m app.db.prepare` on a new PostgreSQL 16 database with Render's URL form: role created,
+  migrations to 0016, a second run changed nothing, and the app running as the role reported
+  row-level security `enforced`. The same command inside the API image built from
+  `apps/api/Dockerfile`, on the Compose network: role created, migrated to 0016.
+- The web image built from `apps/web/Dockerfile` with `NEXT_PUBLIC_BILLING_PROVIDER=paddle`: `npm ci`
+  passed (TypeScript 5.9.3, the first Docker build since the rollback), the container served
+  `/login` with `PORT=3000`, and its CSP had the API address, Supabase and Paddle's origins.
+- **API on SQLite:** 1621 passed, 70 skipped, 0 failed (7m18s).
+- **API on PostgreSQL:** 1659 passed, 32 skipped, 0 failed (24m31s, PostgreSQL 16 in Docker on Windows,
+  unprivileged role, real Redis).
+- **ruff:** all checks passed. **mypy:** no issues in 222 files.
+- **Web:** no web source changed (only the Dockerfile); the image build above ran `npm run build`.
+
+Not checked: anything on Render itself. Nothing has been deployed yet, so the Blueprint, the
+pre-deploy step on Render's database (including whether its user may create roles), Render's
+health checks and the backups are untried.
+
+Still open: error tracking and uptime alerts, a staging environment, a custom domain (needed for
+Resend to email other people and for Paddle's live approval), and a tried restore from backup.
+
 ## Email invitations (2026-12-11)
 
 Step 3 toward charging for DevPilot: a paying team has to be able to bring people in. Before this,
