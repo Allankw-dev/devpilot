@@ -3,6 +3,70 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Email invitations (2026-12-11)
+
+Step 3 toward charging for DevPilot: a paying team has to be able to bring people in. Before this,
+an admin added an existing account directly by email; now everyone, existing account or not, joins
+only by accepting an invitation (`docs/INVITATIONS.md`).
+
+- **Invitations** (`app/services/invitations.py`, `app/api/v1/invitations.py`): an owner or admin
+  invites an address with a role (only owners invite admins). The link is
+  `{WEB_APP_URL}/invite#<secret>`; the secret is 32 random bytes, only its SHA-256 is stored, and it
+  is never logged. Accepting needs the secret *and* a signed-in account with the invited address.
+  Links last `INVITATION_EXPIRY_DAYS` (7). Inviting the same address again replaces the link, role
+  and expiry; withdrawing stops the link. One open invitation per address per workspace (a partial
+  unique index decides).
+- **Plan limits**: invitations that could still be accepted hold a place under the plan's member
+  limit, so a Free workspace can't invite past 3. The limit is checked again when accepting.
+  Renewing an expired invitation needs a free place again.
+- **Email** (`app/services/email.py`): plain-text mail over SMTP after the invitation is saved. Any
+  SMTP service works; the docs use Resend. If sending fails, the invitation is kept, the admin sees
+  that the email didn't go and can copy the link. With no SMTP host set, the link is shown to copy.
+  `SMTP_SECURITY=none` and a non-https `WEB_APP_URL` stop a production API from starting.
+- **Limits**: 10 invitations a minute per admin, 50 a day per workspace.
+- **Removed**: `POST /orgs/{org_id}/members` (adding a member directly). About 20 test files now
+  join people through an invitation (`tests/member_helpers.py`).
+- **Data**: `invitations` (migration 0016) under row-level security; a person also sees invitations
+  sent to their own address, which is how accepting works before they are a member.
+- **Web**: invitations under Members in Settings (invite, resend, withdraw; the link is shown once,
+  right after sending, to copy), and an
+  `/invite` page that reads the secret from the link's fragment (never sent to a server log), asks
+  the person to sign in with the invited address, and joins.
+- **TypeScript back on 5.9.3**: Dependabot's move to 7.0.2 broke `npm ci` in the web Docker image
+  (eslint-config-next accepts `>=4.8.4 <6.1.0`) as well as `npm run lint`. `package.json` and the
+  lockfile are back to 5.9.3, and Dependabot ignores TypeScript 6.1 and later until typescript-eslint
+  supports it.
+
+Checks:
+
+- New tests: 36 in `test_invitations.py`, 6 in `invitations.test.tsx`, 10 in `invite-accept.test.tsx`,
+  plus changes to `members-card.test.tsx`, `test_me_and_orgs.py`, `test_audit_log.py`, `test_billing.py`
+  and `test_security_hardening.py`.
+- Each safeguard was broken on purpose and its test failed: 23 of 23 (the email match, the secret's
+  hash, withdrawn and expired links, re-clicking after leaving, the plan limit when inviting and
+  accepting, role checks on invite, resend and withdraw, already-a-member, both rate limits, rotating
+  the secret, storing only the hash, pending and expired invitations in the count, and both new
+  production settings checks). The first run caught 21; renewing an expired invitation in a full
+  workspace got a new test, and one change hadn't been applied by the script and was re-run.
+- The first PostgreSQL run found a bug SQLite can't show: `FOR UPDATE` on the invitation query also
+  covered the joined inviter row, which PostgreSQL refuses. It now locks only the invitation.
+- Migration 0016 on a new database: `alembic upgrade head`, `alembic check` clean, downgrade to 0015
+  and up again, `alembic check` clean; row-level security on and forced with the tenant policy; the
+  partial unique index is in place.
+- **API on SQLite:** 1593 passed, 67 skipped, 0 failed (7m53s).
+- **API on PostgreSQL:** 1628 passed, 32 skipped, 0 failed (29m49s, PostgreSQL 16 in Docker on Windows,
+  unprivileged role, real Redis), after the lock fix.
+- **ruff:** all checks passed. **mypy:** no issues in 219 files.
+- **Web:** Vitest 405 passed in 50 files; `npm run lint`, `tsc --noEmit` and `npm run build` pass with
+  TypeScript 5.9.3.
+
+Not checked: a real email through Resend or any SMTP server (sending is tested against a fake SMTP
+server), the `/invite` page in a real browser, and `npm ci` inside the web Docker image.
+
+Still open: old invitations are never deleted (withdrawn, expired and accepted rows stay; they are
+small and hold no place), and Supabase's "Confirm email" must be on in production, since accepting
+trusts the account's email address.
+
 ## Plans and billing through Paddle (2026-12-11)
 
 Step 2 toward charging for DevPilot. Paddle was chosen because it is the merchant of record (it
