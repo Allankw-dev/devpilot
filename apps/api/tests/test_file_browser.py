@@ -18,6 +18,7 @@ from app.services.indexing.filters import is_secret_name
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
 from tests.index_helpers import REPO, IndexEnv, make_env
+from tests.member_helpers import join
 
 API = "/api/v1"
 SHA = "a" * 40  # the fake repository's head commit
@@ -66,11 +67,7 @@ def file(e: IndexEnv, path: str, who: Person | None = None, **params: str) -> An
 
 def add_member(e: IndexEnv, person: PersonFactory, role: str) -> Person:
     who = person(f"{role}@example.com")
-    res = e.client.post(
-        f"{API}/orgs/{e.world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=e.world.owner.headers,
-    )
+    res = join(e.client, e.world.org_id, who, role, e.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     return who
 

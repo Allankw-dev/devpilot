@@ -143,9 +143,40 @@ class AuditLogPage(BaseModel):
     next_before: uuid.UUID | None  # pass as `before` to get the next, older page
 
 
-class MemberAdd(BaseModel):
+class InvitationCreate(BaseModel):
     email: Email
     role: Role = Role.member
+
+
+class InvitationOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: Role
+    invited_by: str | None  # the inviter's name or email; None if they were removed
+    created_at: datetime
+    expires_at: datetime
+    expired: bool
+
+
+class InvitationCreated(BaseModel):
+    invitation: InvitationOut
+    # The link to share. Shown once: only its hash is stored, and inviting again makes a new one.
+    link: str
+    email_sent: bool
+    # Why the email didn't go, in words safe to show; None when it went or email isn't set up.
+    email_error: str | None
+
+
+class InvitationAccept(BaseModel):
+    token: Annotated[
+        str, StringConstraints(min_length=20, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    ]
+
+
+class InvitationAccepted(BaseModel):
+    org_id: uuid.UUID
+    org_name: str
+    role: Role
 
 
 class MemberRoleUpdate(BaseModel):

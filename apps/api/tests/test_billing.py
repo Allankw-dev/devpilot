@@ -38,6 +38,7 @@ from app.services.llm import CallContext
 from app.services.llm.errors import LLMBudgetExhausted
 from app.services.llm.factory import build_token_budget
 from tests.conftest import Person, World
+from tests.member_helpers import join
 
 API = "/api/v1"
 SECRET = "pdl_ntfset_test_secret_0123456789"
@@ -147,11 +148,7 @@ def stored(factory: sessionmaker[Session], org_id: str) -> Subscription | None:
 
 
 def add(client: TestClient, world: World, who: Person, role: str = "member") -> Any:
-    return client.post(
-        f"{API}/orgs/{world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=world.owner.headers,
-    )
+    return join(client, world.org_id, who, role, world.owner.headers)
 
 
 # ---------- the signature ----------
@@ -366,7 +363,7 @@ def test_members_can_read_the_plan_but_not_manage_it(
     client: TestClient, world: World, paddle: FakePaddle, person: Callable[[str], Person]
 ) -> None:
     viewer = person("viewer@example.com")
-    assert add(client, world, viewer, "viewer").status_code == 201
+    assert add(client, world, viewer, "viewer").status_code == 200
     assert billing(client, world, viewer)["can_manage"] is False
     assert billing(client, world)["can_manage"] is True
     res = client.post(
@@ -503,19 +500,19 @@ def test_a_plan_without_a_configured_price_cannot_be_bought(
 def test_free_allows_three_members_and_team_more(
     client: TestClient, world: World, paddle: FakePaddle, person: Callable[[str], Person]
 ) -> None:
-    assert add(client, world, person("a@example.com")).status_code == 201
-    assert add(client, world, person("b@example.com")).status_code == 201
+    assert add(client, world, person("a@example.com")).status_code == 200
+    assert add(client, world, person("b@example.com")).status_code == 200
     refused = add(client, world, person("c@example.com"))
     assert refused.status_code == 402 and "3 members" in refused.json()["detail"]
     send(client, event(world.org_id))  # Team: 15 members
-    assert add(client, world, person("c@example.com")).status_code == 201
+    assert add(client, world, person("c@example.com")).status_code == 200
 
 
 def test_member_limits_do_not_apply_without_billing(
     client: TestClient, world: World, person: Callable[[str], Person]
 ) -> None:
     for name in "abcdef":
-        assert add(client, world, person(f"{name}@example.com")).status_code == 201
+        assert add(client, world, person(f"{name}@example.com")).status_code == 200
 
 
 def _indexed_repos(factory: sessionmaker[Session], org_id: str, count: int) -> list[uuid.UUID]:

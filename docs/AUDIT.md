@@ -11,7 +11,11 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `org.created` | a workspace is created | `name` |
 | `org.renamed` | it is renamed | `from`, `to` |
 | `org.deleted` | it is deleted (**log only**, see below) | `name` |
-| `member.added` | someone is added | `email`, `role` |
+| `member.added` | someone was added directly (before invitations; no longer happens) | `email`, `role` |
+| `invitation.created` | an admin invites an email address | `email`, `role` |
+| `invitation.resent` | an admin invites the same address again (new link, role and expiry) | `email`, `role` |
+| `invitation.revoked` | an admin withdraws an invitation | `email`, `role` |
+| `invitation.accepted` | the invited person joins (they are the actor) | `email`, `role` |
 | `member.role_changed` | a role changes | `email`, `from`, `to` |
 | `member.removed` | someone is removed or leaves | `email`, `role`, `self` |
 | `team.created`, `team.deleted` | a team is created or deleted | `name` |

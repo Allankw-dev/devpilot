@@ -119,6 +119,11 @@ Web tests: `cd apps/web; npm test`.
 See where AI requests, tokens and errors go, per feature and model, and how close you are to your
 provider's daily limit. See [`docs/USAGE.md`](docs/USAGE.md).
 
+## Inviting your team
+
+Admins invite people by email from the Team page; they join by accepting, signed in with that
+address. Email is optional (admins can copy the link). See [`docs/INVITATIONS.md`](docs/INVITATIONS.md).
+
 ## Plans and billing
 
 Off by default. With `BILLING_PROVIDER=paddle`, workspaces are on Free, Starter or Team, each with

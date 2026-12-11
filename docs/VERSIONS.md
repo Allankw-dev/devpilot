@@ -61,7 +61,7 @@ minor versions to deserve their own update with the provider tests.
 | react / react-dom | 19.x |
 | tailwindcss / @tailwindcss/postcss | 4.3.x |
 | tailwind-merge | 3.x |
-| typescript | 5.9.x |
+| typescript | 5.9.x (kept below 6.1: eslint-config-next 16.5.1 supports `>=4.8.4 <6.1.0`; 7.0.2 broke `npm ci` in Docker and `npm run lint`, so it was rolled back in December 2026 and Dependabot skips it) |
 | @tanstack/react-query | 5.x |
 | zustand | 5.x |
 | @supabase/supabase-js / @supabase/ssr | 2.120.0 / 0.12.7 |

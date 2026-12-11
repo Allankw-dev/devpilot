@@ -6,3 +6,8 @@ export function ago(iso: string | null): string {
   if (mins < 60 * 24) return `${Math.round(mins / 60)} h ago`;
   return new Date(iso).toLocaleDateString();
 }
+
+/** A calendar date in the reader's locale, such as "18 Dec 2026". */
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}

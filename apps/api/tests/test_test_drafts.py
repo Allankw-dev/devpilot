@@ -32,6 +32,7 @@ from tests.ask_helpers import AskEnv, make_ask_env
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
 from tests.index_helpers import big
+from tests.member_helpers import join
 
 API = "/api/v1"
 REPO = "octo-org/api"
@@ -311,11 +312,7 @@ def test_viewers_cannot_draft_and_other_organizations_cannot_see_the_repository(
     env: DraftEnv, person: PersonFactory
 ) -> None:
     viewer = person("viewer@example.com")
-    res = env.ask.client.post(
-        f"{API}/orgs/{env.ask.world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=env.ask.world.owner.headers,
-    )
+    res = join(env.ask.client, env.ask.world.org_id, viewer, "viewer", env.ask.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     assert env.draft(who=viewer).status_code == 403
 

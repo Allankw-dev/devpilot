@@ -17,6 +17,7 @@ from app.services.review.diff import parse_patch
 from app.services.review.files import changed_files
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub, make_pr_file
+from tests.member_helpers import join
 from tests.review_helpers import REPO, ReviewEnv, make_review_env
 
 API = "/api/v1"
@@ -115,11 +116,7 @@ def test_viewers_may_read_it_and_other_organizations_get_404(
     env: ReviewEnv, person: PersonFactory
 ) -> None:
     viewer = person("viewer@example.com")
-    res = env.client.post(
-        f"{API}/orgs/{env.world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=env.world.owner.headers,
-    )
+    res = join(env.client, env.world.org_id, viewer, "viewer", env.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     assert get(env, who=viewer).status_code == 200
 

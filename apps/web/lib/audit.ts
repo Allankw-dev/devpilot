@@ -28,6 +28,14 @@ export function describeAudit(entry: AuditEntry): string {
       return `added ${text(d.email)} as ${text(d.role)}`;
     case "member.role_changed":
       return `changed ${text(d.email)} from ${text(d.from)} to ${text(d.to)}`;
+    case "invitation.created":
+      return `invited ${text(d.email)} as ${text(d.role)}`;
+    case "invitation.resent":
+      return `sent the invitation to ${text(d.email)} again, as ${text(d.role)}`;
+    case "invitation.revoked":
+      return `withdrew the invitation to ${text(d.email)}`;
+    case "invitation.accepted":
+      return `joined as ${text(d.role)}, by invitation`;
     case "member.removed":
       return d.self === true ? "left the workspace" : `removed ${text(d.email)}`;
     case "team.created":

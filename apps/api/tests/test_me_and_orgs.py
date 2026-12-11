@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from tests.conftest import Person
+from tests.member_helpers import join
 
 PersonFactory = Callable[[str], Person]
 API = "/api/v1"
@@ -21,11 +22,7 @@ def make_org(client: TestClient, owner: Person, name: str = "Acme Corp") -> dict
 def add(
     client: TestClient, actor: Person, org_id: str, target: Person, role: str = "member"
 ) -> Response:
-    res: Response = client.post(
-        f"{API}/orgs/{org_id}/members",
-        json={"email": target.email, "role": role},
-        headers=actor.headers,
-    )
+    res: Response = join(client, org_id, target, role, actor.headers)
     return res
 
 
@@ -154,16 +151,13 @@ def test_only_owner_can_delete_org(client: TestClient, person: PersonFactory) ->
 def test_add_member_rules(client: TestClient, person: PersonFactory) -> None:
     owner, admin, newbie = (person(f"{n}@example.com") for n in ("owner", "admin", "newbie"))
     org = make_org(client, owner)
-    assert add(client, owner, org["id"], admin, "admin").status_code == 201
+    assert add(client, owner, org["id"], admin, "admin").status_code == 200
 
-    # unknown email
-    ghost = Person(lambda *a, **k: "x", "ghost@example.com")
-    assert add(client, owner, org["id"], ghost).status_code == 404
-    # admin can add members and viewers, but not admins or owners
+    # admin can invite members and viewers, but not admins or owners
     assert add(client, admin, org["id"], newbie, "admin").status_code == 403
     assert add(client, admin, org["id"], newbie, "owner").status_code == 403
-    assert add(client, admin, org["id"], newbie, "viewer").status_code == 201
-    # duplicates
+    assert add(client, admin, org["id"], newbie, "viewer").status_code == 200
+    # someone already in the workspace can't be invited again
     assert add(client, owner, org["id"], newbie, "member").status_code == 409
 
 

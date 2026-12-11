@@ -120,17 +120,28 @@ def indexed_repo_count(db: Session, org_id: uuid.UUID) -> int:
     )
 
 
-def check_member_room(db: Session, settings: Settings, org_id: uuid.UUID) -> None:
-    """Raise 402 when the plan's member limit is reached. Call before adding a member, in the
-    transaction that adds it."""
+def check_member_room(
+    db: Session,
+    settings: Settings,
+    org_id: uuid.UUID,
+    *,
+    accepting: uuid.UUID | None = None,
+) -> None:
+    """Raise 402 when the plan's member limit is reached. Pending invitations hold a place, so
+    inviting can't get round the limit. Call before inviting (in the transaction that saves the
+    invitation), and when an invitation is accepted, passing its id as `accepting`: its own place
+    is the one being taken."""
+    from app.services.invitations import pending_count  # imports email; keep this module light
+
     limits = org_limits(db, settings, org_id)
     if limits is None:
         return
     _lock_org(db, org_id)
-    if member_count(db, org_id) >= limits.members:
+    taken = member_count(db, org_id) + pending_count(db, org_id, exclude=accepting)
+    if taken >= limits.members:
         raise _plan_limit(
-            f"Your plan allows {limits.members} members. Upgrade the workspace's plan in "
-            "Settings to add more."
+            f"Your plan allows {limits.members} members, counting pending invitations. Upgrade "
+            "the workspace's plan in Settings, or withdraw an invitation, to add more."
         )
 
 

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub, connect, make_repo
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -28,11 +29,7 @@ def test_viewers_can_read_but_not_manage_github(
 ) -> None:
     connect(client, fake_github, world.owner.headers, world.org_id)
     viewer = person("viewer@example.com")
-    client.post(
-        f"{API}/orgs/{world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=world.owner.headers,
-    )
+    join(client, world.org_id, viewer, "viewer", world.owner.headers)
 
     assert len(client.get(f"{API}/orgs/{world.org_id}/repos", headers=viewer.headers).json()) == 2
     assert (

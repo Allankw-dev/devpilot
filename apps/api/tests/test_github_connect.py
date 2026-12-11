@@ -16,6 +16,7 @@ from tests.github_helpers import (
     make_repo,
     start_connect,
 )
+from tests.member_helpers import join
 from tests.test_audit_log import entries as audit_entries
 
 API = "/api/v1"
@@ -29,12 +30,8 @@ def status_of(client: TestClient, w: World) -> dict:  # type: ignore[type-arg]
 
 
 def add_member(client: TestClient, w: World, who: Person, role: str) -> None:
-    res = client.post(
-        f"{API}/orgs/{w.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=w.owner.headers,
-    )
-    assert res.status_code == 201, res.text
+    res = join(client, w.org_id, who, role, w.owner.headers)
+    assert res.status_code == 200, res.text
 
 
 # ---------- configuration ----------

@@ -20,6 +20,7 @@ from app.services.llm.errors import (
 from app.services.llm.usage import DbUsageRecorder
 from tests.conftest import Person, World
 from tests.llm_helpers import FakeProvider, reply
+from tests.member_helpers import join
 from tests.test_audit_log import entries as audit_entries
 
 API = "/api/v1"
@@ -71,11 +72,7 @@ def test_missing_setting_names_are_hidden_from_non_admins(
     client: TestClient, world: World, person: PersonFactory
 ) -> None:
     viewer = person("viewer@example.com")
-    client.post(
-        f"{API}/orgs/{world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=world.owner.headers,
-    )
+    join(client, world.org_id, viewer, "viewer", world.owner.headers)
     assert status_of(client, world, viewer)["missing"] == []
 
 
@@ -190,11 +187,7 @@ def test_only_admins_can_run_the_connection_test(
     client: TestClient, world: World, configured: None, fake_llm: FakeProvider, person: PersonFactory
 ) -> None:
     member = person("member@example.com")
-    client.post(
-        f"{API}/orgs/{world.org_id}/members",
-        json={"email": member.email, "role": "member"},
-        headers=world.owner.headers,
-    )
+    join(client, world.org_id, member, "member", world.owner.headers)
     fake_llm.script = [reply("OK")]
     res = client.post(f"{API}/orgs/{world.org_id}/ai/test", headers=member.headers)
     assert res.status_code == 403 and fake_llm.requests == []  # model was never called

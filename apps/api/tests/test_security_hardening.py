@@ -332,6 +332,8 @@ def test_a_well_configured_production_api_has_no_unsafe_settings() -> None:
         ({"database_url": "postgresql+psycopg://devpilot@db/devpilot"}, "DATABASE_URL"),
         ({"github_webhook_secret": SecretStr("short-value")}, "GITHUB_WEBHOOK_SECRET"),
         ({"db_statement_timeout_seconds": 0}, "DB_STATEMENT_TIMEOUT_SECONDS"),
+        ({"smtp_host": "smtp.resend.com", "smtp_security": "none"}, "SMTP_SECURITY"),
+        ({"web_app_url": "http://devpilot.example.com"}, "WEB_APP_URL"),
     ],
 )
 def test_each_unsafe_production_setting_is_named(overrides: dict[str, Any], setting: str) -> None:

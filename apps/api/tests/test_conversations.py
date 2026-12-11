@@ -15,6 +15,7 @@ from app.services.llm.errors import LLMAuthError
 from tests.ask_helpers import AskEnv, answer_json, make_ask_env
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -38,11 +39,7 @@ def url(e: AskEnv, path: str = "") -> str:
 
 def add_member(e: AskEnv, person: PersonFactory, role: str) -> Person:
     who = person(f"{role}@example.com")
-    res = e.client.post(
-        f"{API}/orgs/{e.world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=e.world.owner.headers,
-    )
+    res = join(e.client, e.world.org_id, who, role, e.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     return who
 

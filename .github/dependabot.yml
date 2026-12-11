@@ -9,6 +9,10 @@ updates:
       # CI and the docs use Node 22, so keep the Node type definitions on 22 too.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # eslint-config-next (typescript-eslint) supports TypeScript below 6.1 only. 7.0.2 broke
+      # `npm ci` in the web image and `npm run lint` (December 2026). Lift this when it supports more.
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
   # The API's Python packages (apps/api/uv.lock). Major versions change behavior and are capped in
   # pyproject.toml, so they are moved by hand after reading the release notes.
   - package-ecosystem: uv

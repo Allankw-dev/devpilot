@@ -74,11 +74,17 @@ One JSON object per line:
 | `PADDLE_ENVIRONMENT` | `sandbox` | `production` once Paddle has approved the account; the keys differ between the two |
 | `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | none | server secrets. Without the webhook secret `POST /webhooks/paddle` answers 503 |
 | `PADDLE_WEBHOOK_TOLERANCE_SECONDS` | `300` | how far a webhook's signed timestamp may be from the server's clock |
+| `WEB_APP_URL` | the first CORS origin | where invitation links point; must be `https://` in production |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` | none, `587`, `starttls` | email for invitations ([`INVITATIONS.md`](INVITATIONS.md)). Unset: no email, admins copy links. `SMTP_SECURITY=none` stops a production API from starting |
+| `INVITATION_EXPIRY_DAYS` | `7` | how long an invitation link works (1 to 30) |
+| `INVITE_RATE_LIMIT_PER_MINUTE`, `INVITE_ORG_DAILY_LIMIT` | `10`, `50` | invitations per admin per minute, and per workspace per UTC day |
 
 ## Tables that grow
 
 - `audit_logs` grows with activity and is kept until the workspace is deleted. There is no retention
   setting yet.
+- `invitations` keeps one row per invitation ever sent, accepted and withdrawn ones included, until
+  the workspace is deleted. There is no clean-up job yet; a row is a few hundred bytes.
 - `subscriptions` holds at most one row per workspace that has ever paid; it is deleted with the
   workspace. Paddle event ids go in `webhook_deliveries` (prefixed `paddle:`) and are cleaned up
   with GitHub's delivery ids.

@@ -22,6 +22,7 @@ from tests import test_test_drafts as testdrafts
 from tests.ask_helpers import make_ask_env
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -52,11 +53,7 @@ class Env:
             return list(db.scalars(select(AiTask).order_by(AiTask.created_at)))
 
     def add_member(self, person: Person, role: str) -> None:
-        res = self.client.post(
-            f"{API}/orgs/{self.world.org_id}/members",
-            json={"email": person.email, "role": role},
-            headers=self.world.owner.headers,
-        )
+        res = join(self.client, self.world.org_id, person, role, self.world.owner.headers)
         assert res.status_code in (200, 201), res.text
 
 

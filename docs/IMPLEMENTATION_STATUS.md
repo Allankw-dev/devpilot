@@ -13,9 +13,9 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1547 passed, 66 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-11 after plans and billing. Before that: 1495 passed, 66 skipped after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
-| API on PostgreSQL 16 + pgvector | 1581 passed, 32 skipped (full run 2026-12-11 after plans and billing, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
-| Web (Vitest) | 386 passed in 48 files (run 2026-12-11 after plans and billing); typecheck and `npm run build` pass with TypeScript 7.0.2; `npm run lint` fails with TypeScript 7.0.2 (typescript-eslint does not support it yet) and passed with 5.9.3. Before that: 317 passed in 39 files (2026-12-08) |
+| API on SQLite | 1593 passed, 67 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-11 after email invitations. Before that: 1547 passed, 66 skipped after plans and billing. Before that: 1495 passed, 66 skipped after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
+| API on PostgreSQL 16 + pgvector | 1628 passed, 32 skipped (full run 2026-12-11 after email invitations, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1581 passed, 32 skipped after plans and billing. Before that: 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| Web (Vitest) | 405 passed in 50 files (run 2026-12-11 after email invitations); `npm run lint`, typecheck and `npm run build` pass with TypeScript 5.9.3 (back from 7.0.2, which typescript-eslint and eslint-config-next do not support). Before that: 386 passed in 48 files after plans and billing. Before that: 317 passed in 39 files (2026-12-08) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
 | Load tests | **not run** |
@@ -44,9 +44,12 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] shadcn/ui components beyond Button and Card, Monaco, React Hook Form, Zod, React Flow
 - [ ] Playwright end-to-end tests
 - [x] Team page: members, roles (with the same rules the server enforces), teams, leave workspace
-- [ ] Invitations: you can only add people who have already signed in once
-- [x] PostgreSQL row-level security: 23 organization-owned tables (migration 0011; `code_imports` in 0012,
-      `ai_tasks` in 0014), enforced when the API
+- [x] Invitations by email (`docs/INVITATIONS.md`): everyone joins by invitation and accepts signed
+      in with the invited address; links expire, can be resent or withdrawn, and work without email
+      set up (copy the link). Email goes out over SMTP (Resend in the guide); not yet sent through a
+      real mail server in testing
+- [x] PostgreSQL row-level security: 25 organization-owned tables (migration 0011; `code_imports` in 0012,
+      `ai_tasks` in 0014, `subscriptions` in 0015, `invitations` in 0016), enforced when the API
       connects as an unprivileged role (`DATABASE_ROLE`); `/health` reports whether it is enforced
 - [x] Docker creates the unprivileged `devpilot_app` role on first start and `.env.example` sets
       `DATABASE_ROLE` (an existing database needs the one-line command in `SELF_HOSTING.md` step 6)
