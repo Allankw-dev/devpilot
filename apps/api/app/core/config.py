@@ -360,6 +360,19 @@ class Settings(BaseSettings):
             return [o.strip() for o in value.split(",") if o.strip()]
         return v
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_psycopg(cls, v: object) -> object:
+        """Hosts such as Render hand out `postgresql://` (or `postgres://`) URLs, which SQLAlchemy
+        would open with psycopg2, which isn't installed. Point them at psycopg 3."""
+        if isinstance(v, str):
+            value = v.strip()
+            for prefix in ("postgres://", "postgresql://"):
+                if value.startswith(prefix):
+                    return "postgresql+psycopg://" + value[len(prefix) :]
+            return value
+        return v
+
 
 @lru_cache
 def get_settings() -> Settings:

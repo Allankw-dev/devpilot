@@ -8,7 +8,8 @@ access) and an **AI provider key** (Gemini by default).
 > `uvicorn` and `npm run dev`. [Running it all in Docker](#running-it-all-in-docker) runs the same app
 > from images instead. Neither sets up HTTPS, backups or monitoring, so don't expose an instance to the
 > internet until you have read [`SECURITY.md`](../SECURITY.md) and the known issues in
-> [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
+> [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). To put it on the internet with HTTPS and
+> backups, use Render and [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
 
 ## What you need
 

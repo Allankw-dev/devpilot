@@ -3,7 +3,7 @@
 Your AI engineering partner. Open-source AI developer productivity platform: index your repositories,
 ask questions about your code with checked citations, review pull requests and understand failed CI runs.
 
-**Status: early development.** GitHub access is read-only, and there is no production deployment guide yet.
+**Status: early development.** GitHub access is read-only. To run it on the internet, see [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, from `render.yaml`; not yet deployed and checked end to end).
 See [`ROADMAP.md`](ROADMAP.md) for what is planned and [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
 for what works today. Project rules are in `CLAUDE.md`; versions are in `docs/VERSIONS.md`.
 

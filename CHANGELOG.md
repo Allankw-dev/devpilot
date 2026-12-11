@@ -9,6 +9,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Deploying to Render** (`docs/DEPLOY_RENDER.md`): `render.yaml` describes the web app, API,
+  worker, Key Value and PostgreSQL 16 in Frankfurt, private database and Redis, secrets in a
+  dashboard-made group so none are in the repository. Before each API deploy,
+  `python -m app.db.prepare` creates the unprivileged database role if it is missing, then
+  migrates. Tests check every setting name in `render.yaml` and the guide against the API's
+  settings. Not yet deployed to Render.
+
 - **Email invitations** (`docs/INVITATIONS.md`): admins invite people by email address from the Team
   page, and everyone, existing users included, joins only by accepting:
   - the link carries a one-time secret in its `#` part; only its SHA-256 hash is stored. Accepting
@@ -99,9 +106,13 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **`DATABASE_URL` accepts `postgresql://` and `postgres://`** (what Render and other hosts give
+  out); they are read as `postgresql+psycopg://`.
+- **The web image takes `NEXT_PUBLIC_BILLING_PROVIDER` as a build argument.** Before, an image
+  built from `apps/web/Dockerfile` always had billing off and Paddle missing from its CSP.
 - **Adding a member directly is gone.** `POST /orgs/{org_id}/members` (add an existing user by email)
   was removed; people join only through an invitation they accept.
-- **TypeScript is back on 5.9.3.** The Dependabot update to I7.0.2 broke `npm ci` in the web Docker
+- **TypeScript is back on 5.9.3.** The Dependabot update to 7.0.2 broke `npm ci` in the web Docker
   image (eslint-config-next accepts TypeScript below 6.1) and `npm run lint`. Dependabot now skips
   TypeScript 6.1 and later until the lint tooling supports it.
 - **Starting an index takes AI usage slots.** Indexing makes embedding calls but was not limited.

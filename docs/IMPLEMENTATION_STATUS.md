@@ -13,8 +13,8 @@ development log maps one to the other.
 
 | Suite | Result |
 |---|---|
-| API on SQLite | 1593 passed, 67 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-11 after email invitations. Before that: 1547 passed, 66 skipped after plans and billing. Before that: 1495 passed, 66 skipped after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
-| API on PostgreSQL 16 + pgvector | 1628 passed, 32 skipped (full run 2026-12-11 after email invitations, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1581 passed, 32 skipped after plans and billing. Before that: 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
+| API on SQLite | 1621 passed, 70 skipped (the skipped ones need PostgreSQL or `TEST_REDIS_URL`); run 2026-12-11 after the Render deployment files. Before that: 1593 passed, 67 skipped after email invitations. Before that: 1547 passed, 66 skipped after plans and billing. Before that: 1495 passed, 66 skipped after the AI cost controls. Before that: 1466 passed, 62 skipped after the read-through hardening |
+| API on PostgreSQL 16 + pgvector | 1659 passed, 32 skipped (full run 2026-12-11 after the Render deployment files, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1628 passed, 32 skipped after email invitations. Before that: 1581 passed, 32 skipped after plans and billing. Before that: 1529 passed, 32 skipped (full run 2026-12-10 after the AI cost controls, with `TEST_REDIS_URL` set, PostgreSQL 16 in Docker on Windows). Before that: 1496 passed, 32 skipped (full run 2026-12-10 after the read-through hardening, PostgreSQL 16 in Docker on Windows). Before that: 1465 passed, 32 skipped (full run 2026-12-10 with background jobs under row-level security, the whole suite as an unprivileged role, PostgreSQL 16 in Docker on Windows). Before that: 1123 passed, 32 skipped (full run 2026-12-09 with exact-commit citation links, PostgreSQL 16 in Docker on Windows; the skips are Linux-only process limits, symlinks and two no-pgvector checks; `alembic check` clean). Before that: 1096 passed, 2 skipped (2026-12-08, Ask-impact branch, PostgreSQL 16 with pgvector 0.6.0 in a sandbox), the whole suite as an unprivileged role so row-level security is enforced; includes the concurrent-limit, cancel-versus-save lock and cross-organization isolation tests; `alembic upgrade head` on a fresh database, `alembic check`, the 0012 to 0011 round trip and a full downgrade to base and up pass |
 | Web (Vitest) | 405 passed in 50 files (run 2026-12-11 after email invitations); `npm run lint`, typecheck and `npm run build` pass with TypeScript 5.9.3 (back from 7.0.2, which typescript-eslint and eslint-config-next do not support). Before that: 386 passed in 48 files after plans and billing. Before that: 317 passed in 39 files (2026-12-08) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
@@ -146,13 +146,18 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       the Paddle checkout's CSP has not been checked in a browser yet
 - [ ] Audit log, team analytics
 
-## Brief phase 8: production hardening: not started
+## Brief phase 8: production hardening: started
 
 - [x] CI workflow runs lint, types, tests and build for both apps
 - [x] Liveness and readiness endpoints (`/health/live`, `/health/ready`)
 - [x] Dockerfiles for the API (also the worker and migrations) and the web app, built in CI
-- [ ] Sentry, OpenTelemetry, a documented internet-facing deployment (HTTPS, backups)
-- [ ] Load testing, security review, backup and recovery documentation
+- [x] Render Blueprint (`render.yaml`, `docs/DEPLOY_RENDER.md`): HTTPS from Render, private PostgreSQL
+      and Key Value, Render's database backups, the database role and migrations before each API deploy
+      (`python -m app.db.prepare`), tested against the API's settings. **Not yet deployed to Render**:
+      the steps were checked locally (the prepare step in the API image on PostgreSQL 16, the Blueprint
+      against Render's published schema), not on Render itself
+- [ ] Sentry, OpenTelemetry, uptime alerts
+- [ ] Load testing, security review, a tried restore from backup
 - [ ] Final production-readiness assessment
 
 ## Security and operations foundations (brief sections 6 and 15): started
