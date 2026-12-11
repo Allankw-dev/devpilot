@@ -1,16 +1,13 @@
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminCtx, AnyMember, CurrentUser, DbSession, OwnerCtx
-from app.core.config import Settings, get_settings
 from app.core.roles import Role
-from app.db.models import Membership, Organization, User
+from app.db.models import Membership, Organization
 from app.schemas import (
-    MemberAdd,
     MemberOut,
     MemberRoleUpdate,
     OrgCreate,
@@ -20,7 +17,6 @@ from app.schemas import (
 )
 from app.services import orgs as org_service
 from app.services.audit import record_audit
-from app.services.billing.plans import check_member_room
 
 router = APIRouter(prefix="/orgs", tags=["organizations"])
 
@@ -105,40 +101,6 @@ def list_members(ctx: AnyMember, db: DbSession) -> list[MemberOut]:
         select(Membership).where(Membership.org_id == ctx.org.id).order_by(Membership.created_at)
     ).unique()
     return [_member_out(m) for m in members]
-
-
-@router.post("/{org_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-def add_member(
-    body: MemberAdd,
-    ctx: AdminCtx,
-    db: DbSession,
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> MemberOut:
-    org_service.check_can_manage(ctx.role, None, body.role)
-
-    target = db.scalar(select(User).where(User.email == body.email))
-    if target is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            "No user with that email has signed in yet. Ask them to sign up first.",
-        )
-    if db.get(Membership, (ctx.org.id, target.id)) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "That user is already a member")
-    check_member_room(db, settings, ctx.org.id)  # the plan's member limit (billing on only)
-
-    membership = Membership(org_id=ctx.org.id, user_id=target.id, role=body.role.value)
-    db.add(membership)
-    record_audit(
-        db,
-        org_id=ctx.org.id,
-        actor_id=ctx.user.id,
-        action="member.added",
-        target_type="user",
-        target_id=target.id,
-        details={"email": target.email, "role": body.role.value},
-    )
-    db.commit()
-    return _member_out(membership)
 
 
 def _get_membership(db: DbSession, org_id: uuid.UUID, user_id: uuid.UUID) -> Membership:

@@ -65,13 +65,16 @@ def test_member_changes_are_recorded_with_who_and_what(
 
     assert actions(client, owner, org["id"]) == [
         "org.created",
-        "member.added",
+        "invitation.created",
+        "invitation.accepted",
         "member.role_changed",
         "member.removed",
     ]
-    added, changed, removed = reversed(entries(client, owner, org["id"])[:3])
-    assert added["details"] == {"email": "dev@example.com", "role": "member"}
-    assert added["target_id"] == str(dev.id) and added["actor_email"] == "owner@example.com"
+    invited, joined, changed, removed = reversed(entries(client, owner, org["id"])[:4])
+    assert invited["details"] == {"email": "dev@example.com", "role": "member"}
+    assert invited["target_type"] == "invitation" and invited["actor_email"] == "owner@example.com"
+    assert joined["details"] == {"email": "dev@example.com", "role": "member"}
+    assert joined["target_id"] == str(dev.id) and joined["actor_email"] == "dev@example.com"
     assert changed["details"] == {"email": "dev@example.com", "from": "member", "to": "admin"}
     assert removed["details"] == {"email": "dev@example.com", "role": "admin", "self": False}
 
@@ -107,7 +110,7 @@ def test_team_changes_are_recorded(client: TestClient, person: PersonFactory) ->
     client.delete(f"{base}/members/{dev.id}", headers=owner.headers)
     client.delete(base, headers=owner.headers)
 
-    assert actions(client, owner, org["id"])[2:] == [
+    assert actions(client, owner, org["id"])[3:] == [
         "team.created",
         "team.member_added",
         "team.member_removed",
@@ -130,11 +133,10 @@ def test_actions_that_fail_leave_no_entry(client: TestClient, person: PersonFact
     owner, dev, stranger = person("owner@example.com"), person("dev@example.com"), person("x@e.com")
     org = make_org(client, owner)
     add(client, owner, org["id"], dev, "member")
-    # unknown email, duplicate member, a member trying to manage, a duplicate team name
-    no_such = client.post(
-        f"{API}/orgs/{org['id']}/members",
-        json={"email": "nobody@example.com", "role": "member"},
-        headers=owner.headers,
+    # withdrawing an unknown invitation, inviting a member, a member trying to invite, a
+    # duplicate team name
+    no_such = client.delete(
+        f"{API}/orgs/{org['id']}/invitations/{uuid.uuid4()}", headers=owner.headers
     )
     assert no_such.status_code == 404
     assert add(client, owner, org["id"], dev, "member").status_code == 409
@@ -142,7 +144,12 @@ def test_actions_that_fail_leave_no_entry(client: TestClient, person: PersonFact
     make_team(client, owner, org["id"], "Platform")
     assert make_team(client, owner, org["id"], "Platform").status_code == 409
 
-    assert actions(client, owner, org["id"]) == ["org.created", "member.added", "team.created"]
+    assert actions(client, owner, org["id"]) == [
+        "org.created",
+        "invitation.created",
+        "invitation.accepted",
+        "team.created",
+    ]
 
 
 def test_deleting_an_organization_is_logged_but_not_stored(
@@ -206,7 +213,11 @@ def test_other_organizations_cannot_see_it_and_never_appear_in_it(
 
     assert log(client, owner_b, org_a["id"]).status_code == 404  # not even confirmed to exist
     assert actions(client, owner_a, org_a["id"]) == ["org.created"]
-    assert actions(client, owner_b, org_b["id"]) == ["org.created", "member.added"]
+    assert actions(client, owner_b, org_b["id"]) == [
+        "org.created",
+        "invitation.created",
+        "invitation.accepted",
+    ]
 
 
 # ---------- paging and filtering ----------

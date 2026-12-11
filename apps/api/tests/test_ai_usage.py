@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.db.models import LlmUsage
 from app.main import app
 from tests.conftest import Person, World
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -179,11 +180,7 @@ def test_members_and_viewers_can_read_it_outsiders_cannot(
     client: TestClient, world: World, person: PersonFactory
 ) -> None:
     viewer = person("viewer@example.com")
-    res = client.post(
-        f"{API}/orgs/{world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=world.owner.headers,
-    )
+    res = join(client, world.org_id, viewer, "viewer", world.owner.headers)
     assert res.status_code in (200, 201)
     assert usage(client, world, viewer)["days"] == 14
 

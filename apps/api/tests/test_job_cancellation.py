@@ -39,6 +39,7 @@ from tests.ci_helpers import CiEnv, analysis_json, make_ci_env
 from tests.conftest import ON_POSTGRES, Person, World
 from tests.github_helpers import FakeGitHub
 from tests.index_helpers import IndexEnv, make_env
+from tests.member_helpers import join
 from tests.review_helpers import ReviewEnv, finding, make_review_env, review_json
 from tests.test_audit_log import entries as audit_entries
 
@@ -325,11 +326,7 @@ def kind(
 
 def add_member(k: Kind, person: PersonFactory, role: str) -> Person:
     who = person(f"{role}@example.com")
-    res = k.client.post(
-        f"{API}/orgs/{k.world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=k.world.owner.headers,
-    )
+    res = join(k.client, k.world.org_id, who, role, k.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     return who
 

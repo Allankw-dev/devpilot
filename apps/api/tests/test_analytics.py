@@ -28,6 +28,7 @@ from tests.ci_helpers import (
 )
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -213,11 +214,7 @@ def test_other_organizations_are_never_counted(env: CiEnv, person: PersonFactory
 
 def test_viewers_can_read_it_and_the_period_is_validated(env: CiEnv, person: PersonFactory) -> None:
     viewer = person("viewer@example.com")
-    res = env.client.post(
-        f"{API}/orgs/{env.world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=env.world.owner.headers,
-    )
+    res = join(env.client, env.world.org_id, viewer, "viewer", env.world.owner.headers)
     assert res.status_code in (200, 201)
     assert data(env.client, env.world, viewer)["days"] == 30
     for bad in ("0", "91", "x"):

@@ -31,7 +31,9 @@ Authentication, URL Configuration:
 
 ## 5. Email sign-up
 By default Supabase emails a confirmation link. For quick local testing you can turn off
-"Confirm email" under Authentication, Providers, Email. Turn it back on before launch.
+"Confirm email" under Authentication, Providers, Email. **Turn it back on before launch**:
+invitations trust the signed-in email address, and with confirmation off anyone could sign up as
+any address.
 
 ## 6. GitHub sign-in (optional, identity only)
 1. GitHub, Settings, Developer settings, OAuth Apps, New OAuth App.
@@ -60,5 +62,5 @@ keys (Project Settings, JWT Keys) or set `SUPABASE_JWT_SECRET` as a fallback.
 | owner | everything, including admins, owners and deleting the org |
 
 An organization always keeps at least one owner. Non-members get 404 (not 403) so
-organization ids don't leak. Members can only be added if they've signed in once;
-email invitations come later.
+organization ids don't leak. People join by invitation, signed in with the invited email
+address, whether or not they had an account before: see [`INVITATIONS.md`](INVITATIONS.md).

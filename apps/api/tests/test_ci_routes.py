@@ -25,6 +25,7 @@ from tests.ci_helpers import (
 )
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub, make_job
+from tests.member_helpers import join
 from tests.test_audit_log import entries as audit_entries
 
 API = "/api/v1"
@@ -53,11 +54,7 @@ def start(e: CiEnv, who: Person | None = None, run: int = FAILED_RUN, **body: An
 
 def add_member(e: CiEnv, person: PersonFactory, role: str) -> Person:
     who = person(f"{role}@example.com")
-    res = e.client.post(
-        f"{API}/orgs/{e.world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=e.world.owner.headers,
-    )
+    res = join(e.client, e.world.org_id, who, role, e.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     return who
 

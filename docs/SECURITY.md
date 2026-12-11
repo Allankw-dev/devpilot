@@ -123,6 +123,11 @@ browser again; otherwise production will block it.
 - **Usage limits.** Per-person per-minute limits on Ask, reviews and CI analyses, plus an optional
   per-workspace daily cap, are taken *before* any AI call with one atomic database statement, so
   concurrent requests can't get past them. Details: [`USAGE.md`](USAGE.md).
+- **Invitations.** Joining needs the link's secret (sent after `#`, so never in a server log; only
+  its SHA-256 is stored) *and* an account signed in with the invited address, which row-level
+  security also enforces. Links expire, and inviting is rate-limited per admin and per workspace.
+  This relies on Supabase's "Confirm email" being on in production. Details:
+  [`INVITATIONS.md`](INVITATIONS.md).
 - **Payments.** DevPilot never sees card details: Paddle's checkout takes them. Each checkout is
   stamped with the workspace id on the server, and a plan changes only when a Paddle webhook with a
   valid `Paddle-Signature` (HMAC-SHA256, timestamp within 5 minutes) arrives. The signature is checked
@@ -148,9 +153,11 @@ echoed back; the third shows the web app's headers (no `X-Frame-Options` in deve
 Every route except the health probes and the GitHub and Paddle webhooks needs a signed-in user, and every route
 under `/orgs/{org_id}` checks that the caller belongs to that workspace (others get a 404, so workspace
 ids don't leak). Changing anything needs at least the member role (viewers only read), and admin work
-(members, teams, the GitHub connection, the audit log, the AI connection test, workspace settings)
-needs admin; deleting a workspace needs the owner. Two routes any member may call on purpose: deleting
-one's own conversation, and leaving a workspace (removing someone else is checked inside).
+(members, invitations, teams, the GitHub connection, the audit log, the AI connection test, workspace
+settings) needs admin; deleting a workspace needs the owner. Two routes any member may call on purpose: deleting
+one's own conversation, and leaving a workspace (removing someone else is checked inside). Accepting
+an invitation (`POST /invitations/accept`) needs only a signed-in user, since the person isn't a
+member yet; the invitation itself is the permission.
 
 `tests/test_security_hardening.py` walks every route and fails if a new one breaks these rules, so a
 route can't ship unguarded by accident.

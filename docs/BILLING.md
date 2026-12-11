@@ -28,7 +28,9 @@ there are no plans and nothing is limited by plan; the older global limits apply
   - repositories: indexing a repository that was never indexed is refused (402). A repository
     indexed before can always be indexed again, even after a downgrade;
   - tokens and requests per day: see `docs/USAGE.md` (429 with when it resets).
-- **Who counts:** members are everyone in the workspace, viewers included.
+- **Who counts:** members are everyone in the workspace, viewers included, plus invitations
+  still waiting to be accepted ([`INVITATIONS.md`](INVITATIONS.md)). Withdrawing an invitation frees
+  its place; an expired one holds none.
 
 ## How a payment flows
 

@@ -167,6 +167,24 @@ class Settings(BaseSettings):
     search_rate_limit_per_minute: int = 20  # per user; each search embeds the query (an AI call)
     index_rate_limit_per_minute: int = 5  # per user; starting an index (it embeds every file)
     ai_test_rate_limit_per_minute: int = 3  # per user; the admin's "Test connection" button
+    # Invitations sent (or sent again) per admin per minute, and per workspace per UTC day. Each
+    # may send an email, so these also protect your sender's reputation and email quota.
+    invite_rate_limit_per_minute: int = Field(default=10, ge=1)
+    invite_org_daily_limit: int = Field(default=50, ge=1)
+
+    # Invitations (docs/INVITATIONS.md). Links point at the web app: WEB_APP_URL, or else the first
+    # CORS origin.
+    web_app_url: str | None = None
+    invitation_expiry_days: int = Field(default=7, ge=1, le=30)
+    # Email for invitations. Without SMTP_HOST and EMAIL_FROM nothing is emailed: the admin copies
+    # the invitation link instead. Any SMTP service works (Resend: docs/INVITATIONS.md).
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    email_from: str | None = None  # e.g. DevPilot <invites@yourdomain.com>
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
 
     # Every signed-in request, per person per minute: reads (GET) and changes (everything else) are
     # counted apart. They stop a script or a stuck page from hammering the API. 0 turns one off.
@@ -307,7 +325,21 @@ class Settings(BaseSettings):
             problems.append("GITHUB_WEBHOOK_SECRET is shorter than 20 characters")
         if self.db_statement_timeout_seconds <= 0:
             problems.append("DB_STATEMENT_TIMEOUT_SECONDS is off")
+        if self.smtp_host and self.smtp_security == "none":
+            problems.append("SMTP_SECURITY is none: the SMTP password would be sent unencrypted")
+        if self.web_app_url and not self.web_app_url.strip().startswith("https://"):
+            problems.append("WEB_APP_URL is not https://")
         return problems
+
+    @property
+    def web_base_url(self) -> str:
+        """Where links into the web app (invitations) point."""
+        base = self.web_app_url or (self.cors_origins[0] if self.cors_origins else "")
+        return base.strip().rstrip("/")
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and self.email_from)
 
     @property
     def supabase_issuer(self) -> str | None:

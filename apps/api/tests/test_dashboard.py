@@ -20,6 +20,7 @@ from app.services.github.client import GitHubClient
 from tests.ci_helpers import FAILED_RUN, CiEnv, analysis_json, make_ci_env
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -186,11 +187,7 @@ def test_other_organizations_never_leak_into_the_dashboard(
 
 def test_viewers_can_read_it_outsiders_cannot(env: CiEnv, person: PersonFactory) -> None:
     viewer = person("viewer@example.com")
-    res = env.client.post(
-        f"{API}/orgs/{env.world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=env.world.owner.headers,
-    )
+    res = join(env.client, env.world.org_id, viewer, "viewer", env.world.owner.headers)
     assert res.status_code in (200, 201)
     assert get(env.client, env.world, viewer)["github_connected"] is True
 

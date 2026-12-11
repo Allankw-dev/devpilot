@@ -16,6 +16,7 @@ from app.services.indexing.relationships import RELATIONS_VERSION
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
 from tests.index_helpers import IndexEnv, make_env
+from tests.member_helpers import join
 
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
@@ -211,11 +212,7 @@ def test_before_indexing_the_graph_is_empty_not_an_error(env: IndexEnv) -> None:
 def test_viewers_may_read_the_graph_and_outsiders_get_404(env: IndexEnv, person: PersonFactory) -> None:
     env.run()
     viewer = person("viewer@example.com")
-    res = env.client.post(
-        f"{API}/orgs/{env.world.org_id}/members",
-        json={"email": viewer.email, "role": "viewer"},
-        headers=env.world.owner.headers,
-    )
+    res = join(env.client, env.world.org_id, viewer, "viewer", env.world.owner.headers)
     assert res.status_code in (200, 201)
     assert get(env, who=viewer).status_code == 200
     assert get(env, "/file", who=viewer, path="app/util.py").status_code == 200

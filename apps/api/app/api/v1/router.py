@@ -14,6 +14,7 @@ from app.api.v1 import (
     graph,
     health,
     indexing,
+    invitations,
     issues,
     me,
     orgs,
@@ -30,6 +31,7 @@ api_router.include_router(health.router)
 api_router.include_router(me.router)
 api_router.include_router(orgs.router)
 api_router.include_router(teams.router)
+api_router.include_router(invitations.router)
 api_router.include_router(ai.router)
 api_router.include_router(audit.router)
 api_router.include_router(billing.router)

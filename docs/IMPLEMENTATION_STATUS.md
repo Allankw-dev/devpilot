@@ -44,9 +44,12 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] shadcn/ui components beyond Button and Card, Monaco, React Hook Form, Zod, React Flow
 - [ ] Playwright end-to-end tests
 - [x] Team page: members, roles (with the same rules the server enforces), teams, leave workspace
-- [ ] Invitations: you can only add people who have already signed in once
-- [x] PostgreSQL row-level security: 23 organization-owned tables (migration 0011; `code_imports` in 0012,
-      `ai_tasks` in 0014), enforced when the API
+- [x] Invitations by email (`docs/INVITATIONS.md`): everyone joins by invitation and accepts signed
+      in with the invited address; links expire, can be resent or withdrawn, and work without email
+      set up (copy the link). Email goes out over SMTP (Resend in the guide); not yet sent through a
+      real mail server in testing
+- [x] PostgreSQL row-level security: 25 organization-owned tables (migration 0011; `code_imports` in 0012,
+      `ai_tasks` in 0014, `subscriptions` in 0015, `invitations` in 0016), enforced when the API
       connects as an unprivileged role (`DATABASE_ROLE`); `/health` reports whether it is enforced
 - [x] Docker creates the unprivileged `devpilot_app` role on first start and `.env.example` sets
       `DATABASE_ROLE` (an existing database needs the one-line command in `SELF_HOSTING.md` step 6)

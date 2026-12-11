@@ -16,6 +16,7 @@ from app.services.github.client import GitHubClient
 from app.services.llm.errors import LLMAuthError, LLMRateLimited
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
+from tests.member_helpers import join
 from tests.review_helpers import ReviewEnv, finding, make_review_env, review_json
 from tests.test_audit_log import entries as audit_entries
 
@@ -45,11 +46,7 @@ def start(e: ReviewEnv, who: Person | None = None, number: int = 1, **body: Any)
 
 def add_member(e: ReviewEnv, person: PersonFactory, role: str) -> Person:
     who = person(f"{role}@example.com")
-    res = e.client.post(
-        f"{API}/orgs/{e.world.org_id}/members",
-        json={"email": who.email, "role": role},
-        headers=e.world.owner.headers,
-    )
+    res = join(e.client, e.world.org_id, who, role, e.world.owner.headers)
     assert res.status_code in (200, 201), res.text
     return who
 

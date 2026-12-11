@@ -9,6 +9,21 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Email invitations** (`docs/INVITATIONS.md`): admins invite people by email address from the Team
+  page, and everyone, existing users included, joins only by accepting:
+  - the link carries a one-time secret in its `#` part; only its SHA-256 hash is stored. Accepting
+    needs that secret and a signed-in account with the invited address, so a forwarded link is useless
+    to anyone else. Links last `INVITATION_EXPIRY_DAYS` (7);
+  - invite again to send a new link (the old one stops working) or change the role, withdraw an
+    invitation, or copy the link when email isn't set up;
+  - email goes out over SMTP (`SMTP_HOST` and friends; the guide uses Resend). If sending fails, the
+    invitation is still saved and the admin sees why and can copy the link;
+  - pending invitations hold a place under the plan's member limit, and accepting checks it again;
+  - limits: `INVITE_RATE_LIMIT_PER_MINUTE` (10) per admin and `INVITE_ORG_DAILY_LIMIT` (50) per
+    workspace; new table `invitations` (migration 0016) under row-level security, where a person can
+    also see invitations sent to their own address; four audit actions
+    (`invitation.created`, `.resent`, `.revoked`, `.accepted`);
+  - a new `/invite` page in the web app that accepts the link, or asks you to sign in first.
 - **Plans and billing through Paddle** (`docs/BILLING.md`), off until `BILLING_PROVIDER=paddle`:
   - Free ($0; 3 members, 1 indexed repository, 100,000 AI tokens and 30 AI requests a day), Starter
     ($29 a month or $290 a year; 5, 5, 300,000, 300) and Team ($99 a month or $990 a year; 15, 25,
@@ -84,6 +99,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **Adding a member directly is gone.** `POST /orgs/{org_id}/members` (add an existing user by email)
+  was removed; people join only through an invitation they accept.
+- **TypeScript is back on 5.9.3.** The Dependabot update to I7.0.2 broke `npm ci` in the web Docker
+  image (eslint-config-next accepts TypeScript below 6.1) and `npm run lint`. Dependabot now skips
+  TypeScript 6.1 and later until the lint tooling supports it.
 - **Starting an index takes AI usage slots.** Indexing makes embedding calls but was not limited.
   Starting one now counts against a per-person limit (`INDEX_RATE_LIMIT_PER_MINUTE`, 5) and the
   workspace's daily AI request cap (`AI_ORG_DAILY_REQUEST_LIMIT`), like a review or a CI analysis.

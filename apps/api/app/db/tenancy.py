@@ -62,6 +62,11 @@ _DIRECT: dict[str, str] = {
     "audit_logs": f"org_id = {_ORG}",
     "ai_tasks": f"org_id = {_ORG}",
     "subscriptions": f"org_id = {_ORG}",
+    # Admins see their workspace's invitations; the invited person sees the ones sent to their
+    # own email address, so they can accept before they are a member.
+    "invitations": (
+        f"org_id = {_ORG} OR email = (SELECT email FROM users WHERE id = {_USER})"
+    ),
     # A person sees the memberships of the organization they work inside, and always their own.
     "memberships": f"org_id = {_ORG} OR user_id = {_USER}",
     # The GitHub connect flow starts from the user, before an organization is chosen.

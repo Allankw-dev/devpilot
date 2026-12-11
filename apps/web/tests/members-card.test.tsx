@@ -7,7 +7,7 @@ import { ApiError, type Role } from "@/lib/api";
 import { member, ME, ORG, renderWithQuery } from "./helpers";
 
 const list = vi.fn();
-const add = vi.fn();
+const invites = vi.fn();
 const setRole = vi.fn();
 const remove = vi.fn();
 const push = vi.fn();
@@ -24,9 +24,14 @@ vi.mock("@/lib/api", async (orig) => {
     ...actual,
     membersApi: {
       list: (...a: unknown[]) => list(...a),
-      add: (...a: unknown[]) => add(...a),
       setRole: (...a: unknown[]) => setRole(...a),
       remove: (...a: unknown[]) => remove(...a),
+    },
+    invitationsApi: {
+      list: (...a: unknown[]) => invites(...a),
+      create: vi.fn(),
+      withdraw: vi.fn(),
+      accept: vi.fn(),
     },
   };
 });
@@ -39,7 +44,7 @@ const viewer = member({ user_id: "u4", email: "view@example.com", display_name: 
 beforeEach(() => {
   role = "owner";
   list.mockReset().mockResolvedValue([self, grace, admin, viewer]);
-  add.mockReset().mockResolvedValue(member());
+  invites.mockReset().mockResolvedValue([]);
   setRole.mockReset().mockResolvedValue(member());
   remove.mockReset().mockResolvedValue(undefined);
   push.mockReset();
@@ -75,27 +80,12 @@ describe("<MembersCard> as an owner", () => {
     await waitFor(() => expect(remove).toHaveBeenCalledWith("token", "org-1", "u2"));
   });
 
-  it("adds a member by email with a chosen role", async () => {
-    const user = userEvent.setup();
+  it("offers an invitation form instead of adding people directly", async () => {
     renderWithQuery(<MembersCard orgId="org-1" />);
     await screen.findByText("Ada Lovelace");
-    const addButton = screen.getByRole("button", { name: "Add" });
-    expect(addButton).toBeDisabled(); // an email is required
-    await user.type(screen.getByLabelText("Email address"), " new@example.com ");
-    await user.selectOptions(screen.getByLabelText("Role"), "viewer");
-    await user.click(addButton);
-    await waitFor(() => expect(add).toHaveBeenCalledWith("token", "org-1", "new@example.com", "viewer"));
-    await waitFor(() => expect(screen.getByLabelText("Email address")).toHaveValue("")); // form clears on success
-  });
-
-  it("shows the server's reason when adding fails", async () => {
-    add.mockRejectedValue(new ApiError("No user with that email has signed in yet. Ask them to sign up first.", 404));
-    const user = userEvent.setup();
-    renderWithQuery(<MembersCard orgId="org-1" />);
-    await screen.findByText("Ada Lovelace");
-    await user.type(screen.getByLabelText("Email address"), "ghost@example.com");
-    await user.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No user with that email has signed in yet");
+    expect(screen.getByRole("button", { name: "Invite" })).toBeDisabled(); // an email is required
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+    await waitFor(() => expect(invites).toHaveBeenCalledWith("token", "org-1"));
   });
 
   it("lets you leave, and takes you to the dashboard afterwards", async () => {
@@ -137,7 +127,7 @@ describe("<MembersCard> for other roles", () => {
     await screen.findByText("Ada Lovelace");
     expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Only admins and owners can add or change members/)).toBeInTheDocument();
+    expect(screen.getByText(/Only admins and owners can invite people or change members/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument(); // anyone may leave
   });
 

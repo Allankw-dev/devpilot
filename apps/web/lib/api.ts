@@ -699,6 +699,47 @@ export interface Member {
   joined_at: string;
 }
 
+export interface Invitation {
+  id: string;
+  email: string;
+  role: Role;
+  invited_by: string | null;
+  created_at: string;
+  expires_at: string;
+  expired: boolean;
+}
+
+export interface InvitationCreated {
+  invitation: Invitation;
+  /** Shown once: only its hash is kept, and inviting again makes a new one. */
+  link: string;
+  email_sent: boolean;
+  /** Why the email didn't go; null when it went or when email isn't set up on the server. */
+  email_error: string | null;
+}
+
+export interface InvitationAccepted {
+  org_id: string;
+  org_name: string;
+  role: Role;
+}
+
+export const invitationsApi = {
+  list: (token: string, orgId: string) => authed<Invitation[]>(`/orgs/${orgId}/invitations`, token),
+  create: (token: string, orgId: string, email: string, role: Role) =>
+    authed<InvitationCreated>(`/orgs/${orgId}/invitations`, token, {
+      method: "POST",
+      body: JSON.stringify({ email, role }),
+    }),
+  withdraw: (token: string, orgId: string, invitationId: string) =>
+    authed<void>(`/orgs/${orgId}/invitations/${invitationId}`, token, { method: "DELETE" }),
+  accept: (token: string, secret: string) =>
+    authed<InvitationAccepted>("/invitations/accept", token, {
+      method: "POST",
+      body: JSON.stringify({ token: secret }),
+    }),
+};
+
 export interface Team {
   id: string;
   org_id: string;
@@ -715,8 +756,6 @@ export interface TeamMember {
 
 export const membersApi = {
   list: (token: string, orgId: string) => authed<Member[]>(`/orgs/${orgId}/members`, token),
-  add: (token: string, orgId: string, email: string, role: Role) =>
-    authed<Member>(`/orgs/${orgId}/members`, token, { method: "POST", body: JSON.stringify({ email, role }) }),
   setRole: (token: string, orgId: string, userId: string, role: Role) =>
     authed<Member>(`/orgs/${orgId}/members/${userId}`, token, { method: "PATCH", body: JSON.stringify({ role }) }),
   remove: (token: string, orgId: string, userId: string) =>
