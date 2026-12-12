@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IndexCell } from "@/components/index-cell";
 import { cancelErrorMessage } from "@/lib/cancel";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ApiError, codeApi, type Repo } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { ApiError, codeApi, repoApi, type Repo } from "@/lib/api";
+import { config } from "@/lib/config";
 import { ago } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState } from "@/components/ui/states";
@@ -21,7 +23,50 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function RepoOverview({ orgId, repo, canIndex }: { orgId: string; repo: Repo; canIndex: boolean }) {
+/** The per-repository switch for automatic reviews. Admins change it; everyone sees it. */
+function AutoReview({ orgId, repo, canConfigure }: { orgId: string; repo: Repo; canConfigure: boolean }) {
+  const queryClient = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: async (enabled: boolean) => repoApi.setAutoReview(await accessToken(), orgId, repo.id, enabled),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] }),
+  });
+  const on = repo.auto_review;
+  return (
+    <Card role="region" aria-label="Automatic reviews">
+      <CardHeader
+        title="Automatic reviews"
+        description={`Review each pull request when it opens, and again after new commits, without anyone asking. Drafts are skipped. Reviews stay in ${config.productName}: nothing is posted to GitHub. Each one uses one of the workspace's daily AI requests.`}
+      />
+      <div className="flex flex-wrap items-center gap-3 px-4 py-4 text-sm">
+        <Badge tone={on ? "success" : "neutral"}>{on ? "On" : "Off"}</Badge>
+        {canConfigure ? (
+          <Button size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(!on)}>
+            {toggle.isPending ? "Saving…" : on ? "Turn off" : "Turn on"}
+          </Button>
+        ) : (
+          <span className="text-muted-foreground">Only admins can change this.</span>
+        )}
+      </div>
+      {toggle.isError && (
+        <ErrorState className="mx-4 mb-4">
+          {toggle.error instanceof ApiError ? toggle.error.message : "Could not change automatic reviews."}
+        </ErrorState>
+      )}
+    </Card>
+  );
+}
+
+export function RepoOverview({
+  orgId,
+  repo,
+  canIndex,
+  canConfigure,
+}: {
+  orgId: string;
+  repo: Repo;
+  canIndex: boolean;
+  canConfigure: boolean;
+}) {
   const queryClient = useQueryClient();
   const start = useMutation({
     mutationFn: async () => codeApi.startIndex(await accessToken(), orgId, repo.id),
@@ -75,6 +120,8 @@ export function RepoOverview({ orgId, repo, canIndex }: { orgId: string; repo: R
           )}
         </div>
       </Card>
+
+      <AutoReview orgId={orgId} repo={repo} canConfigure={canConfigure} />
     </div>
   );
 }

@@ -14,8 +14,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import GithubInstallation, Repository
+from app.db.models import GithubInstallation, PullRequest, Repository
 from app.services.github import sync
+
+# (organization id, repository, pull request, GitHub's action) -> a note for the outcome, or ""
+PullRequestHook = Callable[[uuid.UUID, Repository, PullRequest, str], str]
 
 
 def valid_signature(secret: str, body: bytes, header: str | None) -> bool:
@@ -55,8 +58,11 @@ def process_event(
     event: str,
     payload: dict[str, Any],
     schedule_sync: Callable[[uuid.UUID], None],
+    on_pull_request: PullRequestHook | None = None,
 ) -> str:
-    """Returns a short outcome label. Unknown installations/repos are ignored, not errors."""
+    """Returns a short outcome label. Unknown installations/repos are ignored, not errors.
+    `on_pull_request(org_id, repo, pr, action)` runs after a pull request event is recorded and
+    may add a note to the outcome (automatic reviews, app.services.review.auto)."""
     if event == "ping":
         return "pong"
 
@@ -107,8 +113,14 @@ def process_event(
         return "ignored: not the default branch"
 
     if event == "pull_request" and isinstance(payload.get("pull_request"), dict):
-        sync.upsert_pull_requests(db, repo.id, [payload["pull_request"]])
-        return "pull request recorded"
+        prs = sync.upsert_pull_requests(db, repo.id, [payload["pull_request"]])
+        outcome = "pull request recorded"
+        if on_pull_request is not None and prs:
+            db.flush()  # a new pull request needs its id before a review can point at it
+            note = on_pull_request(installation.org_id, repo, prs[0], str(action or ""))
+            if note:
+                outcome += f"; {note}"
+        return outcome
 
     if event == "issues" and isinstance(payload.get("issue"), dict):
         sync.upsert_issues(db, repo.id, [payload["issue"]])

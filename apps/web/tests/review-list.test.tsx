@@ -22,7 +22,7 @@ vi.mock("@/lib/api", async (orig) => {
 
 const brief = (over: Partial<ReviewBrief> = {}): ReviewBrief => ({
   id: "rev-1", status: "ready", risk: "high", open_findings: 3, serious_findings: 1,
-  finished_at: new Date().toISOString(), stale: false, error: null, ...over,
+  finished_at: new Date().toISOString(), stale: false, error: null, automatic: false, ...over,
 });
 
 beforeEach(() => {

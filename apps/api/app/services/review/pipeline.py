@@ -76,36 +76,27 @@ def request_review(
     *,
     force: bool = False,
     audit: Callable[[], None] | None = None,
+    automatic: bool = False,
+    commit: bool = True,
 ) -> ReviewRequest:
     """Reserve a review for a pull request, or say why none is needed:
     - "active": one is already queued or running for it,
     - "cached": the latest finished review is still current (the PR hasn't changed since),
     - "created": a new queued review (not yet run).
 
-    `audit` runs only for "created", inside the same transaction as the reservation."""
+    `audit` runs only for "created", inside the same transaction as the reservation. With
+    `commit=False` the caller commits (an automatic review commits with its webhook delivery)."""
     now = datetime.now(UTC)
-    latest = db.scalars(
-        select(PullRequestReview)
-        .where(PullRequestReview.pr_id == pr.id)
-        .order_by(PullRequestReview.queued_at.desc())
-        .limit(1)
-    ).first()
+    latest = latest_review(db, pr)
     if latest is not None:
-        queued_at = _aware(latest.queued_at)
-        heartbeat = _aware(latest.heartbeat_at)
-        if latest.status == "queued" and queued_at and queued_at > now - STALE_QUEUED:
+        if is_active(latest, now):
             return ReviewRequest("active", latest)
-        if latest.status == "running" and heartbeat and heartbeat > now - STALE_RUNNING:
-            return ReviewRequest("active", latest)
-        if (
-            not force
-            and latest.status == "ready"
-            and latest.pr_updated_at == pr.gh_updated_at
-        ):
+        if not force and latest.status == "ready" and is_current(latest, pr):
             return ReviewRequest("cached", latest)
     review = PullRequestReview(
         pr_id=pr.id,
         requested_by=user_id,
+        automatic=automatic,
         status="queued",
         run_id=uuid.uuid4(),
         queued_at=now,
@@ -114,12 +105,40 @@ def request_review(
     db.add(review)
     if audit is not None:
         audit()
+    if not commit:
+        db.flush()
+        return ReviewRequest("created", review)
     try:
         db.commit()
     except IntegrityError:  # the pull request was deleted meanwhile
         db.rollback()
         raise
     return ReviewRequest("created", review)
+
+
+def latest_review(db: Session, pr: PullRequest) -> PullRequestReview | None:
+    return db.scalars(
+        select(PullRequestReview)
+        .where(PullRequestReview.pr_id == pr.id)
+        .order_by(PullRequestReview.queued_at.desc())
+        .limit(1)
+    ).first()
+
+
+def is_active(review: PullRequestReview, now: datetime) -> bool:
+    """Queued or running, and recently enough that a worker still has it (else it was lost)."""
+    queued_at, heartbeat = _aware(review.queued_at), _aware(review.heartbeat_at)
+    if review.status == "queued":
+        return bool(queued_at and queued_at > now - STALE_QUEUED)
+    if review.status == "running":
+        return bool(heartbeat and heartbeat > now - STALE_RUNNING)
+    return False
+
+
+def is_current(review: PullRequestReview, pr: PullRequest) -> bool:
+    """The review was asked for the pull request as it is now. Compared as UTC, since a value
+    read back from SQLite has no time zone and one just set from GitHub's data has one."""
+    return _aware(review.pr_updated_at) == _aware(pr.gh_updated_at)
 
 
 def _aware(value: datetime | None) -> datetime | None:

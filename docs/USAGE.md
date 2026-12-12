@@ -61,6 +61,10 @@ request cap and token budget come from its plan (Free, Starter or Team) instead 
 `AI_ORG_DAILY_*` settings, and a plan's 0 means none at all, not unlimited. The per-person limits and
 the cap on simultaneous calls stay as set.
 
+Automatic pull request reviews ([`REVIEWS.md`](REVIEWS.md#automatic-reviews)) each take one of the
+workspace's daily requests too. They have no person behind them, so the per-person limits don't
+apply, and on a day the cap is reached they are skipped rather than queued for later.
+
 The connection test is left out of the daily workspace cap, so an admin can still check the
 connection on a day the cap has been reached.
 

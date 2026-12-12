@@ -12,11 +12,13 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import JobsDep, get_session_factory_dep
 from app.core.config import Settings, get_settings
-from app.db.models import WebhookDelivery
+from app.db.models import PullRequest, Repository, WebhookDelivery
 from app.jobs.dispatch import JobQueueUnavailable
 from app.services.billing.events import apply_event as apply_billing_event
 from app.services.billing.paddle import valid_signature as valid_paddle_signature
 from app.services.github.webhooks import process_event, valid_signature
+from app.services.review import auto as auto_review
+from app.services.review.pipeline import abort_review
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -26,12 +28,14 @@ MAX_BODY_BYTES = 25 * 1024 * 1024  # GitHub's own payload cap
 
 def _apply(
     factory: sessionmaker[Session],
+    settings: Settings,
     delivery: str,
     event: str,
     payload: dict[str, Any],
     retention: timedelta,
-) -> tuple[str, list[uuid.UUID]]:
+) -> tuple[str, list[uuid.UUID], list[auto_review.Reserved]]:
     scheduled: list[uuid.UUID] = []
+    reviews: list[auto_review.Reserved] = []
     # System mode on purpose: an event names a GitHub installation, not one of our organizations,
     # and finding which organization holds it means looking across all of them. The jobs it
     # schedules act for their own organization once they run (app.services.job_scope).
@@ -41,13 +45,37 @@ def _apply(
             db.flush()
         except IntegrityError:  # GitHub redelivered something we already handled
             db.rollback()
-            return "duplicate", []
-        outcome = process_event(db, event, payload, scheduled.append)
+            return "duplicate", [], []
+
+        def on_pull_request(
+            org_id: uuid.UUID, repo: Repository, pr: PullRequest, action: str
+        ) -> str:
+            head = payload["pull_request"].get("head")
+            sha = head.get("sha") if isinstance(head, dict) else None
+            note, reserved = auto_review.consider(
+                db,
+                settings,
+                org_id=org_id,
+                repo=repo,
+                pr=pr,
+                action=action,
+                head_sha=sha if isinstance(sha, str) else None,
+            )
+            if reserved is not None:
+                reviews.append(reserved)
+            return note
+
+        outcome = process_event(db, event, payload, scheduled.append, on_pull_request)
         # Old ids can't be redelivered any more, so don't keep them forever.
         cutoff = datetime.now(UTC) - retention
         db.execute(delete(WebhookDelivery).where(WebhookDelivery.received_at < cutoff))
         db.commit()  # the delivery record and its effects commit together
-    return outcome, scheduled
+    return outcome, scheduled, reviews
+
+
+def _abort(factory: sessionmaker[Session], reserved: auto_review.Reserved, message: str) -> None:
+    with factory() as db:
+        abort_review(db, reserved.review_id, reserved.run_id, message)
 
 
 @router.post("/github")
@@ -85,9 +113,10 @@ async def github_webhook(
     if not isinstance(payload, dict):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unexpected payload")
 
-    outcome, scheduled = await run_in_threadpool(
+    outcome, scheduled, reviews = await run_in_threadpool(
         _apply,
         factory,
+        settings,
         delivery,
         event,
         payload,
@@ -99,6 +128,13 @@ async def github_webhook(
         except JobQueueUnavailable:
             # The event is already recorded; a missed sync is repaired by the next one.
             logger.error("Could not queue a sync after webhook delivery %s", delivery)
+    for reserved in reviews:
+        try:
+            await run_in_threadpool(jobs.review_pull_request, reserved.review_id, reserved.run_id)
+        except JobQueueUnavailable as exc:
+            # Marked failed so it doesn't look queued forever; the next push or a click retries.
+            await run_in_threadpool(_abort, factory, reserved, str(exc))
+            logger.error("Could not queue an automatic review after webhook delivery %s", delivery)
 
     logger.info("github webhook event=%s delivery=%s outcome=%s", event, delivery, outcome)
     return {"status": outcome}
