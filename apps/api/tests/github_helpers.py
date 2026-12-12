@@ -234,6 +234,16 @@ def make_job(
 # ---------- the fake server ----------
 
 
+def make_comment(cid: int, number: int, body: str, *, app_id: str | None = None) -> dict[str, Any]:
+    """An issue comment, as GitHub returns it. `app_id` is set for one an app wrote."""
+    return {
+        "id": cid,
+        "issue": number,  # not in GitHub's answer; how the fake files it
+        "body": body,
+        "performed_via_github_app": {"id": int(app_id)} if app_id else None,
+    }
+
+
 class FakeGitHub:
     def __init__(self, public_key: Any, app_id: str = "12345") -> None:
         self.public_key = public_key
@@ -248,6 +258,9 @@ class FakeGitHub:
         self.fail: dict[str, tuple[int, dict[str, str]]] = {}
         self.codeload_auth: list[str | None] = []  # Authorization header seen by the download host
         self.log_auth: list[str | None] = []  # same, for the host job logs are served from
+        self.permissions: dict[int, dict[str, str]] = {}  # what the installation granted
+        self.token_scopes: dict[str, dict[str, Any]] = {}  # token -> what it was asked to cover
+        self.comment_outage: str | None = None  # "before" or "after" the comment is saved
 
     # -- setup helpers --
     def add_installation(
@@ -353,11 +366,22 @@ class FakeGitHub:
                 return Response(404, json={"message": "Not Found"})
             if m.group(2):
                 self.token_requests += 1
+                asked = json.loads(request.content) if request.content else {}
+                granted = self.permissions.get(iid)
+                wanted = asked.get("permissions", granted)
+                if granted is not None and any(
+                    level == "write" and granted.get(name) != "write" or name not in granted
+                    for name, level in (wanted or {}).items()
+                ):
+                    return Response(422, json={"message": "Permissions not granted"})
+                token = f"ghs_{iid}_{self.token_requests}"
+                self.token_scopes[token] = {**asked, "permissions": wanted}
                 return Response(
                     201,
                     json={
-                        "token": f"ghs_{iid}_{self.token_requests}",
+                        "token": token,
                         "expires_at": iso(datetime.now(UTC) + timedelta(hours=1)),
+                        **({"permissions": wanted} if wanted is not None else {}),
                     },
                 )
             return Response(200, json=self.installations[iid])
@@ -407,6 +431,37 @@ class FakeGitHub:
             if details is None:
                 return Response(404, json={"message": "Not Found"})
             return Response(200, json=details)
+
+        ic = re.fullmatch(r"/repos/([^/]+/[^/]+)/issues/(?:(\d+)/comments|comments/(\d+))", path)
+        if ic:
+            full = ic.group(1)
+            repo = next((r for r in self.repos.get(iid, []) if r["full_name"] == full), None)
+            if repo is None:
+                return Response(404, json={"message": "Not Found"})
+            comments: list[dict[str, Any]] = self.data[full].setdefault("comments", [])
+            if method == "GET":
+                return Response(
+                    200, json=page([c for c in comments if c["issue"] == int(ic.group(2))])
+                )
+            scope = self.token_scopes.get(auth, {})
+            if (scope.get("permissions") or {}).get("pull_requests") != "write" or scope.get(
+                "repository_ids"
+            ) != [repo["id"]]:
+                return Response(403, json={"message": "Resource not accessible by integration"})
+            if self.comment_outage == "before":
+                return Response(502, json={"message": "Server Error"})
+            body = json.loads(request.content)["body"]
+            if method == "PATCH":
+                for c in comments:
+                    if c["id"] == int(ic.group(3)):
+                        c["body"] = body
+                        return Response(200, json=c)
+                return Response(404, json={"message": "Not Found"})
+            made = make_comment(5000 + len(comments), int(ic.group(2)), body, app_id=self.app_id)
+            comments.append(made)
+            if self.comment_outage == "after":  # saved, but the answer never arrived
+                raise httpx.ReadTimeout("timed out", request=request)
+            return Response(201, json=made)
 
         jm = re.fullmatch(r"/repos/([^/]+/[^/]+)/actions/runs/(\d+)/jobs", path)
         if jm:

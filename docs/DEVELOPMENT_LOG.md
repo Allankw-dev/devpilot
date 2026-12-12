@@ -3,6 +3,34 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Posting the merge brief to GitHub (2026-12-13)
+
+DevPilot's first write to GitHub: the merge brief as one comment on the pull request. Off until an admin allows
+it for the repository; then a member reads the exact text and confirms it, every time. Rules: `docs/REVIEWS.md`;
+the GitHub App's new permission: `docs/GITHUB.md`.
+
+- **API**: migration 0018; `GET` and `POST /orgs/{org}/pull-requests/{pr}/brief/comment` (members) and
+  `PUT /orgs/{org}/repos/{repo}/brief-comments` (admins), audited; `app/services/review/brief_comment.py`
+  writes the text and posts it. Setting `BRIEF_COMMENT_RATE_LIMIT_PER_MINUTE`.
+- **GitHub tokens**: everyday tokens are reduced to reading; a post uses a fresh token for one repository.
+- **Web**: **Post to GitHub** under the merge brief, with a warning when the repository is public, and a switch on
+  the repository overview.
+- **Fixed on the way**: our own comment would have made the review look out of date, as any comment or label did.
+  The commit now decides when it is known.
+
+Checks:
+
+- API on SQLite, full suite: 1729 passed, 72 skipped, 0 failed. A few test checks and one wording fix came after that
+  run; the feature's own 31 tests passed again with them. ruff and mypy clean.
+- API on PostgreSQL 16, full suite: 1768 passed, 35 skipped, 0 failed.
+- Migration 0018 on PostgreSQL 16: up, down and up again; `alembic check` finds no difference.
+- Web: 448 passed in 54 files; lint, typecheck and production build clean.
+- 33 safeguards broken on purpose. 29 were caught at first; the other 4 had no test, got one, and are now caught.
+- Opened in Edge with made-up data: light, dark, 375 px wide, a private repository, and a brief that changed
+  between reading and confirming.
+- **Not tried against the real GitHub.** GitHub's permissions page says Pull requests: write is enough for these
+  calls; the tests use a stand-in.
+
 ## Merge brief and impact (2026-12-12)
 
 A pull request's page now opens with what to look at first and why. Both parts are worked out from what is

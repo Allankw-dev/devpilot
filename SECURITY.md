@@ -40,7 +40,9 @@ These rules are in `CLAUDE.md`, and each has automated tests:
 - Supabase tokens are verified against an allow-list of algorithms.
 - GitHub webhooks are rejected unless the signature over the raw body is valid, and redelivered
   events are recognised.
-- The GitHub App is read-only. Nothing is posted to GitHub or re-run.
+- GitHub is only read, with one exception: a person can post a pull request's merge brief as a comment, where an
+  admin allowed it and after confirming the exact text. Everyday tokens are reduced to reading; the one that
+  posts covers a single repository. Nothing is posted on a model's say-so, and nothing is re-run.
 - Repository code, diffs and CI logs are wrapped as untrusted text before they reach a model.
   Credential-looking lines and chunks are withheld from models and from the index.
 - The API sends security headers on every response, tags each request with an id, never logs query

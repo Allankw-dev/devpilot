@@ -34,10 +34,27 @@ class GitHubNotConfigured(GitHubError):
     """Required GitHub App settings are missing."""
 
 
+class GitHubWriteNotAllowed(GitHubError):
+    """The installation hasn't granted write access to pull requests."""
+
+
+class GitHubWriteRefused(GitHubError):
+    """GitHub answered a comment with an error, so nothing was written."""
+
+
+class GitHubUnconfirmed(GitHubError):
+    """A write got no clear answer, so it may or may not have happened."""
+
+
 class GitHubRateLimited(GitHubError):
     def __init__(self, message: str, reset_at: int | None = None) -> None:
         super().__init__(message, status=429)
         self.reset_at = reset_at
+
+
+# Everything DevPilot reads. Everyday tokens get no more than this, even when the app was granted
+# write access so that briefs can be posted.
+READS = ("metadata", "contents", "pull_requests", "issues", "actions")
 
 
 class GitHubClient:
@@ -77,17 +94,26 @@ class GitHubClient:
             if cached and cached[1] - 60 > self._clock():
                 return cached[0]
 
-        data = self._json(
-            "POST",
-            f"/app/installations/{installation_id}/access_tokens",
-            bearer=self.app_jwt(),
-            expected=(201,),
-        )
+        data = self._mint(installation_id)
+        granted = data.get("permissions") or {}
+        if any(level != "read" for level in granted.values()):
+            only = {name: "read" for name in READS if name in granted}
+            data = self._mint(installation_id, {"permissions": only})
         token = str(data["token"])
         expires = datetime.fromisoformat(str(data["expires_at"]).replace("Z", "+00:00"))
         with self._lock:
             self._tokens[installation_id] = (token, expires.astimezone(UTC).timestamp())
         return token
+
+    def _mint(self, installation_id: int, scope: dict[str, Any] | None = None) -> dict[str, Any]:
+        data: dict[str, Any] = self._json(
+            "POST",
+            f"/app/installations/{installation_id}/access_tokens",
+            bearer=self.app_jwt(),
+            json_body=scope,
+            expected=(201,),
+        )
+        return data
 
     def forget_installation(self, installation_id: int) -> None:
         with self._lock:
@@ -111,9 +137,11 @@ class GitHubClient:
         headers: dict[str, str],
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
+        attempts: int | None = None,
     ) -> httpx.Response:
         last: Exception | None = None
-        for attempt in range(self._max_attempts):
+        attempts = attempts or self._max_attempts
+        for attempt in range(attempts):
             try:
                 resp = self._http.request(
                     method, url, headers=headers, params=params, json=json_body
@@ -124,7 +152,7 @@ class GitHubClient:
                 if resp.status_code < 500:
                     return resp
                 last = GitHubError(f"GitHub returned {resp.status_code}", resp.status_code)
-            if attempt < self._max_attempts - 1:
+            if attempt < attempts - 1:
                 self._sleep(0.5 * (2**attempt))
         raise GitHubError(f"GitHub is unreachable or failing: {last}") from last
 
@@ -250,6 +278,78 @@ class GitHubClient:
             if len(batch) < per_page:
                 return items, True
         return items, False
+
+    # ---------- the merge brief's comment: the only writes to GitHub ----------
+
+    def _comment_token(self, installation_id: int, repository_id: int) -> str:
+        """A token for one repository that can only write to pull requests. Never cached."""
+        try:
+            data = self._mint(
+                installation_id,
+                {"repository_ids": [repository_id], "permissions": {"pull_requests": "write"}},
+            )
+        except GitHubRateLimited:
+            raise
+        except GitHubError as exc:
+            if exc.status in (403, 422):  # GitHub won't give more than was granted
+                raise GitHubWriteNotAllowed(
+                    "The GitHub App may not write to pull requests", exc.status
+                ) from exc
+            raise
+        return str(data["token"])
+
+    def find_own_comment(
+        self, installation_id: int, full_name: str, number: int, marker: str
+    ) -> int | None:
+        """The comment this app wrote on a pull request, recognised by `marker`. Anyone can type
+        the marker, so it counts only on a comment GitHub says came from this app."""
+        ours = {(self._s.github_app_id or "").strip(), (self._s.github_client_id or "").strip()}
+        ours.discard("")
+        comments, _ = self.installation_paginate(
+            installation_id, f"/repos/{full_name}/issues/{number}/comments"
+        )
+        for c in comments:
+            via = c.get("performed_via_github_app") or {}
+            by_us = bool({str(via.get("id")), str(via.get("client_id"))} & ours)
+            if by_us and str(c.get("body") or "").startswith(marker):
+                return int(c["id"])
+        return None
+
+    def create_pull_request_comment(
+        self, installation_id: int, repository_id: int, full_name: str, number: int, body: str
+    ) -> int:
+        """Add a comment; returns its id. Tried once: a retry after a lost answer would add two."""
+        token = self._comment_token(installation_id, repository_id)
+        try:
+            resp = self._send(
+                "POST",
+                f"{self._s.github_api_url.rstrip('/')}/repos/{full_name}/issues/{number}/comments",
+                headers=self._headers(token),
+                json_body={"body": body},
+                attempts=1,
+            )
+        except GitHubError as exc:
+            raise GitHubUnconfirmed("GitHub didn't confirm the comment") from exc
+        self._check_write(resp)
+        return int(resp.json()["id"])
+
+    def update_pull_request_comment(
+        self, installation_id: int, repository_id: int, full_name: str, comment_id: int, body: str
+    ) -> None:
+        """Replace a comment's text. Safe to retry: the result is the same."""
+        token = self._comment_token(installation_id, repository_id)
+        resp = self._send(
+            "PATCH",
+            f"{self._s.github_api_url.rstrip('/')}/repos/{full_name}/issues/comments/{comment_id}",
+            headers=self._headers(token),
+            json_body={"body": body},
+        )
+        self._check_write(resp)
+
+    def _check_write(self, resp: httpx.Response) -> None:
+        self._check_rate_limit(resp)
+        if resp.status_code not in (200, 201):
+            raise GitHubWriteRefused("GitHub refused the comment", resp.status_code)
 
     # ---------- repository snapshots (for indexing) ----------
 

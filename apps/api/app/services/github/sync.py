@@ -132,6 +132,8 @@ def upsert_pull_requests(
         pr.state = "open" if item.get("state") == "open" else "closed"
         pr.draft = bool(item.get("draft", False))
         pr.merged = bool(item.get("merged")) or item.get("merged_at") is not None
+        sha = str((item.get("head") or {}).get("sha") or "")
+        pr.head_sha = sha if len(sha) == 40 else None
         pr.author_login = _login(item.get("user"))
         pr.html_url = clip(item.get("html_url"), 300) or ""
         pr.gh_created_at = ts(item.get("created_at"))

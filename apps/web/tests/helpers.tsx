@@ -43,6 +43,7 @@ export function repo(over: Partial<Repo> = {}): Repo {
       indexed_at: null, queued_at: null, error: null,
     },
     auto_review: false,
+    brief_comments: false,
     ...over,
   };
 }

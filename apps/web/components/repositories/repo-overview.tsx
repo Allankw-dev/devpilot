@@ -23,20 +23,30 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/** The per-repository switch for automatic reviews. Admins change it; everyone sees it. */
-function AutoReview({ orgId, repo, canConfigure }: { orgId: string; repo: Repo; canConfigure: boolean }) {
+/** A per-repository switch. Admins change it; everyone sees it. */
+function RepoSwitch({
+  orgId,
+  title,
+  description,
+  on,
+  canConfigure,
+  save,
+}: {
+  orgId: string;
+  title: string;
+  description: string;
+  on: boolean;
+  canConfigure: boolean;
+  save: (token: string, enabled: boolean) => Promise<unknown>;
+}) {
   const queryClient = useQueryClient();
   const toggle = useMutation({
-    mutationFn: async (enabled: boolean) => repoApi.setAutoReview(await accessToken(), orgId, repo.id, enabled),
+    mutationFn: async (enabled: boolean) => save(await accessToken(), enabled),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] }),
   });
-  const on = repo.auto_review;
   return (
-    <Card role="region" aria-label="Automatic reviews">
-      <CardHeader
-        title="Automatic reviews"
-        description={`Review each pull request when it opens, and again after new commits, without anyone asking. Drafts are skipped. Reviews stay in ${config.productName}: nothing is posted to GitHub. Each one uses one of the workspace's daily AI requests.`}
-      />
+    <Card role="region" aria-label={title}>
+      <CardHeader title={title} description={description} />
       <div className="flex flex-wrap items-center gap-3 px-4 py-4 text-sm">
         <Badge tone={on ? "success" : "neutral"}>{on ? "On" : "Off"}</Badge>
         {canConfigure ? (
@@ -49,7 +59,7 @@ function AutoReview({ orgId, repo, canConfigure }: { orgId: string; repo: Repo; 
       </div>
       {toggle.isError && (
         <ErrorState className="mx-4 mb-4">
-          {toggle.error instanceof ApiError ? toggle.error.message : "Could not change automatic reviews."}
+          {toggle.error instanceof ApiError ? toggle.error.message : `Could not change ${title.toLowerCase()}.`}
         </ErrorState>
       )}
     </Card>
@@ -121,7 +131,22 @@ export function RepoOverview({
         </div>
       </Card>
 
-      <AutoReview orgId={orgId} repo={repo} canConfigure={canConfigure} />
+      <RepoSwitch
+        orgId={orgId}
+        title="Automatic reviews"
+        description={`Review each pull request when it opens, and again after new commits, without anyone asking. Drafts are skipped. Reviews stay in ${config.productName}: nothing is posted to GitHub. Each one uses one of the workspace's daily AI requests.`}
+        on={repo.auto_review}
+        canConfigure={canConfigure}
+        save={(token, enabled) => repoApi.setAutoReview(token, orgId, repo.id, enabled)}
+      />
+      <RepoSwitch
+        orgId={orgId}
+        title="Posting briefs to GitHub"
+        description="Let members post a pull request's merge brief as a comment on GitHub. Nothing is posted by itself: a person reads the exact comment and confirms it each time. One comment per pull request. Needs the GitHub App permission Pull requests: write."
+        on={repo.brief_comments}
+        canConfigure={canConfigure}
+        save={(token, enabled) => repoApi.setBriefComments(token, orgId, repo.id, enabled)}
+      />
     </div>
   );
 }

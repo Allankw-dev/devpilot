@@ -39,8 +39,8 @@ describe("<IntegrationsPage>", () => {
 
   it("states that access is read-only and that secrets are never shown", () => {
     renderWithQuery(<IntegrationsPage />);
-    expect(screen.getByText("read-only")).toBeInTheDocument();
-    expect(screen.getByText(/never writes to GitHub/)).toBeInTheDocument();
+    expect(screen.getByText("read-only by default")).toBeInTheDocument();
+    expect(screen.getByText(/a person confirms each comment/)).toBeInTheDocument();
     expect(screen.getByText(/Secret values are never shown here/)).toBeInTheDocument();
   });
 

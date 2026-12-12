@@ -24,6 +24,11 @@ from app.schemas import (
     SINGLE_LINE,
     AutoReviewOut,
     AutoReviewSet,
+    BriefCommentOut,
+    BriefCommentPost,
+    BriefCommentPreview,
+    BriefCommentsOut,
+    BriefCommentsSet,
     BriefFileOut,
     ChangedFileOut,
     DiffHunkOut,
@@ -45,10 +50,24 @@ from app.services.github.client import GitHubClient, GitHubError
 from app.services.indexing.graph import load_graph
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
-from app.services.review.brief import BriefFinding, merge_brief
+from app.services.review.brief import BriefFinding, MergeBrief, merge_brief
+from app.services.review.brief_comment import (
+    BriefCommentRefused,
+    BriefFacts,
+    comment_url,
+    digest,
+    post_brief,
+    refusal,
+    render,
+)
 from app.services.review.files import MAX_FILE_PAGES, changed_files
 from app.services.review.impact import ChangedPath, pull_request_impact
-from app.services.review.pipeline import abort_review, latest_review, request_review
+from app.services.review.pipeline import (
+    abort_review,
+    is_current,
+    latest_review,
+    request_review,
+)
 from app.services.review.review import SEVERITY_RANK
 
 logger = logging.getLogger(__name__)
@@ -75,7 +94,7 @@ def _pr_in_org(db: Session, org_id: uuid.UUID, pr_id: uuid.UUID) -> PullRequest:
 
 
 def _stale(review: PullRequestReview, pr: PullRequest) -> bool:
-    return review.status == "ready" and review.pr_updated_at != pr.gh_updated_at
+    return review.status == "ready" and not is_current(review, pr)
 
 
 def _finding_out(f: ReviewFinding) -> FindingOut:
@@ -220,16 +239,22 @@ def get_pull_request(pr_id: uuid.UUID, ctx: AnyMember, db: DbSession) -> PullReq
     return _pull_request_rows(db, [(pr, repo.full_name)])[0]
 
 
-def _files_from_github(
-    db: Session, github: GitHubClient, pr: PullRequest
-) -> tuple[list[dict[str, Any]], bool]:
-    """The pull request's changed files as GitHub lists them, and whether that is all of them."""
+def _connected(db: Session, pr: PullRequest) -> tuple[Repository, GithubInstallation]:
+    """Where the pull request lives on GitHub, if we may talk to GitHub about it."""
     repo = db.get(Repository, pr.repo_id)
     installation = db.get(GithubInstallation, repo.installation_id) if repo else None
     if repo is None or installation is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pull request not found")
     if installation.suspended_at is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The GitHub installation is suspended.")
+    return repo, installation
+
+
+def _files_from_github(
+    db: Session, github: GitHubClient, pr: PullRequest
+) -> tuple[list[dict[str, Any]], bool]:
+    """The pull request's changed files as GitHub lists them, and whether that is all of them."""
+    repo, installation = _connected(db, pr)
     try:
         raw, complete = github.installation_paginate(
             installation.installation_id,
@@ -345,16 +370,10 @@ def get_impact(
     )
 
 
-@router.get("/orgs/{org_id}/pull-requests/{pr_id}/brief", response_model=MergeBriefOut)
-def get_brief(
-    pr_id: uuid.UUID,
-    ctx: AnyMember,
-    db: DbSession,
-    github: Annotated[GitHubClient, Depends(get_github_client)],
-) -> MergeBriefOut:
-    """Which of the pull request's files to look at first, from the latest review's open findings
-    and the import graph. Worked out now by fixed rules: no AI, and nothing is stored or written."""
-    pr = _pr_in_org(db, ctx.org.id, pr_id)
+def _work_out_brief(
+    db: Session, github: GitHubClient, pr: PullRequest
+) -> tuple[MergeBrief, BriefFacts, int]:
+    """The brief as it is now, what it is based on, and how many open findings went into it."""
     index = db.get(RepositoryIndex, pr.repo_id)
     review = latest_review(db, pr)
     found: list[BriefFinding] = []
@@ -367,15 +386,37 @@ def get_brief(
         found = [BriefFinding(path, severity) for path, severity in rows]
     raw, complete = _files_from_github(db, github, pr)
     impact = pull_request_impact(load_graph(db, pr.repo_id), _changed_paths(raw))
-    brief = merge_brief(impact, found)
-    return MergeBriefOut(
+    facts = BriefFacts(
         review_status=review.status if review else "none",
         review_stale=_stale(review, pr) if review else False,
         reviewed_commit=review.head_sha if review else None,
-        index_status=index.status if index else "none",
         indexed_commit=index.commit_sha if index else None,
         complete=complete,
-        findings=len(found),
+    )
+    return merge_brief(impact, found), facts, len(found)
+
+
+@router.get("/orgs/{org_id}/pull-requests/{pr_id}/brief", response_model=MergeBriefOut)
+def get_brief(
+    pr_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> MergeBriefOut:
+    """Which of the pull request's files to look at first, from the latest review's open findings
+    and the import graph. Worked out now by fixed rules: no AI, and nothing is stored or written."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    repo, _ = _connected(db, pr)
+    index = db.get(RepositoryIndex, pr.repo_id)
+    brief, facts, findings = _work_out_brief(db, github, pr)
+    return MergeBriefOut(
+        review_status=facts.review_status,
+        review_stale=facts.review_stale,
+        reviewed_commit=facts.reviewed_commit,
+        index_status=index.status if index else "none",
+        indexed_commit=facts.indexed_commit,
+        complete=facts.complete,
+        findings=findings,
         unplaced_findings=brief.unplaced_findings,
         files=[
             BriefFileOut(
@@ -392,7 +433,105 @@ def get_brief(
             )
             for f in brief.files
         ],
+        can_comment=refusal(pr, repo) is None,
+        comment_url=comment_url(pr),
+        commented_at=pr.brief_commented_at,
     )
+
+
+def _may_comment(db: Session, pr: PullRequest) -> tuple[Repository, GithubInstallation]:
+    repo, installation = _connected(db, pr)
+    reason = refusal(pr, repo)
+    if reason is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, reason)
+    return repo, installation
+
+
+@router.get(
+    "/orgs/{org_id}/pull-requests/{pr_id}/brief/comment", response_model=BriefCommentPreview
+)
+def preview_brief_comment(
+    pr_id: uuid.UUID,
+    ctx: MemberCtx,
+    db: DbSession,
+    settings: Config,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> BriefCommentPreview:
+    """The exact comment that posting the brief would put on GitHub. Posts nothing."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    repo, _ = _may_comment(db, pr)
+    brief, facts, _ = _work_out_brief(db, github, pr)
+    body = render(brief, facts, product=settings.product_name)
+    return BriefCommentPreview(
+        body=body, digest=digest(body), public=not repo.private, url=comment_url(pr)
+    )
+
+
+@router.post("/orgs/{org_id}/pull-requests/{pr_id}/brief/comment", response_model=BriefCommentOut)
+def post_brief_comment(
+    pr_id: uuid.UUID,
+    body: BriefCommentPost,
+    ctx: MemberCtx,
+    db: DbSession,
+    settings: Config,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> BriefCommentOut:
+    """Post the merge brief on the pull request, or update the comment posted before. The only
+    route that writes to GitHub: a person confirms, by digest, the text they were shown."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    repo, installation = _may_comment(db, pr)
+    enforce_user_rate(
+        db,
+        ctx.user.id,
+        "brief-comment",
+        settings.brief_comment_rate_limit_per_minute,
+        what="comments",
+    )
+    brief, facts, _ = _work_out_brief(db, github, pr)
+    text = render(brief, facts, product=settings.product_name)
+    if digest(text) != body.digest:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The brief changed since you saw it, so nothing was posted. Read it again first.",
+        )
+    try:
+        posted = post_brief(
+            db,
+            github,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            pr=pr,
+            repo=repo,
+            installation=installation,
+            body=text,
+        )
+    except BriefCommentRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except GitHubError as exc:
+        raise github_http_error(exc, "GitHub no longer shows this pull request") from exc
+    return BriefCommentOut(url=posted.url, updated=posted.updated, posted_at=posted.at)
+
+
+@router.put("/orgs/{org_id}/repos/{repo_id}/brief-comments", response_model=BriefCommentsOut)
+def set_brief_comments(
+    repo_id: uuid.UUID, body: BriefCommentsSet, ctx: AdminCtx, db: DbSession
+) -> BriefCommentsOut:
+    """Let members post the merge brief on this repository's pull requests, or stop that. Admins
+    only. Turning it on posts nothing, and turning it off leaves posted comments on GitHub."""
+    repo = _repo_in_org(db, ctx.org.id, repo_id)
+    if repo.brief_comments != body.enabled:
+        repo.brief_comments = body.enabled
+        record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="repository.brief_comments_changed",
+            target_type="repository",
+            target_id=repo.id,
+            details={"repository": repo.full_name, "enabled": body.enabled},
+        )
+        db.commit()
+    return BriefCommentsOut(repository_id=repo.id, enabled=repo.brief_comments)
 
 
 @router.get("/orgs/{org_id}/pull-requests/{pr_id}/review", response_model=ReviewOut | None)

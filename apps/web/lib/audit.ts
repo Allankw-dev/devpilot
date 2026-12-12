@@ -65,6 +65,10 @@ export function describeAudit(entry: AuditEntry): string {
       );
     case "repository.auto_review_changed":
       return `turned automatic reviews ${d.enabled === true ? "on" : "off"} for ${text(d.repository)}`;
+    case "repository.brief_comments_changed":
+      return `turned posting briefs to GitHub ${d.enabled === true ? "on" : "off"} for ${text(d.repository)}`;
+    case "brief.posted":
+      return `${d.updated === true ? "updated" : "posted"} the merge brief on GitHub for ${text(d.repository)} #${text(d.number)}`;
     case "review.finding_updated":
       return `marked a review finding as ${text(d.status)}`;
     case "ci_analysis.requested":

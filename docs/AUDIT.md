@@ -25,6 +25,8 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `review.requested` | a pull request review is started | `number`, `force` |
 | `review.auto_requested` | a GitHub event starts an automatic review (no actor; shown as the product name) | `number`, `trigger`, `replaced` |
 | `repository.auto_review_changed` | an admin turns automatic reviews on or off for a repository | `repository`, `enabled` |
+| `repository.brief_comments_changed` | an admin allows or stops posting merge briefs from a repository | `repository`, `enabled` |
+| `brief.posted` | a member posts a pull request's merge brief to GitHub, or updates it | `number`, `repository`, `updated` |
 | `review.finding_updated` | a finding is marked fixed, dismissed and so on | `status` |
 | `ci_analysis.requested` | a failed CI run is analysed | `force` |
 | `repository.index_cancelled` | a queued or running index is cancelled | `repository` |

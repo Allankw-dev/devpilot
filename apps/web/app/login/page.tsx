@@ -36,7 +36,7 @@ export default async function LoginPage({
           </ul>
         </div>
         <p className="text-xs text-muted-foreground">
-          GitHub access is read-only. Your code goes only to the AI provider you configure.
+          Nothing is posted to GitHub unless you confirm it. Your code goes only to the AI provider you configure.
         </p>
       </section>
 

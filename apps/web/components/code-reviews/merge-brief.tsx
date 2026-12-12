@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { PostBrief } from "@/components/code-reviews/post-brief";
 import { SeverityBadge } from "@/components/review-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,17 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
  * Where to look first in a pull request, and why. The order comes from fixed rules on the server,
  * and each file shows the facts that put it there. It never says a change is safe.
  */
-export function MergeBriefCard({ orgId, prId, version }: { orgId: string; prId: string; version: string }) {
+export function MergeBriefCard({
+  orgId,
+  prId,
+  version,
+  canPost = false,
+}: {
+  orgId: string;
+  prId: string;
+  version: string;
+  canPost?: boolean; // the person's role allows it; the repository's setting comes with the brief
+}) {
   const brief = useQuery({
     queryKey: ["org", orgId, "pull-request", prId, "brief", version],
     queryFn: async () => reviewApi.brief(await accessToken(), orgId, prId),
@@ -41,6 +52,9 @@ export function MergeBriefCard({ orgId, prId, version }: { orgId: string; prId: 
           </ErrorState>
         )}
         {brief.data && <Brief data={brief.data} />}
+        {brief.data && ((canPost && brief.data.can_comment) || brief.data.comment_url) && (
+          <PostBrief orgId={orgId} prId={prId} brief={canPost ? brief.data : { ...brief.data, can_comment: false }} />
+        )}
       </div>
     </Card>
   );

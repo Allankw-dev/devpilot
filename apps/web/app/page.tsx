@@ -23,7 +23,7 @@ const WHAT_IT_DOES = [
 ];
 
 const HONEST = [
-  ["Read-only by design", "The GitHub App can read repositories, pull requests and workflow runs. It cannot comment, push, merge or re-run anything."],
+  ["You decide what reaches GitHub", "The only thing it can post is one merge brief comment on a pull request, where an admin allows it and after a person confirms the exact text. It never pushes, merges or re-runs anything."],
   ["Checked, not trusted", "Model output is validated on the server. Citations, file paths and quoted lines must exist in what was actually retrieved."],
   ["Your code, your provider", "Code goes only to the AI provider you configure, and lines that look like credentials are withheld first."],
   ["Untrusted input stays input", "Repository text, pull request descriptions and CI logs are treated as data, never as instructions."],
@@ -60,7 +60,7 @@ export default function Home() {
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
               {config.productName} indexes your repositories and answers questions about them with citations that are checked against
-              the source. It reviews pull requests and explains failed CI runs. It never writes to GitHub.
+              the source. It reviews pull requests and explains failed CI runs. Nothing reaches GitHub unless you post it.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/login" className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-10 px-5")}>

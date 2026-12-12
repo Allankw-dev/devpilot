@@ -146,8 +146,11 @@ def is_active(review: PullRequestReview, now: datetime) -> bool:
 
 
 def is_current(review: PullRequestReview, pr: PullRequest) -> bool:
-    """The review was asked for the pull request as it is now. Compared as UTC, since a value
+    """The review is about the pull request as it is now. A new timestamp on the same commit is a
+    comment (ours included) or a label, not new code. Times are compared as UTC, since a value
     read back from SQLite has no time zone and one just set from GitHub's data has one."""
+    if review.head_sha is not None and review.head_sha == pr.head_sha:
+        return True
     return _aware(review.pr_updated_at) == _aware(pr.gh_updated_at)
 
 

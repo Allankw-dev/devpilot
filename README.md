@@ -3,7 +3,7 @@
 Your AI engineering partner. Open-source AI developer productivity platform: index your repositories,
 ask questions about your code with checked citations, review pull requests and understand failed CI runs.
 
-**Status: early development.** GitHub access is read-only. To run it on the internet, see [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, from `render.yaml`; not yet deployed and checked end to end).
+**Status: early development.** GitHub access is read-only, except for a merge brief a person chooses to post. To run it on the internet, see [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, from `render.yaml`; not yet deployed and checked end to end).
 See [`ROADMAP.md`](ROADMAP.md) for what is planned and [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
 for what works today. Project rules are in `CLAUDE.md`; versions are in `docs/VERSIONS.md`.
 
@@ -62,7 +62,7 @@ Setup steps are in [`docs/AUTH.md`](docs/AUTH.md). After pulling new migrations 
 
 ## GitHub
 
-Repositories, pull requests, issues, commits and CI runs come from a read-only GitHub App.
+Repositories, pull requests, issues, commits and CI runs come from a GitHub App that only needs to read.
 Setup, including the webhook tunnel for local testing, is in [`docs/GITHUB.md`](docs/GITHUB.md).
 From a repository's **Issues** tab you can ask for a read-only plan for an issue that cites the code
 ([`docs/PLANNING.md`](docs/PLANNING.md)); nothing is posted to GitHub. The **Files** tab browses the default
@@ -98,7 +98,8 @@ answer with citations to exact files and lines. See [`docs/ASK.md`](docs/ASK.md)
 ## Pull request reviews
 
 Click **Review** on a pull request for an AI review with findings (file, lines, severity, suggested fix).
-Nothing is posted to GitHub. See [`docs/REVIEWS.md`](docs/REVIEWS.md).
+The **merge brief** above it says which files to look at first and why. Reviews are never posted to GitHub; a
+member can post the brief as one comment, if an admin allows it. See [`docs/REVIEWS.md`](docs/REVIEWS.md).
 
 ## CI failure analysis
 

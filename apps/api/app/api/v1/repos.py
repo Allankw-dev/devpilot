@@ -137,6 +137,7 @@ def list_repos(ctx: AnyMember, db: DbSession) -> list[RepoOut]:
             ci=ci.get(r.id, "none"),
             index=index_out(indexes.get(r.id)),
             auto_review=r.auto_review,
+            brief_comments=r.brief_comments,
         )
         for r in repos
     ]

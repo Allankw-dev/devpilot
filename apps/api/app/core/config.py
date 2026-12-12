@@ -157,6 +157,7 @@ class Settings(BaseSettings):
     review_max_output_tokens: int = 8192  # includes the model's hidden reasoning tokens
     review_max_findings: int = 25
     review_rate_limit_per_minute: int = 5  # per user
+    brief_comment_rate_limit_per_minute: int = Field(default=5, ge=1)  # per user
 
     # CI failure analysis (docs/CI.md)
     ci_max_jobs: int = 4  # failed jobs whose logs are read per run

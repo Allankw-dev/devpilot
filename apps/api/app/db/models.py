@@ -157,6 +157,8 @@ class Repository(Base):
     # Review new and updated pull requests without anyone asking (docs/REVIEWS.md). Admins turn it
     # on; GitHub syncs never touch it.
     auto_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Let members post the merge brief as a comment on GitHub. Admins turn it on.
+    brief_comments: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -175,11 +177,16 @@ class PullRequest(Base):
     state: Mapped[str] = mapped_column(String(10))
     draft: Mapped[bool] = mapped_column(Boolean, default=False)
     merged: Mapped[bool] = mapped_column(Boolean, default=False)
+    head_sha: Mapped[str | None] = mapped_column(String(40))  # newest commit GitHub told us of
     author_login: Mapped[str | None] = mapped_column(String(100))
     html_url: Mapped[str] = mapped_column(String(300))
     gh_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     gh_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     gh_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Our one comment on GitHub (the merge brief), and since when someone has been posting it.
+    brief_comment_id: Mapped[int | None] = mapped_column(BigInteger)
+    brief_commented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    brief_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Issue(Base):

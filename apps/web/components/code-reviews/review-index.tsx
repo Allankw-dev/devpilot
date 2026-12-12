@@ -19,7 +19,7 @@ export function ReviewIndex() {
     <>
       <PageHeader
         title="Code reviews"
-        description="AI review of pull requests: bugs, security risks and missing error handling, with file and line. Nothing is posted to GitHub."
+        description="AI review of pull requests: bugs, security risks and missing error handling, with file and line. Nothing is posted to GitHub by itself."
       />
       <ReviewList orgId={org.id} canReview={canWrite(org.role)} />
     </>
