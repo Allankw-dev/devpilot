@@ -402,7 +402,61 @@ export interface PullRequestFiles {
   files_url: string;
 }
 
+export interface FileImpact {
+  path: string;
+  status: string;
+  state: "known" | "not_indexed" | "unread_language"; // the counts mean something only for "known"
+  is_test: boolean;
+  direct: number;
+  total: number;
+  tests: number; // how many of the affected files are tests
+  files: { path: string; depth: number }[];
+  truncated: boolean; // `files` is cut; the counts are complete
+}
+
+export interface PullRequestImpact {
+  index_status: string; // "none" when the repository was never indexed
+  commit_sha: string | null; // the snapshot of the default branch this was worked out from
+  complete: boolean; // false when the pull request has more files than were read
+  affected: number; // not counting the changed files themselves
+  untested: number; // changed source files that no indexed test reaches
+  changed_tests: number;
+  files: FileImpact[];
+}
+
+export interface BriefFile {
+  path: string;
+  status: string;
+  look_first: boolean;
+  findings: number; // open findings of the latest review
+  serious: number; // of those, critical or high
+  worst: Severity | null;
+  state: FileImpact["state"]; // the two counts mean something only for "known"
+  is_test: boolean;
+  total: number;
+  tests: number;
+}
+
+/** Which files to look at first, by fixed rules. Never a verdict on the pull request. */
+export interface MergeBrief {
+  review_status: "none" | "queued" | "running" | "ready" | "failed" | "cancelled";
+  review_stale: boolean;
+  reviewed_commit: string | null;
+  index_status: string;
+  indexed_commit: string | null;
+  complete: boolean;
+  findings: number;
+  unplaced_findings: number; // about files the pull request no longer changes
+  files: BriefFile[]; // in the order to read them
+}
+
 export const reviewApi = {
+  /** From the stored review and import statements: no AI request. */
+  brief: (token: string, orgId: string, prId: string) =>
+    authed<MergeBrief>(`/orgs/${orgId}/pull-requests/${prId}/brief`, token),
+  /** From stored import statements: no AI request. */
+  impact: (token: string, orgId: string, prId: string) =>
+    authed<PullRequestImpact>(`/orgs/${orgId}/pull-requests/${prId}/impact`, token),
   files: (token: string, orgId: string, prId: string) =>
     authed<PullRequestFiles>(`/orgs/${orgId}/pull-requests/${prId}/files`, token),
   list: (token: string, orgId: string, state: "open" | "all", opts: PageOptions = {}) =>

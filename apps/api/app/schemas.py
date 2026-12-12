@@ -757,6 +757,57 @@ class ReviewOut(BaseModel):
     findings: list[FindingOut]
 
 
+class FileImpactOut(BaseModel):
+    path: str
+    status: str  # GitHub's: added, modified, removed, renamed, ...
+    # The counts mean something only for "known"; otherwise they are unknown, not 0.
+    state: Literal["known", "not_indexed", "unread_language"]
+    is_test: bool
+    direct: int
+    total: int
+    tests: int  # how many of the affected files are tests
+    files: list[GraphImpactFile]
+    truncated: bool  # `files` is cut; the counts are complete
+
+
+class PullRequestImpactOut(BaseModel):
+    index_status: str  # none, queued, running, ready, failed or cancelled
+    commit_sha: str | None  # the snapshot of the default branch this was worked out from
+    complete: bool  # False when the pull request has more files than were read
+    affected: int  # different files that could be affected, not counting the changed ones
+    untested: int  # changed source files that no indexed test reaches
+    changed_tests: int  # test files in the pull request itself
+    files: list[FileImpactOut]
+
+
+class BriefFileOut(BaseModel):
+    path: str
+    status: str
+    look_first: bool
+    findings: int  # open findings of the latest review
+    serious: int  # of those, critical or high
+    worst: str | None
+    # From the import graph; the two counts mean something only for "known".
+    state: Literal["known", "not_indexed", "unread_language"]
+    is_test: bool
+    total: int
+    tests: int
+
+
+class MergeBriefOut(BaseModel):
+    """Which files to look at first, by fixed rules (docs/REVIEWS.md). Never a verdict."""
+
+    review_status: str  # none, queued, running, ready, failed or cancelled
+    review_stale: bool  # the pull request changed after the review
+    reviewed_commit: str | None
+    index_status: str
+    indexed_commit: str | None
+    complete: bool  # False when the pull request has more files than were read
+    findings: int  # open findings of a finished review
+    unplaced_findings: int  # of those, about files the pull request no longer changes
+    files: list[BriefFileOut]  # in the order to read them
+
+
 class AutoReviewSet(BaseModel):
     enabled: bool
 

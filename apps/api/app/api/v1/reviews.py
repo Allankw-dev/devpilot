@@ -1,6 +1,6 @@
 import logging
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
@@ -16,6 +16,7 @@ from app.db.models import (
     PullRequest,
     PullRequestReview,
     Repository,
+    RepositoryIndex,
     ReviewFinding,
 )
 from app.jobs.dispatch import JobQueueUnavailable
@@ -23,12 +24,17 @@ from app.schemas import (
     SINGLE_LINE,
     AutoReviewOut,
     AutoReviewSet,
+    BriefFileOut,
     ChangedFileOut,
     DiffHunkOut,
     DiffLineOut,
+    FileImpactOut,
     FindingOut,
     FindingUpdate,
+    GraphImpactFile,
+    MergeBriefOut,
     PullRequestFilesOut,
+    PullRequestImpactOut,
     PullRequestOut,
     ReviewBriefOut,
     ReviewOut,
@@ -36,10 +42,13 @@ from app.schemas import (
 )
 from app.services.audit import record_audit
 from app.services.github.client import GitHubClient, GitHubError
+from app.services.indexing.graph import load_graph
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
+from app.services.review.brief import BriefFinding, merge_brief
 from app.services.review.files import MAX_FILE_PAGES, changed_files
-from app.services.review.pipeline import abort_review, request_review
+from app.services.review.impact import ChangedPath, pull_request_impact
+from app.services.review.pipeline import abort_review, latest_review, request_review
 from app.services.review.review import SEVERITY_RANK
 
 logger = logging.getLogger(__name__)
@@ -211,16 +220,10 @@ def get_pull_request(pr_id: uuid.UUID, ctx: AnyMember, db: DbSession) -> PullReq
     return _pull_request_rows(db, [(pr, repo.full_name)])[0]
 
 
-@router.get("/orgs/{org_id}/pull-requests/{pr_id}/files", response_model=PullRequestFilesOut)
-def get_changed_files(
-    pr_id: uuid.UUID,
-    ctx: AnyMember,
-    db: DbSession,
-    github: Annotated[GitHubClient, Depends(get_github_client)],
-) -> PullRequestFilesOut:
-    """The pull request's changed files and their diffs, read from GitHub now (nothing is
-    stored or written). Credential-looking lines are withheld; very large changes are capped."""
-    pr = _pr_in_org(db, ctx.org.id, pr_id)
+def _files_from_github(
+    db: Session, github: GitHubClient, pr: PullRequest
+) -> tuple[list[dict[str, Any]], bool]:
+    """The pull request's changed files as GitHub lists them, and whether that is all of them."""
     repo = db.get(Repository, pr.repo_id)
     installation = db.get(GithubInstallation, repo.installation_id) if repo else None
     if repo is None or installation is None:
@@ -235,7 +238,33 @@ def get_changed_files(
         )
     except GitHubError as exc:
         raise github_http_error(exc, "GitHub no longer shows this pull request") from exc
-    found = changed_files([f for f in raw if isinstance(f, dict)], complete=complete)
+    return [f for f in raw if isinstance(f, dict)], complete
+
+
+def _changed_paths(raw: list[dict[str, Any]]) -> list[ChangedPath]:
+    return [
+        ChangedPath(
+            path=str(f["filename"]),
+            status=str(f.get("status") or "modified"),
+            previous_path=str(f["previous_filename"]) if f.get("previous_filename") else None,
+        )
+        for f in raw
+        if f.get("filename")
+    ]
+
+
+@router.get("/orgs/{org_id}/pull-requests/{pr_id}/files", response_model=PullRequestFilesOut)
+def get_changed_files(
+    pr_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> PullRequestFilesOut:
+    """The pull request's changed files and their diffs, read from GitHub now (nothing is
+    stored or written). Credential-looking lines are withheld; very large changes are capped."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    raw, complete = _files_from_github(db, github, pr)
+    found = changed_files(raw, complete=complete)
     return PullRequestFilesOut(
         files=[
             ChangedFileOut(
@@ -265,6 +294,104 @@ def get_changed_files(
         complete=found.complete,
         withheld_lines=found.withheld_lines,
         files_url=f"{pr.html_url}/files",
+    )
+
+
+@router.get("/orgs/{org_id}/pull-requests/{pr_id}/impact", response_model=PullRequestImpactOut)
+def get_impact(
+    pr_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> PullRequestImpactOut:
+    """Which files the pull request could affect, and which changed files no test reaches. Worked
+    out now from the indexed import statements: no AI, and nothing is stored or written."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    index = db.get(RepositoryIndex, pr.repo_id)
+    graph = load_graph(db, pr.repo_id)
+    if index is None or not graph.indexed:  # nothing to work from, so don't ask GitHub either
+        return PullRequestImpactOut(
+            index_status=index.status if index else "none",
+            commit_sha=None,
+            complete=True,
+            affected=0,
+            untested=0,
+            changed_tests=0,
+            files=[],
+        )
+    raw, complete = _files_from_github(db, github, pr)
+    report = pull_request_impact(graph, _changed_paths(raw))
+    return PullRequestImpactOut(
+        index_status=index.status,
+        commit_sha=index.commit_sha,
+        complete=complete,
+        affected=report.affected,
+        untested=report.untested,
+        changed_tests=report.changed_tests,
+        files=[
+            FileImpactOut(
+                path=f.path,
+                status=f.status,
+                state=f.state,
+                is_test=f.is_test,
+                direct=f.direct,
+                total=f.total,
+                tests=f.tests,
+                files=[GraphImpactFile(path=a.path, depth=a.depth) for a in f.files],
+                truncated=f.truncated,
+            )
+            for f in report.files
+        ],
+    )
+
+
+@router.get("/orgs/{org_id}/pull-requests/{pr_id}/brief", response_model=MergeBriefOut)
+def get_brief(
+    pr_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+) -> MergeBriefOut:
+    """Which of the pull request's files to look at first, from the latest review's open findings
+    and the import graph. Worked out now by fixed rules: no AI, and nothing is stored or written."""
+    pr = _pr_in_org(db, ctx.org.id, pr_id)
+    index = db.get(RepositoryIndex, pr.repo_id)
+    review = latest_review(db, pr)
+    found: list[BriefFinding] = []
+    if review is not None and review.status == "ready":
+        rows = db.execute(
+            select(ReviewFinding.file_path, ReviewFinding.severity).where(
+                ReviewFinding.review_id == review.id, ReviewFinding.status == "open"
+            )
+        )
+        found = [BriefFinding(path, severity) for path, severity in rows]
+    raw, complete = _files_from_github(db, github, pr)
+    impact = pull_request_impact(load_graph(db, pr.repo_id), _changed_paths(raw))
+    brief = merge_brief(impact, found)
+    return MergeBriefOut(
+        review_status=review.status if review else "none",
+        review_stale=_stale(review, pr) if review else False,
+        reviewed_commit=review.head_sha if review else None,
+        index_status=index.status if index else "none",
+        indexed_commit=index.commit_sha if index else None,
+        complete=complete,
+        findings=len(found),
+        unplaced_findings=brief.unplaced_findings,
+        files=[
+            BriefFileOut(
+                path=f.path,
+                status=f.impact.status,
+                look_first=f.look_first,
+                findings=f.findings,
+                serious=f.serious,
+                worst=f.worst,
+                state=f.impact.state,
+                is_test=f.impact.is_test,
+                total=f.impact.total,
+                tests=f.impact.tests,
+            )
+            for f in brief.files
+        ],
     )
 
 

@@ -64,7 +64,7 @@ function FindingCard({
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+            className="min-w-0 break-all font-mono text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
           >
             {where}
           </a>

@@ -3,6 +3,37 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Merge brief and impact (2026-12-12)
+
+A pull request's page now opens with what to look at first and why. Both parts are worked out from what is
+already stored, with no AI request, and neither posts anything or says a change is safe.
+
+- **API**: `GET /orgs/{org}/pull-requests/{pr}/brief` and `.../impact`, any member.
+  `app/services/review/impact.py` follows the stored imports from each changed file;
+  `app/services/review/brief.py` orders the files by fixed rules (`docs/REVIEWS.md`). No migration, no new
+  setting.
+- **Web**: the brief loads by itself above the AI review; **Show impact** is a button, because each look is a
+  GitHub request.
+
+Checks:
+
+- API on SQLite, full suite: 1694 passed, 72 skipped, 0 failed. ruff and mypy clean.
+- API on PostgreSQL 16, full suite: 1730 passed, 35 skipped, 1 failed
+  (`test_reviews_are_rate_limited_per_person`, the clock problem described below, not this change).
+- Web: 436 passed in 53 files; lint, typecheck and production build clean.
+- 25 safeguards broken on purpose, all caught.
+- Opened in Edge against a stand-in API with made-up data: light, dark, 375 px wide, before any review, and
+  with GitHub not answering. At 375 px a long file path in a review finding pushed the page 297 px sideways
+  (older than this change); fixed, now 0.
+
+The full PostgreSQL run for the automatic review fixes below finished after they were merged: 1700 passed,
+1 failed. `test_questions_are_rate_limited_per_person` counts questions within one clock minute, so it fails
+when the minute ends midway; `test_reviews_are_rate_limited_per_person` has the same flaw. Both reproduced by
+moving the clock; the limits themselves work as described. The tests still need a fixed clock.
+
+Still open: not tried with a real pull request. The web app has no tab icon, so browsers log a 404 for
+`/favicon.ico`.
+
 ## Automatic pull request reviews (2026-12-12)
 
 The first automation from the brief ("review every new pull request"), and the biggest gap against paid
