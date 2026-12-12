@@ -110,6 +110,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Review pages: pull request list with filters, and a review detail page with findings
 - [x] Changed-files list and diff viewer on the review page, read live from GitHub, credential lines hidden,
       findings marked on their lines
+- [x] Automatic reviews per repository, off until an admin turns them on: new, reopened, ready and updated
+      pull requests, through the GitHub webhook (`docs/REVIEWS.md`, migration 0017). Not yet tried with a
+      real GitHub webhook
 - [ ] Ruff and Semgrep findings feeding the review
 - [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
 

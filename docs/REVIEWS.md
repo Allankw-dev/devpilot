@@ -74,6 +74,43 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 | `REVIEW_MAX_FINDINGS` | 25 | findings kept per review |
 | `REVIEW_RATE_LIMIT_PER_MINUTE` | 5 | reviews one person can start a minute (see `docs/USAGE.md`) |
 
+## Automatic reviews
+
+An admin can have every pull request in a repository reviewed without anyone clicking **Review**:
+open the repository, and under **Automatic reviews** click **Turn on**. It is off for every
+repository until an admin turns it on (`PUT /api/v1/orgs/{org}/repos/{repo}/auto-review` with
+`{"enabled": true}`; audited as `repository.auto_review_changed`). Members and viewers see whether it
+is on but cannot change it.
+
+When it is on, GitHub's `pull_request` webhook starts a review when a pull request is **opened**,
+**reopened** or marked **ready for review**, and again when new commits are pushed to it
+(**synchronize**). Other actions (edited, labelled, closed and so on) don't.
+
+- **Drafts and closed pull requests are skipped.** Marking a draft ready for review starts one.
+- **Nothing is posted to GitHub.** An automatic review is the same as one a person starts: it is stored
+  in DevPilot, checked against the real diff, and marked **automatic** in the list and on the review.
+- **Each one uses one of the workspace's daily AI requests** (`AI_ORG_DAILY_REQUEST_LIMIT`, or the plan's
+  cap with billing on). There is no person behind it, so the per-person rate doesn't apply. When the
+  cap is reached the review is skipped and the webhook is still recorded; nothing retries it later, so
+  start it by hand the next day if you want it.
+- **New commits replace a review still running on the old ones**: the running review is cancelled
+  and a new one starts. A review still waiting in the queue is left alone, because it reads the latest
+  code when it starts. Code whose latest review finished is not reviewed again: closing and reopening
+  a pull request, or marking a reviewed draft ready, uses no AI request unless there are new commits.
+- **On a public repository anyone can open a pull request**, so strangers can use up the workspace's
+  daily AI requests. The daily cap is the limit; leave this off for public repositories if that matters.
+- It needs the AI provider set up (`docs/AI.md`). Without it the event is recorded and no review starts.
+- The audit log shows each one as started by DevPilot (`review.auto_requested`), with the trigger
+  and whether it replaced a running review.
+
+The delivery's outcome in the webhook log says what happened, for example
+`automatic review queued`, `automatic review skipped: draft or closed`,
+`automatic review skipped: daily AI cap reached` or `automatic review not needed (cached)`.
+
+The review is reserved in the same database transaction that records the webhook delivery and is
+queued only after it commits, so a redelivered webhook never starts a second one. If the job queue
+is down at that moment the reserved review is marked failed with a message, and **Retry** starts it.
+
 ## Cancelling
 
 `POST /api/v1/orgs/{org}/pull-requests/{pr}/review/cancel` stops the latest review of a pull request

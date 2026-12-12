@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Automatic pull request reviews** (`docs/REVIEWS.md`): an admin can turn them on for a repository,
+  off by default. Opening, reopening or marking a pull request ready starts a review, and so do new
+  commits, which replace a review still running on the old ones. Drafts are skipped, and code that has
+  already been reviewed isn't reviewed again. Each review uses one of the workspace's daily AI
+  requests. Nothing is posted to GitHub. Needs migration 0017.
+
 - **Deploying to Render** (`docs/DEPLOY_RENDER.md`): `render.yaml` describes the web app, API,
   worker, Key Value and PostgreSQL 16 in Frankfurt, private database and Redis, secrets in a
   dashboard-made group so none are in the repository. Before each API deploy,

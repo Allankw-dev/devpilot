@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 
 const PAGE = 30;
 
-/** Starting a review costs AI tokens, so it is a deliberate click, never automatic. */
+/** Starting a review costs AI tokens, so here it is a deliberate click. (An admin can turn on automatic
+ * reviews per repository; those start from GitHub's events, not from this list.) */
 export function reviewActionLabel(row: PullRequestRow): "Review" | "Retry" | "Review again" | "Re-run" {
   const r = row.review;
   if (!r) return "Review";

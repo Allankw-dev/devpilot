@@ -298,6 +298,7 @@ class RepoOut(BaseModel):
     last_commit_at: datetime | None
     ci: str  # passing | failing | running | other | none
     index: IndexOut
+    auto_review: bool  # new and updated pull requests are reviewed without anyone asking
 
 
 class CommitOut(BaseModel):
@@ -717,6 +718,7 @@ class ReviewBriefOut(BaseModel):
     finished_at: datetime | None
     stale: bool  # the pull request changed after this review
     error: str | None
+    automatic: bool  # started by a GitHub event, not a person
 
 
 class PullRequestOut(BaseModel):
@@ -751,7 +753,17 @@ class ReviewOut(BaseModel):
     finished_at: datetime | None
     error: str | None
     stale: bool
+    automatic: bool  # started by a GitHub event, not a person
     findings: list[FindingOut]
+
+
+class AutoReviewSet(BaseModel):
+    enabled: bool
+
+
+class AutoReviewOut(BaseModel):
+    repository_id: uuid.UUID
+    enabled: bool
 
 
 # ---------- CI failure analysis ----------

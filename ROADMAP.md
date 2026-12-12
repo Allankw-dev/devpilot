@@ -41,7 +41,8 @@ and roles. GitHub access is read-only.
 - A sandbox for running generated tests. It needs a written threat model before any code.
 - Coordinated agents with explicit per-agent permissions, cost ceilings and human approval for every
   write to a repository.
-- Automations: triggers, conditions, approval steps and run history.
+- Automations (started: automatic pull request reviews, switched on per repository; `docs/REVIEWS.md`);
+  next: more triggers, conditions, approval steps and run history.
 - Plugins: the manifest, permissions, validator, Python helper and the host library (client, Docker and dev
   runners) are in (`docs/PLUGINS.md`); next: wiring them to the API and a worker, install and settings, the
   egress proxy, signing, a Node.js helper.

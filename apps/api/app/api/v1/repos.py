@@ -136,6 +136,7 @@ def list_repos(ctx: AnyMember, db: DbSession) -> list[RepoOut]:
             last_commit_at=last_commit.get(r.id),
             ci=ci.get(r.id, "none"),
             index=index_out(indexes.get(r.id)),
+            auto_review=r.auto_review,
         )
         for r in repos
     ]

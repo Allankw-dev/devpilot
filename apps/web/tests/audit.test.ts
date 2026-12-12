@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AuditEntry } from "@/lib/api";
 import { actorLabel, describeAudit } from "@/lib/audit";
+import { config } from "@/lib/config";
 
 const entry = (action: string, details: AuditEntry["details"] = null, over: Partial<AuditEntry> = {}): AuditEntry => ({
   id: "e1",
@@ -35,6 +36,15 @@ describe("describeAudit", () => {
     ["repository.index_requested", { repository: "acme/web" }, "started indexing acme/web"],
     ["review.requested", { number: 7, force: false }, "requested a review of pull request #7"],
     ["review.requested", { number: 7, force: true }, "re-ran a review of pull request #7"],
+    ["review.auto_requested", { number: 7, trigger: "opened", replaced: false }, "started a review of pull request #7 automatically"],
+    ["review.auto_requested", { number: 7, trigger: "synchronize", replaced: false }, "started a review of pull request #7 automatically after new commits"],
+    [
+      "review.auto_requested",
+      { number: 7, trigger: "synchronize", replaced: true },
+      "started a review of pull request #7 automatically after new commits, replacing one still running",
+    ],
+    ["repository.auto_review_changed", { repository: "acme/web", enabled: true }, "turned automatic reviews on for acme/web"],
+    ["repository.auto_review_changed", { repository: "acme/web", enabled: false }, "turned automatic reviews off for acme/web"],
     ["review.finding_updated", { status: "dismissed" }, "marked a review finding as dismissed"],
     ["ci_analysis.requested", { force: false }, "requested a CI failure analysis"],
     ["ai.connection_tested", null, "tested the AI connection"],
@@ -67,5 +77,12 @@ describe("actorLabel", () => {
     const fromPaddle = { actor_name: null, actor_email: null, actor_id: null };
     expect(actorLabel(entry("billing.subscription_changed", null, fromPaddle))).toBe("Paddle");
     expect(actorLabel(entry("billing.checkout_started", null, fromPaddle))).toBe("A removed user");
+  });
+
+  it("names the product for automatic reviews, and only when no person started them", () => {
+    const fromWebhook = { actor_name: null, actor_email: null, actor_id: null };
+    expect(actorLabel(entry("review.auto_requested", null, fromWebhook))).toBe(config.productName);
+    expect(actorLabel(entry("review.requested", null, fromWebhook))).toBe("A removed user");
+    expect(actorLabel(entry("review.auto_requested"))).toBe("Ada Lovelace");
   });
 });

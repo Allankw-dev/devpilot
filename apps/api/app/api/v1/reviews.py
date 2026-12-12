@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx, get_github_client
+from app.api.deps import AdminCtx, AnyMember, DbSession, JobsDep, MemberCtx, get_github_client
 from app.api.github_http import github_http_error
+from app.api.v1.indexing import _repo_in_org
 from app.core.config import Settings, get_settings
 from app.core.roles import Role, at_least
 from app.db.models import (
@@ -20,6 +21,8 @@ from app.db.models import (
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
     SINGLE_LINE,
+    AutoReviewOut,
+    AutoReviewSet,
     ChangedFileOut,
     DiffHunkOut,
     DiffLineOut,
@@ -103,6 +106,7 @@ def _review_out(db: Session, review: PullRequestReview, pr: PullRequest) -> Revi
         finished_at=review.finished_at,
         error=review.error,
         stale=_stale(review, pr),
+        automatic=review.automatic,
         findings=[_finding_out(f) for f in ordered],
     )
 
@@ -148,6 +152,7 @@ def _pull_request_rows(db: Session, rows: list[tuple[PullRequest, str]]) -> list
                 finished_at=found.finished_at,
                 stale=_stale(found, pr),
                 error=found.error,
+                automatic=found.automatic,
             )
         out.append(
             PullRequestOut(
@@ -334,6 +339,28 @@ def start_review(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     response.status_code = status.HTTP_202_ACCEPTED
     return queued
+
+
+@router.put("/orgs/{org_id}/repos/{repo_id}/auto-review", response_model=AutoReviewOut)
+def set_auto_review(
+    repo_id: uuid.UUID, body: AutoReviewSet, ctx: AdminCtx, db: DbSession
+) -> AutoReviewOut:
+    """Turn automatic reviews on or off for one repository. Admins only: every review spends the
+    workspace's AI budget. Reviews stay in DevPilot; nothing is posted to GitHub."""
+    repo = _repo_in_org(db, ctx.org.id, repo_id)
+    if repo.auto_review != body.enabled:
+        repo.auto_review = body.enabled
+        record_audit(
+            db,
+            org_id=ctx.org.id,
+            actor_id=ctx.user.id,
+            action="repository.auto_review_changed",
+            target_type="repository",
+            target_id=repo.id,
+            details={"repository": repo.full_name, "enabled": body.enabled},
+        )
+        db.commit()
+    return AutoReviewOut(repository_id=repo.id, enabled=repo.auto_review)
 
 
 @router.post("/orgs/{org_id}/pull-requests/{pr_id}/review/cancel", response_model=ReviewOut)

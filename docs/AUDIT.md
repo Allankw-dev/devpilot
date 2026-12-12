@@ -23,6 +23,8 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `github.installation_connected`, `github.installation_disconnected` | a GitHub account is connected or removed | `account` |
 | `repository.index_requested` | indexing is started | `repository` |
 | `review.requested` | a pull request review is started | `number`, `force` |
+| `review.auto_requested` | a GitHub event starts an automatic review (no actor; shown as the product name) | `number`, `trigger`, `replaced` |
+| `repository.auto_review_changed` | an admin turns automatic reviews on or off for a repository | `repository`, `enabled` |
 | `review.finding_updated` | a finding is marked fixed, dismissed and so on | `status` |
 | `ci_analysis.requested` | a failed CI run is analysed | `force` |
 | `repository.index_cancelled` | a queued or running index is cancelled | `repository` |

@@ -1,4 +1,5 @@
 import type { AuditEntry } from "@/lib/api";
+import { config } from "@/lib/config";
 
 const text = (value: unknown): string => (typeof value === "string" || typeof value === "number" ? String(value) : "?");
 const quoted = (value: unknown): string => `“${text(value)}”`;
@@ -7,6 +8,8 @@ const quoted = (value: unknown): string => `“${text(value)}”`;
 export function actorLabel(entry: AuditEntry): string {
   // Subscription changes arrive from Paddle's webhook, with no signed-in person behind them.
   if (entry.actor_id === null && entry.action === "billing.subscription_changed") return "Paddle";
+  // Automatic reviews start from GitHub's webhook when the repository has them switched on.
+  if (entry.actor_id === null && entry.action === "review.auto_requested") return config.productName;
   return entry.actor_name || entry.actor_email || "A removed user";
 }
 
@@ -54,6 +57,14 @@ export function describeAudit(entry: AuditEntry): string {
       return `started indexing ${text(d.repository)}`;
     case "review.requested":
       return `${d.force === true ? "re-ran" : "requested"} a review of pull request #${text(d.number)}`;
+    case "review.auto_requested":
+      return (
+        `started a review of pull request #${text(d.number)} automatically` +
+        (d.trigger === "synchronize" ? " after new commits" : "") +
+        (d.replaced === true ? ", replacing one still running" : "")
+      );
+    case "repository.auto_review_changed":
+      return `turned automatic reviews ${d.enabled === true ? "on" : "off"} for ${text(d.repository)}`;
     case "review.finding_updated":
       return `marked a review finding as ${text(d.status)}`;
     case "ci_analysis.requested":

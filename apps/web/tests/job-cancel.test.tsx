@@ -50,7 +50,7 @@ vi.mock("@/lib/api", async (orig) => {
 
 const review = (over: Partial<ReviewBrief> = {}): ReviewBrief => ({
   id: "rev-1", status: "running", risk: null, open_findings: 0, serious_findings: 0,
-  finished_at: null, stale: false, error: null, ...over,
+  finished_at: null, stale: false, error: null, automatic: false, ...over,
 });
 const analysis = (over: Partial<NonNullable<CiRunRow["analysis"]>> = {}): NonNullable<CiRunRow["analysis"]> => ({
   id: "a1", status: "running", category: null, confidence: null,

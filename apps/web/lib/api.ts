@@ -133,6 +133,7 @@ export interface Repo {
   last_commit_at: string | null;
   ci: CiState;
   index: RepoIndex;
+  auto_review: boolean; // new and updated pull requests are reviewed without anyone asking
 }
 
 export interface Overview {
@@ -316,6 +317,7 @@ export interface ReviewBrief {
   finished_at: string | null;
   stale: boolean; // the pull request changed after this review
   error: string | null;
+  automatic: boolean; // started by a GitHub event, not a person
 }
 
 export interface PullRequestRow {
@@ -350,6 +352,7 @@ export interface Review {
   finished_at: string | null;
   error: string | null;
   stale: boolean;
+  automatic: boolean; // started by a GitHub event, not a person
   findings: Finding[];
 }
 
@@ -627,6 +630,12 @@ export const repoApi = {
     authed<RepoTree>(`/orgs/${orgId}/repos/${repoId}/tree`, token),
   file: (token: string, orgId: string, repoId: string, path: string) =>
     authed<RepoFile>(`/orgs/${orgId}/repos/${repoId}/file${query({ path })}`, token),
+  /** Admins only. Reviews stay in DevPilot; nothing is posted to GitHub. */
+  setAutoReview: (token: string, orgId: string, repoId: string, enabled: boolean) =>
+    authed<{ repository_id: string; enabled: boolean }>(`/orgs/${orgId}/repos/${repoId}/auto-review`, token, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    }),
 };
 
 /** A read-only plan for one issue. Nothing is stored or sent to GitHub. */

@@ -106,9 +106,12 @@ def upsert_repositories(
     return list(existing.values())
 
 
-def upsert_pull_requests(db: Session, repo_id: Any, items: list[dict[str, Any]]) -> None:
+def upsert_pull_requests(
+    db: Session, repo_id: Any, items: list[dict[str, Any]]
+) -> list[PullRequest]:
+    """Insert or update pull requests from GitHub's data; returns their rows, in `items` order."""
     if not items:
-        return
+        return []
     numbers = [int(i["number"]) for i in items]
     existing = {
         p.number: p
@@ -134,6 +137,7 @@ def upsert_pull_requests(db: Session, repo_id: Any, items: list[dict[str, Any]])
         pr.gh_created_at = ts(item.get("created_at"))
         pr.gh_updated_at = ts(item.get("updated_at"))
         pr.gh_closed_at = ts(item.get("closed_at"))
+    return [existing[int(i["number"])] for i in items]
 
 
 def upsert_issues(db: Session, repo_id: Any, items: list[dict[str, Any]]) -> None:

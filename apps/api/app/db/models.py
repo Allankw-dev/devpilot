@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
     text,
 )
@@ -153,6 +154,9 @@ class Repository(Base):
     html_url: Mapped[str] = mapped_column(String(300))
     language: Mapped[str | None] = mapped_column(String(50))
     pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Review new and updated pull requests without anyone asking (docs/REVIEWS.md). Admins turn it
+    # on; GitHub syncs never touch it.
+    auto_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -458,6 +462,8 @@ class PullRequestReview(Base):
     requested_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Started by a GitHub event on a repository with automatic reviews on, not by a person.
+    automatic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     status: Mapped[str] = mapped_column(String(10))
     run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # identifies the job that owns it
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -18,6 +18,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { orgApi } from "@/lib/api";
 import { canWrite } from "@/lib/labels";
+import { isAdmin } from "@/lib/roles";
 import { parseTab } from "@/lib/repo-filter";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -95,7 +96,9 @@ export function RepoPage({ repoId }: { repoId: string }) {
           { id: "dependencies", label: "Dependencies" },
         ]}
       />
-      {tab === "overview" && <RepoOverview orgId={org.id} repo={repo} canIndex={writer} />}
+      {tab === "overview" && (
+        <RepoOverview orgId={org.id} repo={repo} canIndex={writer} canConfigure={isAdmin(org.role)} />
+      )}
       {tab === "files" && <RepoFiles orgId={org.id} repo={repo} canBrowse={writer} />}
       {tab === "commits" && <RepoCommits orgId={org.id} repoId={repo.id} />}
       {tab === "pulls" && <ReviewList orgId={org.id} canReview={writer} repoId={repo.id} />}
