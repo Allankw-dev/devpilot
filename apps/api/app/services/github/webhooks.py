@@ -17,8 +17,9 @@ from sqlalchemy.orm import Session
 from app.db.models import GithubInstallation, PullRequest, Repository
 from app.services.github import sync
 
-# (organization id, repository, pull request, GitHub's action) -> a note for the outcome, or ""
-PullRequestHook = Callable[[uuid.UUID, Repository, PullRequest, str], str]
+# (organization id, repository, pull request, GitHub's action, newest commit or None if the event
+# is older than what is stored) -> a note for the outcome, or ""
+PullRequestHook = Callable[[uuid.UUID, Repository, PullRequest, str, str | None], str]
 
 
 def valid_signature(secret: str, body: bytes, header: str | None) -> bool:
@@ -53,6 +54,24 @@ def _repository(
     )
 
 
+def _newer_pull_request(
+    db: Session, repo: Repository, item: dict[str, Any]
+) -> PullRequest | None:
+    """The stored pull request, if it is newer than this event. GitHub doesn't promise to deliver
+    events in order, and a late one must not put old data back."""
+    pr = db.scalar(
+        select(PullRequest).where(
+            PullRequest.repo_id == repo.id, PullRequest.number == int(item["number"])
+        )
+    )
+    if pr is None or pr.gh_updated_at is None:
+        return None
+    stored, sent = pr.gh_updated_at, sync.ts(item.get("updated_at"))
+    if stored.tzinfo is None:
+        stored = stored.replace(tzinfo=UTC)  # SQLite returns naive datetimes
+    return pr if sent is not None and sent < stored else None
+
+
 def process_event(
     db: Session,
     event: str,
@@ -61,8 +80,8 @@ def process_event(
     on_pull_request: PullRequestHook | None = None,
 ) -> str:
     """Returns a short outcome label. Unknown installations/repos are ignored, not errors.
-    `on_pull_request(org_id, repo, pr, action)` runs after a pull request event is recorded and
-    may add a note to the outcome (automatic reviews, app.services.review.auto)."""
+    `on_pull_request` runs after a pull request event is recorded and may add a note to the
+    outcome (automatic reviews, app.services.review.auto)."""
     if event == "ping":
         return "pong"
 
@@ -113,11 +132,23 @@ def process_event(
         return "ignored: not the default branch"
 
     if event == "pull_request" and isinstance(payload.get("pull_request"), dict):
-        prs = sync.upsert_pull_requests(db, repo.id, [payload["pull_request"]])
+        item = payload["pull_request"]
+        # GitHub sends several events at once for a new pull request: take them one at a time, or
+        # two would both insert it and the second would fail.
+        db.execute(
+            select(Repository.id).where(Repository.id == repo.id).with_for_update(key_share=True)
+        )
+        pr = _newer_pull_request(db, repo, item)
+        head_sha = None
+        if pr is None:
+            [pr] = sync.upsert_pull_requests(db, repo.id, [item])
+            head = item.get("head")
+            sha = head.get("sha") if isinstance(head, dict) else None
+            head_sha = sha if isinstance(sha, str) else None
         outcome = "pull request recorded"
-        if on_pull_request is not None and prs:
+        if on_pull_request is not None:
             db.flush()  # a new pull request needs its id before a review can point at it
-            note = on_pull_request(installation.org_id, repo, prs[0], str(action or ""))
+            note = on_pull_request(installation.org_id, repo, pr, str(action or ""), head_sha)
             if note:
                 outcome += f"; {note}"
         return outcome

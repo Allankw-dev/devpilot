@@ -97,6 +97,11 @@ When it is on, GitHub's `pull_request` webhook starts a review when a pull reque
   and a new one starts. A review still waiting in the queue is left alone, because it reads the latest
   code when it starts. Code whose latest review finished is not reviewed again: closing and reopening
   a pull request, or marking a reviewed draft ready, uses no AI request unless there are new commits.
+  The commit decides this, not GitHub's "last updated" time, so the commit being reviewed is saved as
+  soon as a review starts.
+- **Events can arrive together or out of order.** Events for one repository's pull requests are taken one at
+  a time, a late event never puts older data back, and a person clicking **Review** at the same moment as
+  an event gets one review, not two.
 - **On a public repository anyone can open a pull request**, so strangers can use up the workspace's
   daily AI requests. The daily cap is the limit; leave this off for public repositories if that matters.
 - It needs the AI provider set up (`docs/AI.md`). Without it the event is recorded and no review starts.

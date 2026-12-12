@@ -48,10 +48,8 @@ def _apply(
             return "duplicate", [], []
 
         def on_pull_request(
-            org_id: uuid.UUID, repo: Repository, pr: PullRequest, action: str
+            org_id: uuid.UUID, repo: Repository, pr: PullRequest, action: str, head_sha: str | None
         ) -> str:
-            head = payload["pull_request"].get("head")
-            sha = head.get("sha") if isinstance(head, dict) else None
             note, reserved = auto_review.consider(
                 db,
                 settings,
@@ -59,7 +57,7 @@ def _apply(
                 repo=repo,
                 pr=pr,
                 action=action,
-                head_sha=sha if isinstance(sha, str) else None,
+                head_sha=head_sha,
             )
             if reserved is not None:
                 reviews.append(reserved)

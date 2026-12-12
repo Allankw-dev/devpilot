@@ -3,6 +3,46 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Automatic pull request reviews (2026-12-12)
+
+The first automation from the brief ("review every new pull request"), and the biggest gap against paid
+review tools. An admin switches it on per repository; GitHub's `pull_request` webhook then starts the
+same read-only review a person would. Nothing is posted to GitHub.
+
+- **API**: `repositories.auto_review` and `pull_request_reviews.automatic` (migration 0017);
+  `PUT /orgs/{org}/repos/{repo}/auto-review`, admins only, audited; `app/services/review/auto.py`
+  decides, and the review is reserved in the webhook's own transaction and queued after it commits.
+- **Web**: a switch on the repository overview, "automatic" in the review list and review page, and audit
+  log entries that name the product, not a person.
+- **Limits**: each review takes one of the workspace's daily AI requests. A refused one changes nothing: a
+  running review is not cancelled for a review that can't start.
+
+Found by a code review of the finished change, each now with a test that failed before the fix:
+
+- Closing and reopening a pull request, or marking a reviewed draft ready, reviewed the same code again.
+  The commit now decides, not GitHub's `updated_at`; it is saved when a review starts.
+- A push in the same second as the last one, or while the pull request was closed or a draft, could go
+  unreviewed.
+- A late event could put old data back and repeat a review.
+- Two events at once for a new pull request: the second failed on the unique index and was lost.
+- A click and an event at the same moment started two reviews.
+
+Checks:
+
+- API on SQLite, full suite: 1661 passed, 72 skipped, 0 failed. ruff and mypy clean.
+- API on PostgreSQL 16: the 5 affected test files, 127 passed, including two that hold real simultaneous
+  transactions. The full PostgreSQL suite had not finished when this was written.
+- Migration 0017 on PostgreSQL 16: up, `alembic check`, down and up again.
+- Web: 419 passed in 51 files; lint, typecheck and production build clean.
+- 19 safeguards broken on purpose: 18 caught at once. Removing the early save of the commit went unnoticed,
+  so a test was added that fails without it.
+- The feature itself was merged first (PR #63), with one API test broken by a changed function signature
+  (`test_job_isolation.py`); repaired here.
+
+Still open: not tried with a real GitHub webhook or a real model. If the API process dies in the moment
+between saving a review and queueing it, that review shows as queued for 30 minutes before another can
+start (the same was already true of reviews started by hand).
+
 ## Deploying to Render (2026-12-11)
 
 Step 4 toward charging for DevPilot: putting it on the internet. Render was chosen for HTTPS,

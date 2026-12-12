@@ -21,7 +21,13 @@ from app.db.models import PullRequest, PullRequestReview, Repository
 from app.services.audit import record_audit
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily
-from app.services.review.pipeline import is_active, is_current, latest_review, request_review
+from app.services.review.pipeline import (
+    is_active,
+    is_current,
+    latest_review,
+    lock_pull_request,
+    request_review,
+)
 
 # GitHub pull_request actions that mean "there is new code to review".
 TRIGGERS = frozenset({"opened", "reopened", "ready_for_review", "synchronize"})
@@ -46,9 +52,9 @@ def consider(
     head_sha: str | None = None,
 ) -> tuple[str, Reserved | None]:
     """Decide whether this event starts a review. `head_sha` is the pull request's newest commit
-    according to the event. Returns a short outcome for the delivery log
-    and, when a review was reserved, what to queue after commit. Never raises for a refusal: the
-    event itself is still recorded."""
+    according to the event, or None when the event doesn't say (or is an old one arriving late).
+    Returns a short outcome for the delivery log and, when a review was reserved, what to queue
+    after commit. Never raises for a refusal: the event itself is still recorded."""
     if action not in TRIGGERS or not repo.auto_review:
         return "", None  # the usual case: nothing to add to the delivery's outcome
     if pr.state != "open" or pr.draft:
@@ -58,24 +64,27 @@ def consider(
 
     # Decide first, without changing anything: a refused AI slot must leave no trace.
     now = datetime.now(UTC)
+    lock_pull_request(db, pr)
     latest = latest_review(db, pr)
     replace = False
+    # The commit decides. GitHub's updated_at also moves when nothing but a label changed, and has
+    # one-second steps; it is only the fallback for when a commit isn't known.
+    same_code = latest is not None and (
+        latest.head_sha == head_sha if head_sha and latest.head_sha else is_current(latest, pr)
+    )
     if latest is not None and is_active(latest, now):
         if latest.status == "queued":
             if not is_current(latest, pr):
                 # Not started yet, so it will read the latest code anyway.
                 latest.pr_updated_at = pr.gh_updated_at
             return "automatic review already waiting", None
-        if action != "synchronize" or is_current(latest, pr):
+        if same_code:
+            latest.pr_updated_at = pr.gh_updated_at  # so it isn't shown as out of date
             return "automatic review not needed (active)", None
         replace = True  # running on code that is no longer the pull request's
-    elif latest is not None and latest.status == "ready":
-        if head_sha and latest.head_sha == head_sha:
-            # Reopening or marking ready changes GitHub's updated_at, not the code.
-            latest.pr_updated_at = pr.gh_updated_at
-            return "automatic review not needed (cached)", None
-        if is_current(latest, pr):
-            return "automatic review not needed (cached)", None
+    elif latest is not None and latest.status == "ready" and same_code:
+        latest.pr_updated_at = pr.gh_updated_at
+        return "automatic review not needed (cached)", None
 
     try:
         enforce_org_daily(db, settings, org_id)
@@ -86,11 +95,11 @@ def consider(
     if replace and latest is not None:
         outcome = cancel_job(db, PullRequestReview, PullRequestReview.id, latest.id)
         replaced = outcome == "cancelled"
-        db.expire(latest)  # the cancel was a bulk UPDATE; read its new status again
     request = request_review(
         db,
         pr,
         None,
+        force=True,  # decided above, by commit
         automatic=True,
         commit=False,  # it commits with the webhook delivery
         audit=lambda: record_audit(

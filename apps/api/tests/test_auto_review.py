@@ -3,6 +3,7 @@ repository; GitHub's pull request events then reserve a review in the webhook's 
 
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -14,11 +15,14 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
-from app.db.models import PullRequestReview, WebhookDelivery
+from app.db.models import PullRequest, PullRequestReview, WebhookDelivery
 from app.jobs import tasks
 from app.main import app
 from app.services.github.client import GitHubClient
-from tests.conftest import Person, World
+from app.services.github.webhooks import process_event
+from app.services.llm.errors import LLMAuthError
+from app.services.review.pipeline import request_review
+from tests.conftest import ON_POSTGRES, Person, World
 from tests.github_helpers import INSTALLATION_ID, FakeGitHub, make_pr, post_hook
 from tests.member_helpers import join
 from tests.review_helpers import ReviewEnv, finding, make_review_env, review_json
@@ -27,6 +31,7 @@ from tests.test_audit_log import entries as audit_entries
 API = "/api/v1"
 PersonFactory = Callable[[str], Person]
 REPO_PAYLOAD = {"id": 101, "full_name": "octo-org/api"}
+OTHER = "d" * 40
 SAME = "c" * 40  # the head commit the fake GitHub reports, so the one a review records
 LATER = "2026-11-03T00:00:00Z"  # make_pr says the pull request was last updated 2026-11-02
 
@@ -231,23 +236,122 @@ def test_reopening_with_different_code_is_reviewed(env: ReviewEnv) -> None:
     switch(env, True)
     env.script(review_json(), review_json())
     hook(env, "opened", sha=SAME)
-    assert hook(env, "reopened", updated=LATER, sha="d" * 40).endswith("automatic review queued")
+    assert hook(env, "reopened", updated=LATER, sha=OTHER).endswith("automatic review queued")
     assert len(reviews(env)) == 2
 
 
-@pytest.mark.parametrize("action", ["reopened", "ready_for_review"])
-def test_only_new_commits_replace_a_running_review(env: ReviewEnv, action: str) -> None:
-    switch(env, True)
-    running = env.request().review
-    with env.factory() as db:
+def set_running(e: ReviewEnv, review_id: uuid.UUID, head_sha: str | None) -> None:
+    with e.factory() as db:
+        now = datetime.now(UTC)
         db.execute(
             update(PullRequestReview)
-            .where(PullRequestReview.id == running.id)
-            .values(status="running", started_at=datetime.now(UTC), heartbeat_at=datetime.now(UTC))
+            .where(PullRequestReview.id == review_id)
+            .values(status="running", started_at=now, heartbeat_at=now, head_sha=head_sha)
         )
         db.commit()
-    assert hook(env, action, updated=LATER).endswith("not needed (active)")
-    assert [r.status for r in reviews(env)] == ["running"]
+
+
+@pytest.mark.parametrize("action", ["synchronize", "reopened", "ready_for_review"])
+def test_a_review_running_on_the_newest_commit_is_left_alone(env: ReviewEnv, action: str) -> None:
+    switch(env, True)
+    set_running(env, env.request().review.id, SAME)
+    assert hook(env, action, updated=LATER, sha=SAME).endswith("not needed (active)")
+    [only] = reviews(env)
+    assert only.status == "running" and only.pr_updated_at is not None
+    later = datetime(2026, 11, 3, tzinfo=UTC)
+    assert only.pr_updated_at.replace(tzinfo=UTC) == later  # so it isn't shown as out of date
+
+
+@pytest.mark.parametrize("action", ["synchronize", "reopened", "ready_for_review"])
+def test_a_review_running_on_an_older_commit_is_replaced(env: ReviewEnv, action: str) -> None:
+    """Commits can also arrive while a pull request is closed or a draft, where they are skipped."""
+    switch(env, True)
+    set_running(env, env.request().review.id, SAME)
+    env.script(review_json())
+    assert hook(env, action, updated=LATER, sha=OTHER).endswith("automatic review queued")
+    assert sorted(r.status for r in reviews(env)) == ["cancelled", "ready"]
+
+
+def test_a_push_in_the_same_second_is_still_reviewed(env: ReviewEnv) -> None:
+    """GitHub's updated_at has one-second steps, so the commit decides, not the time."""
+    switch(env, True)
+    env.script(review_json(), review_json())
+    hook(env, "opened", sha=SAME)
+    assert hook(env, "synchronize", sha=OTHER).endswith("automatic review queued")
+    assert len(reviews(env)) == 2
+
+
+def test_the_commit_is_saved_before_the_model_is_called(env: ReviewEnv) -> None:
+    """So an event that arrives during the model call can tell which code is being reviewed."""
+    env.script(LLMAuthError("no"))
+    assert env.run() == "failed"
+    assert env.review().head_sha == SAME
+
+
+def test_the_commit_is_saved_before_the_changed_files_are_read(env: ReviewEnv) -> None:
+    """Reading a large pull request's files takes several GitHub requests."""
+    env.fake.fail["/pulls/1/files"] = (404, {})
+    assert env.run() == "failed"
+    assert env.review().head_sha == SAME
+
+
+# ---------- events out of order or at the same time ----------
+
+
+def test_a_late_event_neither_rewinds_the_pull_request_nor_repeats_the_review(env: ReviewEnv) -> None:
+    switch(env, True)
+    env.script(review_json(), review_json())
+    hook(env, "synchronize", updated=LATER, sha=SAME, title="Newest title")
+    assert hook(env, "synchronize", sha=OTHER, title="Older title").endswith("not needed (cached)")
+    assert len(reviews(env)) == 1
+    with env.factory() as db:
+        pr = db.get(PullRequest, env.prs[1])
+        assert pr is not None and pr.title == "Newest title"
+
+
+def test_an_opened_event_that_arrives_late_still_starts_the_review(env: ReviewEnv) -> None:
+    switch(env, True)
+    hook(env, "labeled", updated=LATER)
+    env.script(review_json())
+    assert hook(env, "opened", sha=SAME).endswith("automatic review queued")
+
+
+@pytest.mark.skipif(not ON_POSTGRES, reason="needs real concurrent connections (PostgreSQL)")
+def test_two_events_for_a_new_pull_request_at_once_are_both_recorded(env: ReviewEnv) -> None:
+    payload = {
+        "installation": {"id": INSTALLATION_ID},
+        "repository": REPO_PAYLOAD,
+        "pull_request": make_pr(77),
+    }
+
+    def second() -> str:
+        with env.factory() as db:
+            outcome = process_event(db, "pull_request", {**payload, "action": "opened"}, print)
+            db.commit()
+            return outcome
+
+    with env.factory() as first, ThreadPoolExecutor(max_workers=1) as pool:
+        process_event(first, "pull_request", {**payload, "action": "labeled"}, print)
+        first.flush()
+        waiting = pool.submit(second)
+        with pytest.raises(TimeoutError):
+            waiting.result(timeout=1)
+        first.commit()
+        assert waiting.result(timeout=10) == "pull request recorded"
+
+
+@pytest.mark.skipif(not ON_POSTGRES, reason="needs real concurrent connections (PostgreSQL)")
+def test_a_click_and_an_event_at_once_start_one_review(env: ReviewEnv) -> None:
+    with env.factory() as event, ThreadPoolExecutor(max_workers=1) as pool:
+        pr = event.get(PullRequest, env.prs[1])
+        assert pr is not None
+        assert request_review(event, pr, None, automatic=True, commit=False).outcome == "created"
+        click = pool.submit(lambda: env.request().outcome)
+        with pytest.raises(TimeoutError):
+            click.result(timeout=1)
+        event.commit()
+        assert click.result(timeout=10) == "active"
+    assert len(reviews(env)) == 1
 
 
 def test_new_commits_replace_a_review_still_running_on_the_old_ones(env: ReviewEnv) -> None:

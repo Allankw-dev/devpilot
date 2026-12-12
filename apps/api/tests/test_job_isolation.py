@@ -23,6 +23,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.v1 import webhooks as webhook_routes
+from app.core.config import get_settings
 from app.db.models import (
     CiAnalysis,
     Conversation,
@@ -335,7 +336,7 @@ def test_a_webhook_still_works_out_the_organization_itself(
         return "ignored"
 
     monkeypatch.setattr(webhook_routes, "process_event", process_event)
-    outcome, _ = webhook_routes._apply(
-        session_factory, str(uuid.uuid4()), "ping", {}, timedelta(days=1)
+    outcome, _, _ = webhook_routes._apply(
+        session_factory, get_settings(), str(uuid.uuid4()), "ping", {}, timedelta(days=1)
     )
     assert outcome == "ignored" and seen["system"] is True
