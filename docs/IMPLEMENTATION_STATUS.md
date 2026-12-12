@@ -119,7 +119,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       from stored imports (Python, JavaScript, TypeScript); seen in Edge with made-up data, not yet with a real
       pull request
 - [ ] Ruff and Semgrep findings feeding the review
-- [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
+- [x] Posting the merge brief to GitHub as one comment, off until an admin allows it, confirmed by a person each
+      time (`docs/REVIEWS.md`, migration 0018). Not yet tried against the real GitHub
+- [ ] Publishing review findings as comments on their lines
 
 ## Brief phase 5: AI test generation: started (drafts only)
 

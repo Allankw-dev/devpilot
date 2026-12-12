@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Post the merge brief to GitHub** (`docs/REVIEWS.md`): a member can put a pull request's brief on GitHub as one
+  comment, after reading the exact text and confirming it. Off until an admin allows it for the repository, and
+  the first thing DevPilot can write to GitHub: the app then needs **Pull requests: Read and write**
+  (`docs/GITHUB.md`). Everyday GitHub tokens are now reduced to reading. New setting
+  `BRIEF_COMMENT_RATE_LIMIT_PER_MINUTE`. Needs migration 0018.
+
 - **Merge brief** (`docs/REVIEWS.md`): the first thing on a pull request's page is now which files to look at
   first and why, from the review's findings and the impact below, by fixed rules anyone can check. No AI
   request, and never a verdict that a change is safe.
@@ -164,6 +170,8 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **Reviews marked out of date too easily**: a comment or a label on a pull request made its review look old, and
+  reviewing again spent another AI request on the same code. The commit now decides when it is known.
 - **Review findings on a phone**: a long file path pushed the whole page sideways. It now wraps.
 - **A sync could delete repositories.** A sync reads at most 1,000 repositories from GitHub, and it
   deleted every stored repository it hadn't seen, along with its index, reviews and CI data. So an

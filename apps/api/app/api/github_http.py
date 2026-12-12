@@ -2,7 +2,14 @@
 
 from fastapi import HTTPException, status
 
-from app.services.github.client import GitHubError, GitHubNotConfigured, GitHubRateLimited
+from app.services.github.client import (
+    GitHubError,
+    GitHubNotConfigured,
+    GitHubRateLimited,
+    GitHubUnconfirmed,
+    GitHubWriteNotAllowed,
+    GitHubWriteRefused,
+)
 
 
 def github_http_error(exc: GitHubError, gone: str) -> HTTPException:
@@ -12,6 +19,24 @@ def github_http_error(exc: GitHubError, gone: str) -> HTTPException:
     if isinstance(exc, GitHubRateLimited):
         return HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "GitHub is rate limiting us. Try again later."
+        )
+    if isinstance(exc, GitHubWriteNotAllowed):
+        return HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The GitHub App may not comment here. It needs the permission Pull requests: write, "
+            "approved on GitHub by the account's owner (docs/GITHUB.md).",
+        )
+    if isinstance(exc, GitHubUnconfirmed):
+        return HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "GitHub didn't confirm the comment. Try again: if it did arrive, it will be updated "
+            "and won't be posted twice.",
+        )
+    if isinstance(exc, GitHubWriteRefused) and exc.status in (403, 422):
+        return HTTPException(
+            status.HTTP_409_CONFLICT,
+            "GitHub refused the comment. The pull request may be locked, or its repository "
+            "archived.",
         )
     if exc.status in (404, 410):
         return HTTPException(status.HTTP_404_NOT_FOUND, gone)

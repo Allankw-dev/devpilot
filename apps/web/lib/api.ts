@@ -134,6 +134,7 @@ export interface Repo {
   ci: CiState;
   index: RepoIndex;
   auto_review: boolean; // new and updated pull requests are reviewed without anyone asking
+  brief_comments: boolean; // members may post the merge brief to GitHub
 }
 
 export interface Overview {
@@ -448,12 +449,32 @@ export interface MergeBrief {
   findings: number;
   unplaced_findings: number; // about files the pull request no longer changes
   files: BriefFile[]; // in the order to read them
+  can_comment: boolean; // an admin allowed posting it, and the pull request is open
+  comment_url: string | null; // our comment on GitHub, if one was posted
+  commented_at: string | null;
+}
+
+/** Exactly what would be posted on GitHub. Asking for it posts nothing. */
+export interface BriefCommentPreview {
+  body: string; // Markdown
+  digest: string; // sent back to confirm this text and no other
+  public: boolean;
+  url: string | null; // the comment this would replace
 }
 
 export const reviewApi = {
   /** From the stored review and import statements: no AI request. */
   brief: (token: string, orgId: string, prId: string) =>
     authed<MergeBrief>(`/orgs/${orgId}/pull-requests/${prId}/brief`, token),
+  briefComment: (token: string, orgId: string, prId: string) =>
+    authed<BriefCommentPreview>(`/orgs/${orgId}/pull-requests/${prId}/brief/comment`, token),
+  /** Writes to GitHub. Only after a person read the text that `digest` stands for. */
+  postBrief: (token: string, orgId: string, prId: string, digest: string) =>
+    authed<{ url: string; updated: boolean; posted_at: string }>(
+      `/orgs/${orgId}/pull-requests/${prId}/brief/comment`,
+      token,
+      { method: "POST", body: JSON.stringify({ digest }) },
+    ),
   /** From stored import statements: no AI request. */
   impact: (token: string, orgId: string, prId: string) =>
     authed<PullRequestImpact>(`/orgs/${orgId}/pull-requests/${prId}/impact`, token),
@@ -687,6 +708,12 @@ export const repoApi = {
   /** Admins only. Reviews stay in DevPilot; nothing is posted to GitHub. */
   setAutoReview: (token: string, orgId: string, repoId: string, enabled: boolean) =>
     authed<{ repository_id: string; enabled: boolean }>(`/orgs/${orgId}/repos/${repoId}/auto-review`, token, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    }),
+  /** Admins only. Lets members post the merge brief; posts nothing by itself. */
+  setBriefComments: (token: string, orgId: string, repoId: string, enabled: boolean) =>
+    authed<{ repository_id: string; enabled: boolean }>(`/orgs/${orgId}/repos/${repoId}/brief-comments`, token, {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),

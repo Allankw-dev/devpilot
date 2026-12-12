@@ -22,7 +22,8 @@ const quiet = (path: string, over: Partial<BriefFile> = {}) =>
   file({ path, look_first: false, findings: 0, serious: 0, worst: null, total: 0, ...over });
 const data = (over: Partial<MergeBrief> = {}): MergeBrief => ({
   review_status: "ready", review_stale: false, reviewed_commit: "c1c2c3c4d5", index_status: "ready",
-  indexed_commit: "4f2a91c0aa", complete: true, findings: 1, unplaced_findings: 0, files: [file()], ...over,
+  indexed_commit: "4f2a91c0aa", complete: true, findings: 1, unplaced_findings: 0, files: [file()],
+  can_comment: false, comment_url: null, commented_at: null, ...over,
 });
 
 function show(d: MergeBrief) {

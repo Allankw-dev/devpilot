@@ -11,6 +11,7 @@ const issues = vi.fn();
 const startIndex = vi.fn();
 const pulls = vi.fn();
 const setAutoReview = vi.fn();
+const setBriefComments = vi.fn();
 let search = "";
 let role: "owner" | "admin" | "member" | "viewer" = "owner";
 
@@ -28,6 +29,7 @@ vi.mock("@/lib/api", async (orig) => {
     repoApi: {
       commits: (...a: unknown[]) => commits(...a),
       setAutoReview: (...a: unknown[]) => setAutoReview(...a),
+      setBriefComments: (...a: unknown[]) => setBriefComments(...a),
     },
     issueApi: { list: (...a: unknown[]) => issues(...a) },
     reviewApi: { ...actual.reviewApi, list: (...a: unknown[]) => pulls(...a) },
@@ -43,6 +45,7 @@ beforeEach(() => {
   pulls.mockReset().mockResolvedValue([]);
   startIndex.mockReset().mockResolvedValue({});
   setAutoReview.mockReset().mockResolvedValue({ repository_id: "repo-1", enabled: true });
+  setBriefComments.mockReset().mockResolvedValue({ repository_id: "repo-1", enabled: true });
 });
 
 describe("<RepoPage>", () => {
@@ -113,7 +116,8 @@ describe("<RepoPage>", () => {
     reposGet.mockResolvedValue([repo({ id: "repo-1", auto_review: true })]);
     const user = userEvent.setup();
     renderWithQuery(<RepoPage repoId="repo-1" />);
-    await user.click(await screen.findByRole("button", { name: "Turn off" }));
+    const card = await screen.findByRole("region", { name: "Automatic reviews" });
+    await user.click(within(card).getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(setAutoReview).toHaveBeenCalledWith("token", "org-1", "repo-1", false));
   });
 
@@ -127,12 +131,25 @@ describe("<RepoPage>", () => {
     expect(screen.queryByRole("button", { name: /Turn (on|off)/ })).not.toBeInTheDocument();
   });
 
+  it("lets an admin allow posting briefs, and says nothing is posted by itself", async () => {
+    role = "admin";
+    const user = userEvent.setup();
+    renderWithQuery(<RepoPage repoId="repo-1" />);
+    const card = await screen.findByRole("region", { name: "Posting briefs to GitHub" });
+    expect(within(card).getByText("Off")).toBeInTheDocument();
+    expect(within(card).getByText(/Nothing is posted by itself/)).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(setBriefComments).toHaveBeenCalledWith("token", "org-1", "repo-1", true));
+    expect(setAutoReview).not.toHaveBeenCalled();
+  });
+
   it("says why the switch didn't change", async () => {
     const { ApiError } = await import("@/lib/api");
     setAutoReview.mockRejectedValue(new ApiError("Only admins can change this setting.", 403));
     const user = userEvent.setup();
     renderWithQuery(<RepoPage repoId="repo-1" />);
-    await user.click(await screen.findByRole("button", { name: "Turn on" }));
+    const card = await screen.findByRole("region", { name: "Automatic reviews" });
+    await user.click(within(card).getByRole("button", { name: "Turn on" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Only admins can change this setting.");
   });
 

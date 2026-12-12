@@ -4,8 +4,9 @@ An AI review of a pull request: what it changes, how risky it is, and a list of 
 risks, performance problems, missing error handling). Each finding names a file, the lines, a severity, an
 explanation, a suggested fix and a confidence.
 
-**Nothing is posted to GitHub.** DevPilot's GitHub app is read-only, and a review needs a person to decide
-what to do with it. Use **Copy as Markdown** to paste a review into a GitHub comment yourself.
+**A review is never posted to GitHub.** It needs a person to decide what to do with it. Use **Copy as
+Markdown** to paste a review into a GitHub comment yourself. The one thing DevPilot can post is the merge
+brief, and only when a person confirms it (see "Posting the brief to GitHub" below).
 
 ## Try it
 
@@ -133,6 +134,38 @@ Everything else is under "Also changed", or "Reach unknown" when the file isn't 
 The brief is never a verdict: when nothing stands out it says that this isn't a sign the change is safe. It
 also says when there is no finished review, when the pull request changed after the review, and which commits
 the review and the import map describe. Each look is one read of the file list on GitHub; nothing is stored.
+
+A review counts as out of date when the pull request has a new commit. A new comment or label alone, which also
+changes GitHub's "updated" time, doesn't make it so, as long as both commits are known.
+
+## Posting the brief to GitHub
+
+The only thing DevPilot writes to GitHub: the merge brief, as one comment on the pull request.
+
+1. **The app's permission.** The GitHub App needs **Pull requests: Read and write** (`docs/GITHUB.md`).
+2. **An admin allows it** for the repository, under **Posting briefs to GitHub** on its Overview tab. Off by
+   default (`PUT /api/v1/orgs/{org}/repos/{repo}/brief-comments`).
+3. **A person posts it, every time.** A member clicks **Post to GitHub** on an open pull request, reads the exact
+   comment, and confirms. Automatic reviews never post.
+
+What holds it to that:
+
+- **The confirmed text is the posted text.** `GET .../brief/comment` returns the comment and its digest; `POST
+  .../brief/comment` takes only the digest, works the brief out again, and posts nothing if it changed.
+- **No model text and no code** is in it: only fixed sentences, counts, severities, commit ids and file names.
+  File names come from the repository, so they are written as inert code text: one can't mention people, add
+  headings or HTML.
+- **One comment per pull request.** Posting again updates it. If GitHub's answer was lost, the next try finds the
+  comment by a hidden marker, trusted only on a comment GitHub says this app wrote. Adding a comment is never
+  retried by itself. If someone deletes it on GitHub, posting again adds a new one.
+- **The smallest token.** Each post uses a fresh token for that one repository that can only write to pull
+  requests. Everything else uses a token reduced to reading, even after the app is given the write permission.
+- **Audited** as `brief.posted`, in the same transaction as the saved comment id, and limited per person
+  (`BRIEF_COMMENT_RATE_LIMIT_PER_MINUTE`, 5).
+
+**Anyone who can read the repository can read the comment.** On a public repository that is everyone, and the
+comment says which files have serious findings. The confirmation step says so. Turning the setting off stops new
+posts; comments already on GitHub stay there.
 
 ## Impact
 

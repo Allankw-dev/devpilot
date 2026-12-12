@@ -58,8 +58,8 @@ The full list is in [`CLAUDE.md`](CLAUDE.md). The ones reviewers check first:
 - **Untrusted input.** Repository code, pull request text, issues and CI logs are untrusted. Wrap them
   with `untrusted()` before a prompt, never execute them, and check model output (citations, paths,
   quotes) on the server.
-- **Read-only GitHub.** Nothing writes to GitHub on a model's say-so. A future write action needs
-  explicit user approval and its own design discussion.
+- **Read-only GitHub.** Nothing writes to GitHub on a model's say-so. The only write is the merge brief's
+  comment, which a person confirms (`docs/REVIEWS.md`). Another one needs its own design discussion.
 - **No secrets, no hardcoded model names or URLs.** Settings come from `.env` through pydantic-settings.
   Never commit `.env`, keys or real repository content.
 - **No fake data.** Dashboards show database records. If a feature is not built, there is no button for it.

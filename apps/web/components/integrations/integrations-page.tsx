@@ -44,11 +44,12 @@ export function IntegrationsPage() {
       <Card className="px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Permissions DevPilot asks GitHub for</h2>
-          <Badge tone="success">read-only</Badge>
+          <Badge tone="success">read-only by default</Badge>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          Repository metadata, contents, pull requests, issues, and Actions (workflow runs and logs). DevPilot never
-          writes to GitHub. Details are in <code className="font-mono">docs/GITHUB.md</code>.
+          Repository metadata, contents, pull requests, issues, and Actions (workflow runs and logs). DevPilot only
+          reads them. Posting a merge brief is the one exception: it also needs <em>Pull requests: write</em>, an admin
+          has to allow it for the repository, and a person confirms each comment. Details are in <code className="font-mono">docs/GITHUB.md</code>.
         </p>
       </Card>
 

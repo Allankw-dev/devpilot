@@ -3,7 +3,7 @@
 An AI explanation of why a GitHub Actions run failed: what broke, the most likely cause, what to
 try next, and the exact log lines it is based on.
 
-**Nothing is posted to GitHub and nothing is re-run.** DevPilot's GitHub app is read-only. Use
+**Nothing is posted to GitHub and nothing is re-run.** Use
 **Copy as Markdown** to paste an analysis into an issue or a chat yourself.
 
 ## Try it

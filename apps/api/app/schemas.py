@@ -299,6 +299,7 @@ class RepoOut(BaseModel):
     ci: str  # passing | failing | running | other | none
     index: IndexOut
     auto_review: bool  # new and updated pull requests are reviewed without anyone asking
+    brief_comments: bool  # members may post the merge brief to GitHub
 
 
 class CommitOut(BaseModel):
@@ -806,6 +807,37 @@ class MergeBriefOut(BaseModel):
     findings: int  # open findings of a finished review
     unplaced_findings: int  # of those, about files the pull request no longer changes
     files: list[BriefFileOut]  # in the order to read them
+    can_comment: bool  # an admin allowed posting it, and the pull request is open
+    comment_url: str | None  # our comment on GitHub, if one was posted
+    commented_at: datetime | None
+
+
+class BriefCommentPreview(BaseModel):
+    """Exactly what would be posted on GitHub. Asking for it posts nothing."""
+
+    body: str  # Markdown
+    digest: str  # sent back to confirm this text and no other
+    public: bool  # anyone on the internet could read the comment
+    url: str | None  # the comment this would replace
+
+
+class BriefCommentPost(BaseModel):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class BriefCommentOut(BaseModel):
+    url: str
+    updated: bool  # False when a new comment was added
+    posted_at: datetime
+
+
+class BriefCommentsSet(BaseModel):
+    enabled: bool
+
+
+class BriefCommentsOut(BaseModel):
+    repository_id: uuid.UUID
+    enabled: bool
 
 
 class AutoReviewSet(BaseModel):

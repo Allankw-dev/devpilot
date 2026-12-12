@@ -126,6 +126,7 @@ export function ReviewPage({ prId }: { prId: string }) {
       <MergeBriefCard
         orgId={orgId}
         prId={prId}
+        canPost={canReview}
         version={row.review ? `${row.review.id}:${row.review.status}:${row.review.open_findings}` : "none"}
       />
       <Card>

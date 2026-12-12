@@ -37,7 +37,8 @@ already groups code by feature and every import and test depends on it.
 
 - Every row an organization owns is reached through its GitHub installation, and every route
   checks membership first. Cross-organization access returns 404.
-- GitHub is **read-only**. No feature writes to GitHub.
+- GitHub is **read-only**, with one exception: a person can post a pull request's merge brief as a comment, on a
+  repository whose admin allowed it (`docs/REVIEWS.md`). No other code writes to GitHub.
 - All AI calls go through `LLMProvider`; model names come from settings, never code.
 - Repository content, logs and issue text are **untrusted**: wrapped as data before a prompt, and
   model output is validated (citations, file paths, quoted log lines) before it is stored.

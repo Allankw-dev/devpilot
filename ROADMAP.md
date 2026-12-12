@@ -7,7 +7,7 @@ This is the plan, not a promise. Order can change. What exists today, with test 
 
 Working today: repository indexing and code search, asking questions about code with checked
 citations, AI pull request reviews, AI analysis of failed CI runs, usage and analytics pages, teams
-and roles. GitHub access is read-only.
+and roles. GitHub access is read-only, except for merge briefs a person posts.
 
 ## Now: project foundations
 

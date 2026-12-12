@@ -1,6 +1,7 @@
 # GitHub setup
 
-DevPilot reads your repositories through a **GitHub App** with read-only permissions.
+DevPilot reads your repositories through a **GitHub App** with read-only permissions. Posting merge briefs, off
+by default, is the one feature that needs more (see "Let DevPilot post merge briefs").
 You register the app once on your own GitHub account. Tokens and the private key stay on
 the server and never reach the browser. Menu names may differ slightly on GitHub.
 
@@ -65,7 +66,8 @@ Anyone who knows a smee URL can read what passes through it, so use it for devel
    fill in within a minute.
 
 ## What it does and doesn't do
-- Read-only: DevPilot can't push, merge, comment or edit anything.
+- With the permissions above it can only read. It never pushes, merges, re-runs or edits code, with any
+  permissions.
 - Stores titles, states, authors, dates, commit headlines and CI results. It does **not** store
   issue or PR bodies or file contents. AI features and the file viewer fetch what they need at the time
   (`docs/FILES.md`).
@@ -82,7 +84,21 @@ Anyone who knows a smee URL can read what passes through it, so use it for devel
 - Any admin of an organization can connect GitHub. Everyone in the organization can see the
   synced repositories, including private ones.
 
+## Let DevPilot post merge briefs (optional)
+What it posts, and who decides, is in [`REVIEWS.md`](REVIEWS.md).
+1. On GitHub: Settings, Developer settings, GitHub Apps, your app, **Permissions & events**, **Repository
+   permissions**. Change **Pull requests** to **Read and write** and save.
+2. GitHub asks the owner of each account that installed the app to approve the change. Until they do, everything
+   else keeps working and posting says the permission is missing.
+3. In DevPilot, an admin opens the repository and turns on **Posting briefs to GitHub**.
+
+GitHub's write permission for pull requests covers more than comments. DevPilot's code has exactly two write calls,
+to add and to update this comment, and its everyday tokens are reduced to reading.
+
+To take it back, set **Pull requests** to **Read-only** again.
+
 ## Troubleshooting
+- **"The GitHub App may not comment here":** the permission above is missing, or not approved yet.
 - **"Missing: GITHUB_..." on the Integrations page:** that variable is empty or the API wasn't restarted.
 - **GitHub says the callback URL doesn't match:** it must be exactly
   `http://localhost:3001/github/callback`.
