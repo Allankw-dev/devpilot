@@ -87,6 +87,7 @@ def request_review(
     `audit` runs only for "created", inside the same transaction as the reservation. With
     `commit=False` the caller commits (an automatic review commits with its webhook delivery)."""
     now = datetime.now(UTC)
+    lock_pull_request(db, pr)
     latest = latest_review(db, pr)
     if latest is not None:
         if is_active(latest, now):
@@ -116,12 +117,21 @@ def request_review(
     return ReviewRequest("created", review)
 
 
+def lock_pull_request(db: Session, pr: PullRequest) -> None:
+    """Held until the caller's transaction ends, so a click and a GitHub event arriving together
+    can't both find no review and start one each. (SQLite ignores it: one writer at a time.)"""
+    db.execute(
+        select(PullRequest.id).where(PullRequest.id == pr.id).with_for_update(key_share=True)
+    )
+
+
 def latest_review(db: Session, pr: PullRequest) -> PullRequestReview | None:
     return db.scalars(
         select(PullRequestReview)
         .where(PullRequestReview.pr_id == pr.id)
         .order_by(PullRequestReview.queued_at.desc())
         .limit(1)
+        .execution_options(populate_existing=True)  # as it is now, not as this session saw it
     ).first()
 
 
@@ -162,7 +172,7 @@ def claim_review(db: Session, review_id: uuid.UUID, run_id: uuid.UUID) -> bool:
                     & (PullRequestReview.heartbeat_at < now - STALE_RUNNING),
                 ),
             )
-            .values(status="running", started_at=now, heartbeat_at=now, error=None)
+            .values(status="running", started_at=now, heartbeat_at=now, error=None, head_sha=None)
             .execution_options(synchronize_session=False)
         ),
     )
@@ -305,6 +315,9 @@ def _review(
     details = github.installation_get(iid, f"/repos/{repo.full_name}/pulls/{pr.number}")
     head = details.get("head") or {}
     head_sha = str(head.get("sha") or "")
+    # Saved before the slow part, so a GitHub event can tell which code is being reviewed.
+    review.head_sha = head_sha if _SHA.match(head_sha) else None
+    db.commit()
     files, complete = github.installation_paginate(
         iid, f"/repos/{repo.full_name}/pulls/{pr.number}/files", max_pages=MAX_FILE_PAGES
     )
@@ -352,7 +365,6 @@ def _review(
         for f in result.findings
     )
     review.status = "ready"
-    review.head_sha = head_sha if _SHA.match(head_sha) else None
     review.model = result.model or None
     review.summary = result.summary
     review.risk = result.risk
