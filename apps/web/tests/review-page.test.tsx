@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import { ORG, pull, renderWithQuery } from "./helpers";
 
 const getPull = vi.fn();
+const getBrief = vi.fn();
 const start = vi.fn();
 let role: "owner" | "viewer" = "owner";
 
@@ -22,7 +23,12 @@ vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
   return {
     ...actual,
-    reviewApi: { ...actual.reviewApi, pull: (...a: unknown[]) => getPull(...a), start: (...a: unknown[]) => start(...a) },
+    reviewApi: {
+      ...actual.reviewApi,
+      pull: (...a: unknown[]) => getPull(...a),
+      start: (...a: unknown[]) => start(...a),
+      brief: (...a: unknown[]) => getBrief(...a),
+    },
   };
 });
 
@@ -35,9 +41,22 @@ beforeEach(() => {
   role = "owner";
   getPull.mockReset();
   start.mockReset().mockResolvedValue({});
+  getBrief.mockReset().mockResolvedValue({
+    review_status: "none", review_stale: false, reviewed_commit: null, index_status: "none", indexed_commit: null,
+    complete: true, findings: 0, unplaced_findings: 0, files: [],
+  });
 });
 
 describe("<ReviewPage>", () => {
+  it("puts the merge brief before the AI review", async () => {
+    getPull.mockResolvedValue(pull({ review: brief() }));
+    renderWithQuery(<ReviewPage prId="pr-1" />);
+    const first = await screen.findByRole("heading", { name: "Merge brief" });
+    const review = screen.getByRole("heading", { name: "AI review" });
+    expect(first.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(getBrief).toHaveBeenCalledWith("token", "org-1", "pr-1");
+  });
+
   it("shows the pull request, links to GitHub, and the findings panel", async () => {
     getPull.mockResolvedValue(pull({ review: brief() }));
     renderWithQuery(<ReviewPage prId="pr-1" />);

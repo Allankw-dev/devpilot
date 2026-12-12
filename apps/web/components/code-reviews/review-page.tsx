@@ -5,6 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { ChangedFiles } from "@/components/code-reviews/changed-files";
+import { Impact } from "@/components/code-reviews/impact";
+import { MergeBriefCard } from "@/components/code-reviews/merge-brief";
 import { reviewActionLabel } from "@/components/code-reviews/review-list";
 import { PageHeader } from "@/components/page-header";
 import { cancelErrorMessage } from "@/lib/cancel";
@@ -120,6 +122,12 @@ export function ReviewPage({ prId }: { prId: string }) {
         <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the review."}</ErrorState>
       )}
       {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
+      {/* Read again when the review moves on or a finding is dismissed. */}
+      <MergeBriefCard
+        orgId={orgId}
+        prId={prId}
+        version={row.review ? `${row.review.id}:${row.review.status}:${row.review.open_findings}` : "none"}
+      />
       <Card>
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">AI review</h2>
@@ -134,6 +142,7 @@ export function ReviewPage({ prId }: { prId: string }) {
           </p>
         )}
       </Card>
+      <Impact orgId={orgId} prId={prId} />
       <ChangedFiles
         orgId={orgId}
         prId={prId}

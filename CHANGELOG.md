@@ -9,6 +9,14 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Merge brief** (`docs/REVIEWS.md`): the first thing on a pull request's page is now which files to look at
+  first and why, from the review's findings and the impact below, by fixed rules anyone can check. No AI
+  request, and never a verdict that a change is safe.
+
+- **Impact of a pull request** (`docs/REVIEWS.md`): **Show impact** lists the files that depend on each
+  changed file and the changed files no test reaches, from the import statements already stored while
+  indexing. No AI request, nothing stored. What can't be checked is shown as unknown, never as zero.
+
 - **Automatic pull request reviews** (`docs/REVIEWS.md`): an admin can turn them on for a repository,
   off by default. Opening, reopening or marking a pull request ready starts a review, and so do new
   commits, which replace a review still running on the old ones. Drafts are skipped, and code that has
@@ -156,6 +164,7 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **Review findings on a phone**: a long file path pushed the whole page sideways. It now wraps.
 - **A sync could delete repositories.** A sync reads at most 1,000 repositories from GitHub, and it
   deleted every stored repository it hadn't seen, along with its index, reviews and CI data. So an
   installation with more than 1,000 lost the rest on every sync. Repositories are now removed only

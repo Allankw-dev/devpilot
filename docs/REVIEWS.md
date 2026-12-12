@@ -116,6 +116,38 @@ The review is reserved in the same database transaction that records the webhook
 queued only after it commits, so a redelivered webhook never starts a second one. If the job queue
 is down at that moment the reserved review is marked failed with a message, and **Retry** starts it.
 
+## Merge brief
+
+The first thing on a pull request's page (`GET /api/v1/orgs/{org}/pull-requests/{pr}/brief`, any member):
+which files to look at first, and why. It puts together the latest review's open findings and the impact
+described below. No AI decides the order and no AI request is made. The rules, in order:
+
+1. files with a critical, then high, then medium finding;
+2. files others depend on that no indexed test reaches, and removed files that are still imported;
+3. files that 10 or more others depend on, even when tests reach them;
+4. files with only low or info findings.
+
+Within a place, the widest reach comes first. Test files are listed here only if they have a finding.
+Everything else is under "Also changed", or "Reach unknown" when the file isn't in the import map.
+
+The brief is never a verdict: when nothing stands out it says that this isn't a sign the change is safe. It
+also says when there is no finished review, when the pull request changed after the review, and which commits
+the review and the import map describe. Each look is one read of the file list on GitHub; nothing is stored.
+
+## Impact
+
+**Show impact** on a pull request's page (`GET /api/v1/orgs/{org}/pull-requests/{pr}/impact`, any member)
+lists the files that depend on each changed file, nearest first, and the changed files that no test
+reaches. It is worked out on the spot from the import statements stored while indexing
+(`docs/INDEXING.md`): no AI request, nothing stored, and one read of the pull request's file list on GitHub.
+
+What it doesn't know, it says:
+
+- It describes the default branch as last indexed, and shows that commit. New files are "not in the index yet".
+- Only Python, JavaScript and TypeScript imports are read. Other files are "unknown", never "0 affected".
+- A test "reaches" a file when it imports it, directly or through other files. That doesn't mean the test
+  checks the change. Code reached some other way (a URL, a queue, a name looked up at run time) isn't seen.
+
 ## Cancelling
 
 `POST /api/v1/orgs/{org}/pull-requests/{pr}/review/cancel` stops the latest review of a pull request

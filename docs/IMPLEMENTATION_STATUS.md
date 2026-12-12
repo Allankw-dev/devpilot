@@ -113,6 +113,11 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Automatic reviews per repository, off until an admin turns them on: new, reopened, ready and updated
       pull requests, through the GitHub webhook (`docs/REVIEWS.md`, migration 0017). Not yet tried with a
       real GitHub webhook
+- [x] Merge brief on the pull request page: what to look at first and why, by fixed rules over the review's
+      findings and the impact; seen in Edge with made-up data, not yet with a real pull request
+- [x] Impact on the pull request page: which files depend on the changed ones and which no test reaches,
+      from stored imports (Python, JavaScript, TypeScript); seen in Edge with made-up data, not yet with a real
+      pull request
 - [ ] Ruff and Semgrep findings feeding the review
 - [ ] Publishing comments to GitHub after approval (needs a write permission, a separate decision)
 
