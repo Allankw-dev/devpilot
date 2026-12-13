@@ -48,8 +48,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       in with the invited address; links expire, can be resent or withdrawn, and work without email
       set up (copy the link). Email goes out over SMTP (Resend in the guide); not yet sent through a
       real mail server in testing
-- [x] PostgreSQL row-level security: 25 organization-owned tables (migration 0011; `code_imports` in 0012,
-      `ai_tasks` in 0014, `subscriptions` in 0015, `invitations` in 0016), enforced when the API
+- [x] PostgreSQL row-level security: 26 organization-owned tables (migration 0011; `code_imports` in 0012,
+      `ai_tasks` in 0014, `subscriptions` in 0015, `invitations` in 0016, `mapped_files` in 0019), enforced when the API
       connects as an unprivileged role (`DATABASE_ROLE`); `/health` reports whether it is enforced
 - [x] Docker creates the unprivileged `devpilot_app` role on first start and `.env.example` sets
       `DATABASE_ROLE` (an existing database needs the one-line command in `SELF_HOSTING.md` step 6)
@@ -87,6 +87,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Ask with answers that cite real files, citations checked against retrieved code
 - [x] Assistant page: saved private conversations, a repository choice per conversation, example
       questions, sources with line links, copy answer, generate the latest answer again
+- [x] Dependency map without AI: built first and saved whole, so the graph, Impact and the merge brief work with
+      no key, no quota and no AI requests left; migration 0019 (`docs/INDEXING.md`, 2026-12-13)
 - [x] Dependency graph (Python, JavaScript, TypeScript): imports are stored while indexing; API routes give a
       repository summary (most depended-on files, outside packages, import cycles) and a per-file view with
       impact analysis (`docs/INDEXING.md`)
@@ -120,7 +122,7 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       pull request
 - [ ] Ruff and Semgrep findings feeding the review
 - [x] Posting the merge brief to GitHub as one comment, off until an admin allows it, confirmed by a person each
-      time (`docs/REVIEWS.md`, migration 0018). Not yet tried against the real GitHub
+      time (`docs/REVIEWS.md`, migration 0018). First posted on the real GitHub on 2026-12-13
 - [ ] Publishing review findings as comments on their lines
 
 ## Brief phase 5: AI test generation: started (drafts only)

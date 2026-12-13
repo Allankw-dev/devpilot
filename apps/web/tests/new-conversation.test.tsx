@@ -17,7 +17,7 @@ vi.mock("@/lib/api", async (orig) => {
   return { ...actual, conversationApi: { ...actual.conversationApi, create: (...a: unknown[]) => create(...a), ask: (...a: unknown[]) => ask(...a) } };
 });
 
-const ready = { ...repo().index, status: "ready" as const };
+const ready = { ...repo().index, status: "ready" as const, searchable: true };
 const repos = [repo({ id: "r1", full_name: "acme/web", index: ready }), repo({ id: "r2", full_name: "acme/api" })]; // r2 not indexed
 
 beforeEach(() => {

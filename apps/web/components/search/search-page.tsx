@@ -29,7 +29,7 @@ export function SearchPage() {
     );
   }
 
-  const indexed = (repos.data ?? []).filter((r) => r.index.status === "ready" && r.index.chunks > 0);
+  const indexed = (repos.data ?? []).filter((r) => r.index.searchable);
   return (
     <>
       <PageHeader
@@ -49,7 +49,8 @@ export function SearchPage() {
             </Link>
           }
         >
-          Search works on indexed code. Secrets and build output are skipped.
+          Search needs an AI search index. If you indexed a repository and it isn’t here, its Overview tab says why.
+          Secrets and build output are skipped.
         </EmptyState>
       )}
       {repos.isSuccess && indexed.length > 0 && <CodeSearch orgId={orgId} repos={repos.data} />}

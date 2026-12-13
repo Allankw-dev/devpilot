@@ -57,7 +57,7 @@ function FileLookup({ repoId, current }: { repoId: string; current: string }) {
 export function RepoDependencies({ orgId, repo }: { orgId: string; repo: Repo }) {
   const file = cleanPath(useSearchParams().get("file") ?? "");
   const summary = useQuery({
-    queryKey: ["org", orgId, "repo", repo.id, "graph", repo.index.indexed_at],
+    queryKey: ["org", orgId, "repo", repo.id, "graph", repo.index.mapped_at],
     queryFn: async () => graphApi.summary(await accessToken(), orgId, repo.id),
   });
 
@@ -83,7 +83,7 @@ export function RepoDependencies({ orgId, repo }: { orgId: string; repo: Repo })
       </p>
 
       <dl aria-label="Dependency graph facts" className="grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border bg-card md:grid-cols-4 md:divide-y-0">
-        <Figure label="Files indexed">{g.indexed_files}</Figure>
+        <Figure label="Files in the map">{g.indexed_files}</Figure>
         <Figure label="Files whose imports are read">{g.analyzed_files}</Figure>
         <Figure label="File-to-file imports">{g.internal_links}</Figure>
         <Figure label="Circular imports">{g.cycle_count}</Figure>

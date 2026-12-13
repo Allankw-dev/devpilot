@@ -113,6 +113,14 @@ def test_index_job_runs_through_the_task(env: IndexEnv) -> None:
 
 
 @pytest.mark.usefixtures("eager")
+def test_a_map_only_index_stays_map_only_through_the_queue(env: IndexEnv) -> None:
+    run_id = env.request()
+    jobs_for(env).index_repository(env.repo_id, run_id, map_only="No AI today.")
+    row = env.index()
+    assert (row.status, row.error) == ("mapped", "No AI today.") and env.embedder.calls == 0
+
+
+@pytest.mark.usefixtures("eager")
 def test_the_same_job_delivered_twice_only_does_the_work_once(env: IndexEnv) -> None:
     run_id = env.request()
     jobs = jobs_for(env)

@@ -90,7 +90,7 @@ describe("<RepoDependencies> summary", () => {
   it("shows the key figures, the most depended-on files as links, and outside packages", async () => {
     renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
     const facts = within(await screen.findByLabelText("Dependency graph facts"));
-    expect(facts.getByText("Files indexed").nextSibling).toHaveTextContent("40");
+    expect(facts.getByText("Files in the map").nextSibling).toHaveTextContent("40");
     expect(facts.getByText("Files whose imports are read").nextSibling).toHaveTextContent("31");
     expect(facts.getByText("File-to-file imports").nextSibling).toHaveTextContent("55");
     expect(facts.getByText("Circular imports").nextSibling).toHaveTextContent("0");

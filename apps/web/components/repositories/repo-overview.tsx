@@ -113,7 +113,7 @@ export function RepoOverview({
       <Card>
         <CardHeader
           title="Code index"
-          description="Lets the AI search and answer questions about this repository. Secrets and build output are skipped."
+          description="First the dependency map, behind Impact and the merge brief: it needs no AI. Then AI search, so the AI can answer questions about this repository. Secrets and build output are skipped."
         />
         <div className="px-4 py-4 text-sm">
           <IndexCell

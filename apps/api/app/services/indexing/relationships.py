@@ -19,8 +19,6 @@ import ast
 import re
 from dataclasses import dataclass
 
-RELATIONS_VERSION = 1  # bump to make every file's imports be read again (no embedding is redone)
-
 SUPPORTED_LANGUAGES = frozenset({"python", "javascript", "typescript"})
 MAX_IMPORTS_PER_FILE = 500
 MAX_SPEC_CHARS = 300

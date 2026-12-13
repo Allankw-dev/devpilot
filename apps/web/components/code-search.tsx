@@ -14,7 +14,7 @@ const PREVIEW_LINES = 12;
 export function CodeSearch({ orgId, repos }: { orgId: string; repos: Repo[] }) {
   const [query, setQuery] = useState("");
   const [repoId, setRepoId] = useState("");
-  const indexed = repos.filter((r) => r.index.status === "ready" && r.index.chunks > 0);
+  const indexed = repos.filter((r) => r.index.searchable);
 
   const search = useMutation({
     mutationFn: async () =>

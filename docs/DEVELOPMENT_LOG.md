@@ -3,6 +3,40 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Dependency map without AI (2026-12-13)
+
+A spent Gemini quota used to leave a repository with half an index, and with it no dependency graph, Impact or
+merge brief. None of those need AI, so indexing now builds the dependency map first and saves it whole before the
+provider is contacted. How it works: `docs/INDEXING.md`.
+
+- **API**: migration 0019 adds `mapped_files` and, on `repository_indexes`, `map_commit_sha`, `mapped_at`,
+  `files_mapped` and the status `mapped`. `run_index` has a map pass and then an AI search pass over the same commit.
+  `map_only` carries the reason when only the map is wanted: AI isn't set up, or the workspace's AI requests for
+  today are used up. Starting an index is no longer refused for either.
+- **Readers**: the graph, Impact and the merge brief show the map's state and commit (`map_facts`). Ask cites an
+  import statement at the map's commit and code at the AI index's.
+- **Web**: the Overview tab shows the map and AI search separately; search and the assistant offer every repository
+  with a finished AI index, also while it is being indexed again.
+- **Costs**: an index downloads the repository twice. `indexed_files.relations_version` is no longer used; it stays
+  so a worker of the previous version keeps working during a deploy.
+
+Also checked today: posting a merge brief (the entry below) works on the real GitHub. The first comment is on
+pull request #41, posted by the app once its Pull requests: write permission was approved. Updating a comment has
+not been tried there yet.
+
+Checks:
+
+- API on SQLite, full suite: 1751 passed, 72 skipped, 0 failed. One test (the queue and map-only runs) was added after this run and passed on its own.
+- API on PostgreSQL 16, full suite: 1788 passed, 35 skipped, 0 failed (27 minutes).
+- ruff and mypy clean.
+- Migration 0019 on PostgreSQL 16 with a finished, a failed and a queued index in it: up, down and up again;
+  `alembic check` finds no difference.
+- Web: 455 passed in 55 files; lint, typecheck and production build clean.
+- 25 safeguards broken on purpose. 24 were caught at first; the other one (the queue keeping the reason for a
+  map-only run) had no test, got one, and is now caught.
+- Opened in Edge with made-up data: light, dark and 375 px wide.
+- **Not yet run on a real repository.**
+
 ## Posting the merge brief to GitHub (2026-12-13)
 
 DevPilot's first write to GitHub: the merge brief as one comment on the pull request. Off until an admin allows

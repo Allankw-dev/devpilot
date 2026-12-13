@@ -41,6 +41,7 @@ export function repo(over: Partial<Repo> = {}): Repo {
     index: {
       status: "none", files: 0, chunks: 0, skipped_files: 0, skipped_chunks: 0,
       indexed_at: null, queued_at: null, error: null,
+      mapped_files: 0, mapped_at: null, map_commit_sha: null, searchable: false,
     },
     auto_review: false,
     brief_comments: false,

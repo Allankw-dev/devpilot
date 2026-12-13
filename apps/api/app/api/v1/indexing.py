@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx, get_llm
 from app.api.llm_http import llm_http_error
 from app.core.config import Settings, get_settings
-from app.core.roles import Role, at_least
 from app.db.models import (
     EMBEDDING_COLUMN_DIMENSIONS,
     GithubInstallation,
@@ -44,6 +43,10 @@ def index_out(row: RepositoryIndex | None) -> IndexOut:
             indexed_at=None,
             queued_at=None,
             error=None,
+            mapped_files=0,
+            mapped_at=None,
+            map_commit_sha=None,
+            searchable=False,
         )
     return IndexOut(
         status=row.status,
@@ -54,7 +57,27 @@ def index_out(row: RepositoryIndex | None) -> IndexOut:
         indexed_at=row.finished_at if row.status == "ready" else None,
         queued_at=row.queued_at,
         error=row.error,
+        mapped_files=row.files_mapped or 0,
+        mapped_at=row.mapped_at,
+        map_commit_sha=row.map_commit_sha,
+        searchable=row.commit_sha is not None and bool(row.chunks_total),
     )
+
+
+def _why_map_only(db: Session, settings: Settings, org_id: uuid.UUID) -> str | None:
+    """Why this index can only build the dependency map, or None after taking an AI usage slot.
+    The map needs no AI, so neither reason is a refusal."""
+    missing = settings.embedding_missing_settings()
+    if settings.embedding_dimensions != EMBEDDING_COLUMN_DIMENSIONS:
+        missing = [*missing, f"EMBEDDING_DIMENSIONS={EMBEDDING_COLUMN_DIMENSIONS}"]
+    if missing:
+        logger.warning("AI search is not set up; needed settings: %s", ", ".join(missing))
+        return "AI search isn't set up on this server, so only the dependency map was built."
+    try:
+        enforce_org_daily(db, settings, org_id)
+    except HTTPException as exc:
+        return f"{exc.detail} Only the dependency map was built."
+    return None
 
 
 def _repo_in_org(db: Session, org_id: uuid.UUID, repo_id: uuid.UUID) -> Repository:
@@ -83,32 +106,22 @@ def get_index(repo_id: uuid.UUID, ctx: AnyMember, db: DbSession) -> IndexOut:
 def start_index(
     repo_id: uuid.UUID, ctx: MemberCtx, db: DbSession, settings: Config, jobs: JobsDep
 ) -> IndexOut:
-    """Index (or re-index) a repository for code search. Costs embedding tokens, so it needs
-    at least the member role. Unchanged files are skipped, so re-indexing is cheap."""
+    """Index (or re-index) a repository: its dependency map, which needs no AI, then AI search.
+    Embedding costs tokens, so it needs at least the member role; unchanged files are skipped. When
+    AI can't be used now, only the map is built and the index says why."""
     repo = _repo_in_org(db, ctx.org.id, repo_id)
 
-    missing = settings.embedding_missing_settings()
-    wrong_size = settings.embedding_dimensions != EMBEDDING_COLUMN_DIMENSIONS
-    if missing or wrong_size:
-        detail = "Code indexing isn't set up on the server yet. Ask an organization admin."
-        if at_least(ctx.role, Role.admin):
-            detail = (
-                "Missing settings: " + ", ".join(missing)
-                if missing
-                else f"EMBEDDING_DIMENSIONS must be {EMBEDDING_COLUMN_DIMENSIONS}."
-            )
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
     if not repo.default_branch:
         raise HTTPException(status.HTTP_409_CONFLICT, "This repository has no default branch yet")
     # The plan's repository limit first, so a refused index costs no usage slot.
     check_repo_room(db, settings, ctx.org.id, repo.id)
-    # An index makes embedding calls, so it takes AI usage slots before anything is reserved,
-    # like a review or a CI analysis: one from the person's per-minute limit and one from the
+    # Usage slots are taken before anything is reserved, like a review or a CI analysis: one from
+    # the person's per-minute limit and, when embedding calls will be made, one from the
     # organization's daily AI request cap.
     enforce_user_rate(
         db, ctx.user.id, "index", settings.index_rate_limit_per_minute, what="index requests"
     )
-    enforce_org_daily(db, settings, ctx.org.id)
+    map_only = _why_map_only(db, settings, ctx.org.id)
 
     run_id = request_index(
         db,
@@ -128,7 +141,7 @@ def start_index(
         raise HTTPException(status.HTTP_409_CONFLICT, "This repository is already being indexed")
     queued = index_out(db.get(RepositoryIndex, repo.id))
     try:
-        jobs.index_repository(repo.id, run_id)
+        jobs.index_repository(repo.id, run_id, map_only=map_only)
     except JobQueueUnavailable as exc:
         abort_request(db, repo.id, run_id, str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc

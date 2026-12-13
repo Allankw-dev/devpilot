@@ -47,7 +47,7 @@ from app.schemas import (
 )
 from app.services.audit import record_audit
 from app.services.github.client import GitHubClient, GitHubError
-from app.services.indexing.graph import load_graph
+from app.services.indexing.graph import load_graph, map_facts
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.review.brief import BriefFinding, MergeBrief, merge_brief
@@ -333,10 +333,11 @@ def get_impact(
     out now from the indexed import statements: no AI, and nothing is stored or written."""
     pr = _pr_in_org(db, ctx.org.id, pr_id)
     index = db.get(RepositoryIndex, pr.repo_id)
+    map_status, map_commit = map_facts(index)
     graph = load_graph(db, pr.repo_id)
-    if index is None or not graph.indexed:  # nothing to work from, so don't ask GitHub either
+    if not graph.indexed:  # nothing to work from, so don't ask GitHub either
         return PullRequestImpactOut(
-            index_status=index.status if index else "none",
+            index_status=map_status,
             commit_sha=None,
             complete=True,
             affected=0,
@@ -347,8 +348,8 @@ def get_impact(
     raw, complete = _files_from_github(db, github, pr)
     report = pull_request_impact(graph, _changed_paths(raw))
     return PullRequestImpactOut(
-        index_status=index.status,
-        commit_sha=index.commit_sha,
+        index_status=map_status,
+        commit_sha=map_commit,
         complete=complete,
         affected=report.affected,
         untested=report.untested,
@@ -390,7 +391,7 @@ def _work_out_brief(
         review_status=review.status if review else "none",
         review_stale=_stale(review, pr) if review else False,
         reviewed_commit=review.head_sha if review else None,
-        indexed_commit=index.commit_sha if index else None,
+        indexed_commit=map_facts(index)[1],
         complete=complete,
     )
     return merge_brief(impact, found), facts, len(found)
@@ -413,7 +414,7 @@ def get_brief(
         review_status=facts.review_status,
         review_stale=facts.review_stale,
         reviewed_commit=facts.reviewed_commit,
-        index_status=index.status if index else "none",
+        index_status=map_facts(index)[0],
         indexed_commit=facts.indexed_commit,
         complete=facts.complete,
         findings=findings,

@@ -4,6 +4,7 @@ Worked out from stored import statements; no AI and nothing written."""
 
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -15,7 +16,7 @@ from app.core.config import Settings
 from app.db.models import (
     CodeImport,
     GithubInstallation,
-    IndexedFile,
+    MappedFile,
     PullRequest,
     RepositoryIndex,
 )
@@ -132,9 +133,14 @@ def index(e: ReviewEnv) -> None:
     with e.factory() as db:
         pr = db.get(PullRequest, e.prs[1])
         assert pr is not None
-        db.add(RepositoryIndex(repo_id=pr.repo_id, status="ready", commit_sha="a" * 40))
+        db.add(
+            RepositoryIndex(
+                repo_id=pr.repo_id, status="mapped", map_commit_sha="a" * 40,
+                mapped_at=datetime.now(UTC),
+            )  # fmt: skip
+        )
         for path in ("app/auth.py", "app/api.py", "tests/test_api.py"):
-            db.add(IndexedFile(repo_id=pr.repo_id, path=path, content_hash="b" * 64))
+            db.add(MappedFile(repo_id=pr.repo_id, path=path))
         for path, spec in (("app/api.py", "app.auth"), ("tests/test_api.py", "app.api")):
             db.add(CodeImport(repo_id=pr.repo_id, path=path, spec=spec, line=3, language="python"))
         db.commit()
