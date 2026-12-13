@@ -1,0 +1,73 @@
+language = "typescript"
+title = "Let a team set its own retry count"
+body = "Teams can choose how often a failed job is retried. 0 means never. Teams that didn't choose get three retries."
+
+[[files]]
+path = "src/jobs/retries.ts"
+before = '''
+const DEFAULT_RETRIES = 3;
+
+export function retriesLeft(attempts: number): number {
+  return Math.max(0, DEFAULT_RETRIES + 1 - attempts);
+}
+'''
+after = '''
+const DEFAULT_RETRIES = 3;
+
+export interface TeamSettings {
+  /** 0 or more. Missing when the team didn't choose. */
+  retries?: number;
+}
+
+/** How many more tries a job gets after `attempts` tries, the first one included. */
+export function retriesLeft(attempts: number, team: TeamSettings): number {
+  const retries = team.retries ?? DEFAULT_RETRIES;
+  return Math.max(0, retries + 1 - attempts);
+}
+'''
+
+[[files]]
+path = "src/jobs/retries.test.ts"
+after = '''
+import { expect, test } from "vitest";
+
+import { retriesLeft } from "./retries";
+
+test("uses three retries unless the team chose a number", () => {
+  expect(retriesLeft(1, {})).toBe(3);
+  expect(retriesLeft(4, {})).toBe(0);
+  expect(retriesLeft(1, { retries: 5 })).toBe(5);
+});
+
+test("0 means a failed job is never retried", () => {
+  expect(retriesLeft(1, { retries: 0 })).toBe(0);
+});
+
+test("is never negative", () => {
+  expect(retriesLeft(9, {})).toBe(0);
+});
+'''
+
+[[files]]
+path = "src/jobs/worker.ts"
+before = '''
+import { loadTeam, requeue, type Job } from "./queue";
+import { retriesLeft } from "./retries";
+
+export async function onFailure(job: Job): Promise<void> {
+  if (retriesLeft(job.attempts) > 0) {
+    await requeue(job);
+  }
+}
+'''
+after = '''
+import { loadTeam, requeue, type Job } from "./queue";
+import { retriesLeft } from "./retries";
+
+export async function onFailure(job: Job): Promise<void> {
+  const team = await loadTeam(job.teamId);
+  if (retriesLeft(job.attempts, team.settings) > 0) {
+    await requeue(job);
+  }
+}
+'''

@@ -1,0 +1,105 @@
+language = "python"
+title = "Invitations expire after seven days"
+body = "Invitations used to work forever. They now stop working seven days after they were made. Times are in UTC."
+
+[[files]]
+path = "teams/invites.py"
+before = '''
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Invite:
+    email: str
+    created_at: datetime
+    accepted: bool = False
+
+
+def is_open(invite: Invite) -> bool:
+    return not invite.accepted
+'''
+after = '''
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+LIFETIME = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class Invite:
+    email: str
+    created_at: datetime
+    accepted: bool = False
+
+
+def is_open(invite: Invite, now: datetime) -> bool:
+    """Whether the invitation can still be accepted. It ends exactly seven days after it was made."""
+    return not invite.accepted and now < invite.created_at + LIFETIME
+'''
+
+[[files]]
+path = "teams/accept.py"
+before = '''
+from teams.invites import Invite, is_open
+
+
+class InviteClosed(Exception):
+    pass
+
+
+def check(invite: Invite) -> None:
+    if not is_open(invite):
+        raise InviteClosed
+'''
+after = '''
+from datetime import UTC, datetime
+
+from teams.invites import Invite, is_open
+
+
+class InviteClosed(Exception):
+    pass
+
+
+def check(invite: Invite) -> None:
+    if not is_open(invite, datetime.now(UTC)):
+        raise InviteClosed
+'''
+
+[[files]]
+path = "tests/test_invites.py"
+after = '''
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from teams.accept import InviteClosed, check
+from teams.invites import LIFETIME, Invite, is_open
+
+MADE = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("age", "expected"),
+    [
+        (timedelta(0), True),
+        (LIFETIME - timedelta(seconds=1), True),
+        (LIFETIME, False),
+        (LIFETIME + timedelta(days=30), False),
+    ],
+)
+def test_an_invitation_lasts_seven_days(age: timedelta, expected: bool) -> None:
+    assert is_open(Invite("a@example.com", MADE), MADE + age) is expected
+
+
+def test_an_accepted_invitation_is_closed() -> None:
+    assert is_open(Invite("a@example.com", MADE, accepted=True), MADE) is False
+
+
+def test_check_uses_the_current_time() -> None:
+    now = datetime.now(UTC)
+    check(Invite("a@example.com", now))
+    with pytest.raises(InviteClosed):
+        check(Invite("a@example.com", now - LIFETIME))
+'''

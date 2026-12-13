@@ -1,0 +1,50 @@
+language = "typescript"
+title = "Return people to the page they came from after signing in"
+body = "The sign-in link now carries the page in ?next=, and we send people back there afterwards."
+bug = "next can be any address, so a crafted sign-in link sends people to an attacker's site right after they sign in."
+categories = ["security"]
+
+[[files]]
+path = "src/routes/session.ts"
+before = '''
+import { Router } from "express";
+
+import { checkPassword, startSession } from "../auth/session";
+
+export const session = Router();
+
+session.post("/login", async (req, res) => {
+  const user = await checkPassword(req.body.email, req.body.password);
+  if (!user) {
+    res.status(401).render("login", { error: "Wrong email or password" });
+    return;
+  }
+  await startSession(res, user);
+  res.redirect("/dashboard");
+});
+'''
+after = '''
+import { Router } from "express";
+
+import { checkPassword, startSession } from "../auth/session";
+
+export const session = Router();
+
+session.post("/login", async (req, res) => {
+  const user = await checkPassword(req.body.email, req.body.password);
+  if (!user) {
+    res.status(401).render("login", { error: "Wrong email or password" });
+    return;
+  }
+  await startSession(res, user);
+  const next = typeof req.query.next === "string" ? req.query.next : "/dashboard";
+  res.redirect(next);
+});
+'''
+
+[[where]]
+file = "src/routes/session.ts"
+code = '''
+  const next = typeof req.query.next === "string" ? req.query.next : "/dashboard";
+  res.redirect(next);
+'''

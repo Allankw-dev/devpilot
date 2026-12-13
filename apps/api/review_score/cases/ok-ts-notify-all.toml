@@ -1,0 +1,82 @@
+language = "typescript"
+title = "Tell every reviewer when a document changes"
+body = "Only the first reviewer was told. Now all of them are, at most 20 per document. One failed message doesn't stop the others; the caller gets the ones that failed."
+
+[[files]]
+path = "src/documents/notify.ts"
+before = '''
+export type Send = (userId: string, text: string) => Promise<void>;
+
+export async function notifyReviewers(reviewers: string[], title: string, send: Send) {
+  if (reviewers.length > 0) await send(reviewers[0], `${title} was changed`);
+}
+'''
+after = '''
+export type Send = (userId: string, text: string) => Promise<void>;
+
+/** Sends to everyone and returns the reviewers whose message failed. */
+export async function notifyReviewers(
+  reviewers: string[],
+  title: string,
+  send: Send,
+): Promise<string[]> {
+  const results = await Promise.allSettled(
+    reviewers.map((userId) => send(userId, `${title} was changed`)),
+  );
+  return reviewers.filter((_, i) => results[i].status === "rejected");
+}
+'''
+
+[[files]]
+path = "src/documents/notify.test.ts"
+after = '''
+import { expect, test, vi } from "vitest";
+
+import { notifyReviewers } from "./notify";
+
+test("tells everyone, and names those whose message failed", async () => {
+  const send = vi.fn(async (userId: string) => {
+    if (userId === "b") throw new Error("mailbox full");
+  });
+  await expect(notifyReviewers(["a", "b", "c"], "Plan", send)).resolves.toEqual(["b"]);
+  expect(send.mock.calls).toEqual([
+    ["a", "Plan was changed"],
+    ["b", "Plan was changed"],
+    ["c", "Plan was changed"],
+  ]);
+});
+
+test("does nothing without reviewers", async () => {
+  const send = vi.fn();
+  await expect(notifyReviewers([], "Plan", send)).resolves.toEqual([]);
+  expect(send).not.toHaveBeenCalled();
+});
+'''
+
+[[files]]
+path = "src/documents/save.ts"
+before = '''
+import { logger } from "../logger";
+import { sendMessage } from "../messages";
+import { notifyReviewers } from "./notify";
+import { store, type Document } from "./store";
+
+export async function saveDocument(document: Document): Promise<void> {
+  await store(document);
+  await notifyReviewers(document.reviewers, document.title, sendMessage);
+}
+'''
+after = '''
+import { logger } from "../logger";
+import { sendMessage } from "../messages";
+import { notifyReviewers } from "./notify";
+import { store, type Document } from "./store";
+
+export async function saveDocument(document: Document): Promise<void> {
+  await store(document);
+  const failed = await notifyReviewers(document.reviewers, document.title, sendMessage);
+  if (failed.length > 0) {
+    logger.warn({ documentId: document.id, failed }, "Some reviewers were not told");
+  }
+}
+'''

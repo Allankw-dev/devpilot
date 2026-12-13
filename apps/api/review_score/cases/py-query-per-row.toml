@@ -1,0 +1,42 @@
+language = "python"
+title = "Show the assignee on the task board"
+body = "Each card on the board now shows who the task is assigned to. Boards can hold a few thousand tasks."
+bug = "The assignee is loaded with a separate query for every task, so a board with thousands of tasks makes thousands of queries."
+categories = ["performance"]
+
+[[files]]
+path = "boards/serialize.py"
+before = '''
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from boards.models import Task
+
+
+def board_cards(db: Session, board_id: int) -> list[dict]:
+    tasks = db.scalars(select(Task).where(Task.board_id == board_id).order_by(Task.position))
+    return [{"id": t.id, "title": t.title, "column": t.column} for t in tasks]
+'''
+after = '''
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from boards.models import Task, User
+
+
+def board_cards(db: Session, board_id: int) -> list[dict]:
+    tasks = db.scalars(select(Task).where(Task.board_id == board_id).order_by(Task.position))
+    cards = []
+    for t in tasks:
+        name = db.scalar(select(User.name).where(User.id == t.assignee_id))
+        cards.append({"id": t.id, "title": t.title, "column": t.column, "assignee": name})
+    return cards
+'''
+
+[[where]]
+file = "boards/serialize.py"
+code = '''
+    for t in tasks:
+        name = db.scalar(select(User.name).where(User.id == t.assignee_id))
+        cards.append({"id": t.id, "title": t.title, "column": t.column, "assignee": name})
+'''

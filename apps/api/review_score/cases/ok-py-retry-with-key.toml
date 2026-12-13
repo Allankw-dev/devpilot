@@ -1,0 +1,102 @@
+language = "python"
+title = "Retry refunds when the gateway is slow"
+body = "Refunds failed when the gateway took longer than ten seconds. They are now tried up to three times with the same Idempotency-Key. The gateway refunds once per key, however often it sees it."
+
+[[files]]
+path = "payments/refunds.py"
+before = '''
+import httpx
+
+from payments.settings import GATEWAY_URL
+
+client = httpx.Client(base_url=GATEWAY_URL, timeout=10)
+
+
+def refund(charge_id: str, refund_id: str, cents: int) -> str:
+    """Refund part of a charge. `refund_id` is our own id for this refund."""
+    response = client.post("/refunds", json={"charge": charge_id, "amount": cents})
+    response.raise_for_status()
+    return response.json()["id"]
+'''
+after = '''
+import time
+
+import httpx
+
+from payments.settings import GATEWAY_URL
+
+client = httpx.Client(base_url=GATEWAY_URL, timeout=10)
+ATTEMPTS = 3
+
+
+def refund(charge_id: str, refund_id: str, cents: int) -> str:
+    """Refund part of a charge. `refund_id` is our own id for this refund."""
+    attempt = 1
+    while True:
+        try:
+            response = client.post(
+                "/refunds",
+                json={"charge": charge_id, "amount": cents},
+                headers={"Idempotency-Key": refund_id},
+            )
+        except httpx.TimeoutException:
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(attempt)
+            attempt += 1
+            continue
+        response.raise_for_status()
+        return response.json()["id"]
+'''
+
+[[files]]
+path = "tests/test_refunds.py"
+after = '''
+import httpx
+import pytest
+
+from payments import refunds
+
+
+@pytest.fixture
+def gateway(monkeypatch):
+    """Answers with the given results in turn and keeps the requests."""
+    requests = []
+
+    def use(*results):
+        left = list(results)
+
+        def handle(request):
+            requests.append(request)
+            result = left.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        client = httpx.Client(base_url="https://gateway.test", transport=httpx.MockTransport(handle))
+        monkeypatch.setattr(refunds, "client", client)
+        monkeypatch.setattr(refunds.time, "sleep", lambda seconds: None)
+        return requests
+
+    return use
+
+
+def test_a_timeout_is_tried_again_with_the_same_key(gateway):
+    seen = gateway(httpx.ReadTimeout("slow"), httpx.Response(200, json={"id": "re_1"}))
+    assert refunds.refund("ch_1", "refund-7", 500) == "re_1"
+    assert [r.headers["Idempotency-Key"] for r in seen] == ["refund-7", "refund-7"]
+
+
+def test_it_gives_up_after_three_timeouts(gateway):
+    seen = gateway(*[httpx.ReadTimeout("slow")] * 3)
+    with pytest.raises(httpx.TimeoutException):
+        refunds.refund("ch_1", "refund-7", 500)
+    assert len(seen) == 3
+
+
+def test_a_refusal_is_not_tried_again(gateway):
+    seen = gateway(httpx.Response(402))
+    with pytest.raises(httpx.HTTPStatusError):
+        refunds.refund("ch_1", "refund-7", 500)
+    assert len(seen) == 1
+'''

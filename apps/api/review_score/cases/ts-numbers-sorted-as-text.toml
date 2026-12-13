@@ -1,0 +1,33 @@
+language = "typescript"
+title = "Show the median response time"
+body = "Adds the median next to the average on the latency card, because a few slow requests distort the average."
+bug = "sort() without a comparator compares numbers as text (100 comes before 9), so the median is wrong."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "src/stats/latency.ts"
+before = '''
+export function average(samples: number[]): number | null {
+  if (samples.length === 0) return null;
+  return samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
+}
+'''
+after = '''
+export function average(samples: number[]): number | null {
+  if (samples.length === 0) return null;
+  return samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
+}
+
+export function median(samples: number[]): number | null {
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort();
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+'''
+
+[[where]]
+file = "src/stats/latency.ts"
+code = '''
+  const sorted = [...samples].sort();
+'''

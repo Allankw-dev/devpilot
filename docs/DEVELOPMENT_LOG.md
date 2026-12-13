@@ -3,6 +3,22 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## How good are the reviews? (2026-12-13)
+
+The AI review now has a measured score, on 30 example changes written for it (`docs/REVIEW_SCORE.md`).
+
+- **20 of 20 known bugs caught. 5 of 10 changes without a bug got a finding anyway**, one of them rated high.
+- The examples go through the same review code as the app. Fixed rules decide what counts, not another AI.
+- The examples are short and our own, with one try each on one model, so real pull requests will score lower.
+- `python -m review_score` runs it again. It is needed after changing the review prompt, and it uses AI requests.
+- The status page still listed the audit log as missing; corrected.
+
+Checks:
+
+- API on SQLite, full suite: 1935 passed, 86 skipped, run just before #73 was merged; afterwards the score and deployment tests again: 114 passed, 14 skipped
+- ruff and mypy clean.
+- All 30 saved answers still match the current review prompt, so the result is about today's code.
+
 ## The database and Redis start again with Docker (2026-12-13)
 
 The PC restarted twice in one day. The API, worker and web page came back each time, but `db` and `redis` had no

@@ -1,0 +1,74 @@
+language = "python"
+title = "Let the supplier list be sorted"
+body = "The supplier table can now be sorted by name or by date, in both directions. Anything else falls back to the name."
+
+[[files]]
+path = "app/suppliers/queries.py"
+before = '''
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+PAGE_SIZE = 50
+
+
+def list_suppliers(db: Session, org_id: int) -> list[dict]:
+    rows = db.execute(
+        text(
+            "SELECT id, name, created_at FROM suppliers "
+            "WHERE org_id = :org_id ORDER BY name, id LIMIT :limit"
+        ),
+        {"org_id": org_id, "limit": PAGE_SIZE},
+    )
+    return [dict(row._mapping) for row in rows]
+'''
+after = '''
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+PAGE_SIZE = 50
+# The only texts that can end up in ORDER BY. The request picks one of these keys.
+ORDERS = {
+    "name": "name ASC, id ASC",
+    "-name": "name DESC, id DESC",
+    "created": "created_at ASC, id ASC",
+    "-created": "created_at DESC, id DESC",
+}
+
+
+def order_by(sort: str) -> str:
+    return ORDERS.get(sort, ORDERS["name"])
+
+
+def list_suppliers(db: Session, org_id: int, sort: str = "name") -> list[dict]:
+    rows = db.execute(
+        text(
+            "SELECT id, name, created_at FROM suppliers "
+            f"WHERE org_id = :org_id ORDER BY {order_by(sort)} LIMIT :limit"
+        ),
+        {"org_id": org_id, "limit": PAGE_SIZE},
+    )
+    return [dict(row._mapping) for row in rows]
+'''
+
+[[files]]
+path = "tests/test_supplier_queries.py"
+after = '''
+import pytest
+
+from app.suppliers.queries import order_by
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected"),
+    [
+        ("name", "name ASC, id ASC"),
+        ("-name", "name DESC, id DESC"),
+        ("created", "created_at ASC, id ASC"),
+        ("-created", "created_at DESC, id DESC"),
+        ("", "name ASC, id ASC"),
+        ("id; DROP TABLE suppliers", "name ASC, id ASC"),
+    ],
+)
+def test_only_known_orders_reach_the_query(sort: str, expected: str) -> None:
+    assert order_by(sort) == expected
+'''

@@ -47,6 +47,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+"review_score/report.py" = ["E501"]  # the text of a page
 
 [tool.mypy]
 python_version = "3.12"

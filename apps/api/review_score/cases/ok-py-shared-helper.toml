@@ -1,0 +1,121 @@
+language = "python"
+title = "Move the address formatting into one function"
+body = "Labels and invoices formatted addresses with the same four lines. They now share one function. No change in output."
+
+[[files]]
+path = "shipping/address.py"
+after = '''
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Address:
+    name: str
+    street: str
+    postcode: str
+    city: str
+    country: str
+
+
+def address_lines(address: Address) -> list[str]:
+    return [
+        address.name,
+        address.street,
+        f"{address.postcode} {address.city}",
+        address.country.upper(),
+    ]
+'''
+
+[[files]]
+path = "shipping/label.py"
+before = '''
+from shipping.models import Address
+
+
+def label_text(address: Address) -> str:
+    lines = [
+        address.name,
+        address.street,
+        f"{address.postcode} {address.city}",
+        address.country.upper(),
+    ]
+    return "\n".join(lines)
+'''
+after = '''
+from shipping.address import Address, address_lines
+
+
+def label_text(address: Address) -> str:
+    return "\n".join(address_lines(address))
+'''
+
+[[files]]
+path = "shipping/invoice.py"
+before = '''
+from shipping.models import Address
+
+
+def invoice_header(number: int, address: Address) -> str:
+    lines = [
+        address.name,
+        address.street,
+        f"{address.postcode} {address.city}",
+        address.country.upper(),
+    ]
+    return f"Invoice {number}\n\n" + "\n".join(lines)
+'''
+after = '''
+from shipping.address import Address, address_lines
+
+
+def invoice_header(number: int, address: Address) -> str:
+    return f"Invoice {number}\n\n" + "\n".join(address_lines(address))
+'''
+
+[[files]]
+path = "shipping/models.py"
+before = '''
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Address:
+    name: str
+    street: str
+    postcode: str
+    city: str
+    country: str
+
+
+@dataclass(frozen=True)
+class Parcel:
+    grams: int
+    to: Address
+'''
+after = '''
+from dataclasses import dataclass
+
+from shipping.address import Address
+
+
+@dataclass(frozen=True)
+class Parcel:
+    grams: int
+    to: Address
+'''
+
+[[files]]
+path = "tests/test_address.py"
+after = '''
+from shipping.invoice import invoice_header
+from shipping.label import label_text
+from shipping.models import Address
+
+HOME = Address("Ana Silva", "Rua Nova 4", "1200-001", "Lisboa", "Portugal")
+
+
+def test_label_and_invoice_use_the_same_lines() -> None:
+    expected = "Ana Silva\nRua Nova 4\n1200-001 Lisboa\nPORTUGAL"
+    assert label_text(HOME) == expected
+    assert invoice_header(12, HOME) == f"Invoice 12\n\n{expected}"
+'''

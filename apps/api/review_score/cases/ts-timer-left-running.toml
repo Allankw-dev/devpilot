@@ -1,0 +1,52 @@
+language = "typescript"
+title = "Refresh the build status while it runs"
+body = "The build page now asks for the status every five seconds, so nobody has to reload it."
+bug = "The interval is never cleared. Every visit or build change starts another timer that keeps asking after the page is gone, and an old build's answer can replace the new one's."
+categories = ["bug", "logic", "performance", "error_handling"]
+
+[[files]]
+path = "src/hooks/useBuildStatus.ts"
+before = '''
+import { useEffect, useState } from "react";
+
+import { fetchStatus, type BuildStatus } from "../api";
+
+export function useBuildStatus(buildId: string): BuildStatus | null {
+  const [status, setStatus] = useState<BuildStatus | null>(null);
+
+  useEffect(() => {
+    fetchStatus(buildId).then(setStatus, () => setStatus(null));
+  }, [buildId]);
+
+  return status;
+}
+'''
+after = '''
+import { useEffect, useState } from "react";
+
+import { fetchStatus, type BuildStatus } from "../api";
+
+const EVERY_MS = 5_000;
+
+export function useBuildStatus(buildId: string): BuildStatus | null {
+  const [status, setStatus] = useState<BuildStatus | null>(null);
+
+  useEffect(() => {
+    const load = () => fetchStatus(buildId).then(setStatus, () => setStatus(null));
+    load();
+    setInterval(load, EVERY_MS);
+  }, [buildId]);
+
+  return status;
+}
+'''
+
+[[where]]
+file = "src/hooks/useBuildStatus.ts"
+code = '''
+  useEffect(() => {
+    const load = () => fetchStatus(buildId).then(setStatus, () => setStatus(null));
+    load();
+    setInterval(load, EVERY_MS);
+  }, [buildId]);
+'''

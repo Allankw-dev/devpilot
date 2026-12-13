@@ -1,0 +1,106 @@
+language = "python"
+title = "Let the customer list be sorted"
+body = "The customer table can now be sorted by any column. The column and direction come from the table header the person clicks."
+bug = "The sort column and direction come straight from the request and are put into the SQL text, which allows SQL injection."
+categories = ["security"]
+
+[[files]]
+path = "app/customers/queries.py"
+before = '''
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+PAGE_SIZE = 50
+
+
+def search_customers(db: Session, org_id: int, term: str) -> list[dict]:
+    rows = db.execute(
+        text(
+            "SELECT id, name, email, created_at FROM customers "
+            "WHERE org_id = :org_id AND name ILIKE :term "
+            "ORDER BY name LIMIT :limit"
+        ),
+        {"org_id": org_id, "term": f"%{term}%", "limit": PAGE_SIZE},
+    )
+    return [dict(row._mapping) for row in rows]
+'''
+after = '''
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+PAGE_SIZE = 50
+
+
+def search_customers(
+    db: Session, org_id: int, term: str, sort: str = "name", direction: str = "asc"
+) -> list[dict]:
+    rows = db.execute(
+        text(
+            "SELECT id, name, email, created_at FROM customers "
+            "WHERE org_id = :org_id AND name ILIKE :term "
+            f"ORDER BY {sort} {direction} LIMIT :limit"
+        ),
+        {"org_id": org_id, "term": f"%{term}%", "limit": PAGE_SIZE},
+    )
+    return [dict(row._mapping) for row in rows]
+'''
+
+[[files]]
+path = "app/customers/routes.py"
+before = '''
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.auth import User, current_user
+from app.customers.queries import search_customers
+from app.db import get_db
+
+router = APIRouter(prefix="/customers")
+
+
+@router.get("")
+def customers(
+    q: str = Query("", max_length=100),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    return search_customers(db, user.org_id, q)
+'''
+after = '''
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.auth import User, current_user
+from app.customers.queries import search_customers
+from app.db import get_db
+
+router = APIRouter(prefix="/customers")
+
+
+@router.get("")
+def customers(
+    q: str = Query("", max_length=100),
+    sort: str = Query("name", max_length=100),
+    direction: str = Query("asc", max_length=100),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    return search_customers(db, user.org_id, q, sort, direction)
+'''
+
+[[where]]
+file = "app/customers/queries.py"
+code = '''
+        text(
+            "SELECT id, name, email, created_at FROM customers "
+            "WHERE org_id = :org_id AND name ILIKE :term "
+            f"ORDER BY {sort} {direction} LIMIT :limit"
+        ),
+'''
+
+[[where]]
+file = "app/customers/routes.py"
+code = '''
+    sort: str = Query("name", max_length=100),
+    direction: str = Query("asc", max_length=100),
+'''

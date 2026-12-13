@@ -1,0 +1,41 @@
+language = "python"
+title = "Add paging to the activity feed"
+body = "The feed used to return the latest 200 events at once. It now returns pages of 25, and the web app asks for page 1 first."
+bug = "Pages start at 1, but the offset is page * PAGE_SIZE, so the newest 25 events can never be seen."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "app/activity/feed.py"
+before = '''
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Event
+
+
+def recent_events(db: Session, team_id: int) -> list[Event]:
+    query = select(Event).where(Event.team_id == team_id).order_by(Event.id.desc())
+    return list(db.scalars(query.limit(200)))
+'''
+after = '''
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Event
+
+PAGE_SIZE = 25
+
+
+def recent_events(db: Session, team_id: int, page: int = 1) -> list[Event]:
+    """One page of events, newest first. The first page is 1."""
+    if page < 1:
+        raise ValueError("page starts at 1")
+    query = select(Event).where(Event.team_id == team_id).order_by(Event.id.desc())
+    return list(db.scalars(query.offset(page * PAGE_SIZE).limit(PAGE_SIZE)))
+'''
+
+[[where]]
+file = "app/activity/feed.py"
+code = '''
+    return list(db.scalars(query.offset(page * PAGE_SIZE).limit(PAGE_SIZE)))
+'''

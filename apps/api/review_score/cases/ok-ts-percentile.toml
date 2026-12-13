@@ -1,0 +1,44 @@
+language = "typescript"
+title = "Show the slowest five percent"
+body = "Adds the 95th percentile to the latency card, using the nearest-rank method."
+
+[[files]]
+path = "src/stats/percentile.ts"
+after = '''
+/** The nearest-rank percentile: the smallest sample that at least `percent` of samples don't exceed. */
+export function percentile(samples: readonly number[], percent: number): number | null {
+  if (!(percent > 0 && percent <= 100)) throw new RangeError("percent must be above 0 and at most 100");
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const rank = Math.ceil((percent * sorted.length) / 100);
+  return sorted[rank - 1];
+}
+'''
+
+[[files]]
+path = "src/stats/percentile.test.ts"
+after = '''
+import { expect, test } from "vitest";
+
+import { percentile } from "./percentile";
+
+test("uses the nearest rank and compares numbers, not text", () => {
+  expect(percentile([100, 9, 20, 3], 50)).toBe(9);
+  expect(percentile([100, 9, 20, 3], 75)).toBe(20);
+  expect(percentile([100, 9, 20, 3], 95)).toBe(100);
+  expect(percentile([7], 1)).toBe(7);
+});
+
+test("leaves the samples as they were", () => {
+  const samples = [3, 1, 2];
+  percentile(samples, 95);
+  expect(samples).toEqual([3, 1, 2]);
+});
+
+test("has no answer without samples, and refuses a percent outside its range", () => {
+  expect(percentile([], 95)).toBeNull();
+  for (const percent of [0, -5, 101, Number.NaN]) {
+    expect(() => percentile([1], percent)).toThrow(RangeError);
+  }
+});
+'''

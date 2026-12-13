@@ -1,0 +1,52 @@
+language = "python"
+title = "Refuse orders for items that are out of stock"
+body = "Stock could go below zero. Buying now checks what is left first. The shop runs on several web workers."
+bug = "Two buyers can both read the same stock before either saves, so the last item is sold twice and one decrement is lost. It needs a row lock or a conditional update."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "shop/stock.py"
+before = '''
+from sqlalchemy.orm import Session
+
+from shop.models import Product
+
+
+class OutOfStock(Exception):
+    pass
+
+
+def take_from_stock(db: Session, product_id: int, quantity: int) -> None:
+    product = db.get_one(Product, product_id)
+    product.stock -= quantity
+    db.commit()
+'''
+after = '''
+from sqlalchemy.orm import Session
+
+from shop.models import Product
+
+
+class OutOfStock(Exception):
+    pass
+
+
+def take_from_stock(db: Session, product_id: int, quantity: int) -> None:
+    if quantity < 1:
+        raise ValueError("quantity must be at least 1")
+    product = db.get_one(Product, product_id)
+    if product.stock < quantity:
+        raise OutOfStock(product_id)
+    product.stock = product.stock - quantity
+    db.commit()
+'''
+
+[[where]]
+file = "shop/stock.py"
+code = '''
+    product = db.get_one(Product, product_id)
+    if product.stock < quantity:
+        raise OutOfStock(product_id)
+    product.stock = product.stock - quantity
+    db.commit()
+'''

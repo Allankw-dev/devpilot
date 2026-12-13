@@ -1,0 +1,80 @@
+language = "typescript"
+title = "Go back to the same page after changing the language"
+body = "Changing the language always went to the home page. It now returns to the page in ?next=, as long as that page is on our own site."
+
+[[files]]
+path = "src/routes/ownPage.ts"
+after = '''
+/** The full address of `next` if it is on our own site, otherwise our home page. */
+export function ownPage(next: unknown, origin: string): string {
+  const home = new URL("/", origin);
+  if (typeof next !== "string" || !URL.canParse(next, origin)) return home.href;
+  const target = new URL(next, origin);
+  return target.origin === home.origin ? target.href : home.href;
+}
+'''
+
+[[files]]
+path = "src/routes/ownPage.test.ts"
+after = '''
+import { expect, test } from "vitest";
+
+import { ownPage } from "./ownPage";
+
+const origin = "https://shop.example";
+
+test("keeps pages on our own site", () => {
+  expect(ownPage("/cart?step=2#pay", origin)).toBe("https://shop.example/cart?step=2#pay");
+  expect(ownPage("https://shop.example/help", origin)).toBe("https://shop.example/help");
+});
+
+test.each([
+  undefined,
+  ["/a", "/b"],
+  "https://evil.example/",
+  "//evil.example",
+  "/\\evil.example",
+  "javascript:alert(1)",
+  "https://shop.example.evil.example/",
+  "http://[",
+])("sends %s to the home page", (next) => {
+  expect(ownPage(next, origin)).toBe("https://shop.example/");
+});
+'''
+
+[[files]]
+path = "src/routes/language.ts"
+before = '''
+import { Router } from "express";
+
+import { LANGUAGES, saveLanguage } from "../language";
+
+export const language = Router();
+
+language.post("/language", async (req, res) => {
+  if (!LANGUAGES.includes(req.body.language)) {
+    res.sendStatus(400);
+    return;
+  }
+  await saveLanguage(res, req.body.language);
+  res.redirect(303, "/");
+});
+'''
+after = '''
+import { Router } from "express";
+
+import { SITE_ORIGIN } from "../config";
+import { LANGUAGES, saveLanguage } from "../language";
+import { ownPage } from "./ownPage";
+
+export const language = Router();
+
+language.post("/language", async (req, res) => {
+  if (!LANGUAGES.includes(req.body.language)) {
+    res.sendStatus(400);
+    return;
+  }
+  await saveLanguage(res, req.body.language);
+  res.redirect(303, ownPage(req.query.next, SITE_ORIGIN));
+});
+'''

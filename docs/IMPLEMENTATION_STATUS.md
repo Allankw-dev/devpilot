@@ -61,8 +61,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       session, with an explicit organization)
 - [x] Docker images for the API and web app (non-root, hash-checked runtime dependencies, base images pinned by
       digest) and `docker compose --profile app up` for the whole stack with a migration step; built and run on
-      Windows with Docker Desktop on 2026-12-09, and built in CI. Not yet: HTTPS, several API containers behind a
-      load balancer, a worker health check
+      Windows with Docker Desktop on 2026-12-09, and built in CI. HTTPS comes with the one-server
+      setup or Render. Not yet: several API containers behind a load balancer, a worker health check
 - [x] AI provider fallback (Copilot-written, merged on main): Groq/OpenRouter through an OpenAI-compatible
       provider, used when the main provider's quota is spent
 
@@ -125,6 +125,9 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [ ] Ruff and Semgrep findings feeding the review
 - [x] Posting the merge brief to GitHub as one comment, off until an admin allows it, confirmed by a person each
       time (`docs/REVIEWS.md`, migration 0018). First posted on the real GitHub on 2026-12-13
+- [x] A measured score on 30 example changes written by us: 20 with a known bug, 10 without
+      (`docs/REVIEW_SCORE.md`)
+- [ ] The same score on real bugs from open-source projects
 - [ ] Publishing review findings as comments on their lines
 
 ## Brief phase 5: AI test generation: started (drafts only)
@@ -158,7 +161,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Subscriptions, entitlements and billing through Paddle: Free, Starter and Team plans with
       member, repository, daily request and daily token limits (`docs/BILLING.md`). Off by default;
       the Paddle checkout's CSP has not been checked in a browser yet
-- [ ] Audit log, team analytics
+- [x] Audit log: member, team, GitHub-connection and AI-work actions, shown to admins
+- [ ] Team analytics
 
 ## Brief phase 8: production hardening: started
 

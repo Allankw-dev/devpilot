@@ -9,6 +9,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Review score** (`docs/REVIEW_SCORE.md`): how many known bugs the AI review catches, and how often it finds
+  fault with good code, on 30 example changes written for it. Fixed rules decide, and every miss and false alarm
+  is published. `python -m review_score` runs it with your own AI provider.
+
 - **A workspace without an AI key is told so up front.** The dashboard, code reviews, CI/CD, the assistant and code
   search show a short notice: an admin gets a link to add a key, a member is asked to tell one.
 
