@@ -17,6 +17,14 @@ web pins in `apps/web/package-lock.json`. Bump deliberately, then re-run CI.
 | API (`apps/api/Dockerfile`) | `python:3.12.16-slim-bookworm` |
 | Web (`apps/web/Dockerfile`) | `node:22.23.5-bookworm-slim` |
 
+## Server images (pinned by digest in `infra/server/compose.yml`, checked 2026-12-13)
+| Image | Tag |
+|---|---|
+| HTTPS proxy | `caddy:2.11.7-alpine` |
+| PostgreSQL with pgvector | `pgvector/pgvector:0.8.7-pg16` |
+| Redis | `redis:7.4.12-alpine` |
+
+## API image
 The API image installs `apps/api/requirements.runtime.lock`: the same pins as `requirements.lock`
 without the dev tools, with hashes. Regenerate both together after a dependency change:
 

@@ -1,0 +1,14 @@
+# One address for everything: /api/ is the API, the rest is the web app. Caddy gets and renews the
+# HTTPS certificate for SITE_HOST by itself. Requests are not logged here: addresses and query
+# strings are personal, and the API has its own log.
+{$SITE_HOST} {
+	encode zstd gzip
+	header -Server
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

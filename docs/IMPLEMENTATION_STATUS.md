@@ -170,8 +170,11 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       (`python -m app.db.prepare`), tested against the API's settings. **Not yet deployed to Render**:
       the steps were checked locally (the prepare step in the API image on PostgreSQL 16, the Blueprint
       against Render's published schema), not on Render itself
-- [ ] Sentry, OpenTelemetry, uptime alerts
-- [ ] Load testing, security review, a tried restore from backup
+- [x] One-server setup (`infra/server`, `docs/DEPLOY_SERVER.md`): HTTPS through Caddy, encrypted nightly backups sent
+      off the server, restore, updates. Run end to end on a throwaway Ubuntu system, **not yet on a real server**
+- [ ] Sentry, OpenTelemetry (uptime and missed-backup alerts: outside services, set up by hand from the guide)
+- [x] A tried restore from backup (the one-server setup)
+- [ ] Load testing, security review
 - [ ] Final production-readiness assessment
 
 ## Security and operations foundations (brief sections 6 and 15): started

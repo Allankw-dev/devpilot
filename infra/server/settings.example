@@ -1,0 +1,51 @@
+# Settings for one server (docs/DEPLOY_SERVER.md). `setup.sh` copies this to infra/server/.env and
+# fills in the generated ones. Edit that copy with: sudo nano /opt/devpilot/infra/server/.env
+# Put a value that contains $ or # in single quotes. Never commit the copy.
+
+# ---- Fill these in ----
+# The server's host name only: no https://, no / at the end. Example: yourname.duckdns.org
+SITE_HOST=
+# Supabase > Project Settings. Both values are public.
+SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+# The GitHub App's page. The private key is added with: sudo devpilot github-key FILE
+GITHUB_APP_ID=
+GITHUB_APP_SLUG=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITHUB_APP_PRIVATE_KEY=
+# Model names offered to workspaces, from the provider's model list. Code search needs the
+# embedding model, and changing it later means indexing every repository again.
+LLM_PROVIDER=gemini
+GEMINI_MODEL=
+GEMINI_EMBEDDING_MODEL=
+# ANTHROPIC_MODEL=
+# GROQ_MODEL=
+# OPENROUTER_MODEL=
+# No provider's API key here, on purpose: a workspace without its own key would spend yours.
+
+# ---- Made by setup.sh: keep a copy of this file somewhere safe ----
+POSTGRES_PASSWORD=
+# Encrypts workspaces' AI keys. Lost: every workspace has to add its keys again.
+SECRETS_ENCRYPTION_KEY=
+# Give GitHub the same value, as the app's webhook secret.
+GITHUB_WEBHOOK_SECRET=
+# Encrypts the backups. Lost: the backups are useless.
+BACKUP_PASSPHRASE=
+
+# ---- Backups ----
+# Where each night's backup is sent: an address that takes uploads (PUT), ending in /
+BACKUP_UPLOAD_URL=
+# Optional: opened after each backup that worked, so a monitor can tell you when one didn't.
+BACKUP_PING_URL=
+
+# ---- Optional ----
+# WORKER_CONCURRENCY=2
+# AI_MAX_CONCURRENT_CALLS=0
+# AI_ORG_DAILY_REQUEST_LIMIT=0
+# SMTP_HOST=
+# SMTP_PORT=587
+# SMTP_SECURITY=starttls
+# SMTP_USERNAME=
+# SMTP_PASSWORD=
+# EMAIL_FROM=

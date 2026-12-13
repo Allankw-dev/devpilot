@@ -9,7 +9,8 @@ access) and an **AI provider key** (Gemini by default).
 > from images instead. Neither sets up HTTPS, backups or monitoring, so don't expose an instance to the
 > internet until you have read [`SECURITY.md`](../SECURITY.md) and the known issues in
 > [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). To put it on the internet with HTTPS and
-> backups, use Render and [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
+> backups, use one Linux server ([`DEPLOY_SERVER.md`](DEPLOY_SERVER.md), free on Oracle Cloud) or Render
+> ([`DEPLOY_RENDER.md`](DEPLOY_RENDER.md)).
 
 ## What you need
 
@@ -208,7 +209,7 @@ the API installs only the runtime dependencies, each checked against a hash in
 `.dockerignore`; base images are pinned by digest. Only the public `NEXT_PUBLIC_*` values are build
 arguments, because build arguments can be read from an image's history.
 
-**Not covered yet:** HTTPS (put a reverse proxy such as Caddy or nginx in front, and set
+**Not covered by this Compose file** ([`DEPLOY_SERVER.md`](DEPLOY_SERVER.md) has one that adds HTTPS and backups): HTTPS (put a reverse proxy such as Caddy or nginx in front, and set
 `ENVIRONMENT=production` for HSTS and to switch off the API docs; the API then refuses to start while
 any setting is only fit for a laptop, and names which, see `docs/SECURITY.md`), more than one API container behind a
 load balancer (the API keeps no state of its own, but the Compose file publishes one fixed port),

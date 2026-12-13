@@ -107,6 +107,18 @@ the images in `apps/api/Dockerfile` and `apps/web/Dockerfile` ([`SELF_HOSTING.md
   request state in memory, and limits and job claims live in PostgreSQL.
 - **Logs** go to standard output as JSON (the format above); `docker compose logs` reads them.
 
+## Running on one server
+
+`infra/server/compose.yml` runs the same images on one Linux server ([`DEPLOY_SERVER.md`](DEPLOY_SERVER.md)).
+
+- **`sudo devpilot update`** backs up, pulls `main`, builds on the server, then runs `python -m app.db.prepare` by
+  itself. Only when that works are the API, worker and web app replaced. Plain `docker compose up` doesn't run it.
+- **Reachable from outside:** Caddy only. PostgreSQL and Redis are on a Docker network without a way out, and the web
+  app can't reach them. `firewall.sh` keeps containers away from the cloud provider's local addresses.
+- **Backups** are `pg_dump` files encrypted with GnuPG, made nightly by a systemd timer and sent to a write-only address.
+  Every one is read back before it counts. `devpilot check-backup` loads one into a scratch database.
+- **Logs** are capped at 30 MB per container.
+
 ## Running on Render
 
 `render.yaml` deploys the same images to Render ([`DEPLOY_RENDER.md`](DEPLOY_RENDER.md)).
