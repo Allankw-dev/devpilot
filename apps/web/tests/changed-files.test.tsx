@@ -66,6 +66,19 @@ describe("<ChangedFiles>", () => {
     );
   });
 
+  it("tells a screen reader each line's number and whether it was added or removed", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<ChangedFiles orgId="org-1" prId="pr-1" findings={[finding()]} stale={false} />);
+    await user.click(screen.getByRole("button", { name: "Show changed files" }));
+    const row = (text: string) => screen.getByText(text).closest("tr")!;
+    await screen.findByText("return ok");
+    expect(within(row("return ok")).getByRole("cell", { name: "old line 11" })).toHaveTextContent("11");
+    expect(within(row("return ok")).getByRole("cell", { name: "removed" })).toHaveTextContent("−");
+    expect(within(row("<b>if retry:</b>")).getByRole("cell", { name: "new line 11" })).toBeInTheDocument();
+    expect(within(row("<b>if retry:</b>")).getByRole("cell", { name: "added" })).toHaveTextContent("+");
+    expect(within(row("check(user)")).queryByRole("cell", { name: /added|removed/ })).toBeNull();
+  });
+
   it("marks findings on their lines and opens files that have them", async () => {
     const user = userEvent.setup();
     renderWithQuery(

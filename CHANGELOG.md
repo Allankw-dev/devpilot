@@ -137,6 +137,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Changed
 
+- **Simpler code where it was hardest to follow**: the Groq and OpenRouter adapter, the search for import circles,
+  indexing failures, the reading of failed CI jobs and the choice of what a review reads are split into small functions. They give
+  the same results as before.
+- **`DATABASE_URL`'s built-in default no longer contains a password.** Docker Compose and `.env.example` set it
+  as before.
+
 - **`DATABASE_URL` accepts `postgresql://` and `postgres://`** (what Render and other hosts give
   out); they are read as `postgresql+psycopg://`.
 - **The web image takes `NEXT_PUBLIC_BILLING_PROVIDER` as a build argument.** Before, an image
@@ -180,6 +186,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
   network, and Redis has no password.
 
 ### Fixed
+
+- **Code reviews on a narrow window**: the buttons squeezed the title into a thin column. They now move below it.
+- **Screen readers**: a pull request's changed lines now say their line number and whether they were added or removed,
+  and the workspace list works the way it is announced.
 
 - **Reviews marked out of date too easily**: a comment or a label on a pull request made its review look old, and
   reviewing again spent another AI request on the same code. The commit now decides when it is known.

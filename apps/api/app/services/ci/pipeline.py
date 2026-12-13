@@ -276,6 +276,44 @@ def _problem_for(exc: GitHubError, ran: bool) -> str:
     return f"GitHub error {exc.status}"
 
 
+def _read_job(
+    github: GitHubClient, iid: int, repo: str, job: dict[str, Any], max_chars: int, max_bytes: int
+) -> JobInput:
+    """One failed job: its failed steps and the useful part of its log, or why there is none.
+    Raises when GitHub is limiting us or down, so the whole analysis is tried again later."""
+    name = str(job.get("name") or f"job {job.get('id')}")[:120]
+    steps = [
+        str(s.get("name") or "")[:120]
+        for s in (job.get("steps") or [])
+        if isinstance(s, dict) and s.get("conclusion") in _FAILED
+    ]
+    conclusion = str(job.get("conclusion") or "failure")
+    try:
+        raw, cut = github.installation_job_log(iid, repo, int(job["id"]), max_bytes=max_bytes)
+    except GitHubRateLimited:
+        raise
+    except GitHubError as exc:
+        if exc.status is None or exc.status >= 500:
+            raise
+        problem = _problem_for(exc, ran=bool(job.get("steps")))
+        return JobInput(name, conclusion, steps, None, problem)
+    excerpt = build_excerpt(raw, max_chars=max_chars, cut_before=cut)
+    if not excerpt.text:
+        return JobInput(name, conclusion, steps, None, "the log is empty")
+    return JobInput(name, conclusion, steps, excerpt)
+
+
+def _no_log_reason(inputs: list[JobInput]) -> str:
+    why = "; ".join(f"{j.name}: {j.problem}" for j in inputs)
+    hint = ""
+    if any(j.problem == NEVER_STARTED for j in inputs):
+        hint = (
+            " Open the run on GitHub to see why: jobs that never start, for example because "
+            "of a runner or billing problem, have no log."
+        )
+    return f"No log could be read for this run ({why}).{hint}"
+
+
 def _analyze(
     db: Session,
     github: GitHubClient,
@@ -316,43 +354,15 @@ def _analyze(
 
     inputs: list[JobInput] = []
     for job in chosen:
-        name = str(job.get("name") or f"job {job.get('id')}")[:120]
-        steps = [
-            str(s.get("name") or "")[:120]
-            for s in (job.get("steps") or [])
-            if isinstance(s, dict) and s.get("conclusion") in _FAILED
-        ]
-        conclusion = str(job.get("conclusion") or "failure")
-        try:
-            raw, cut = github.installation_job_log(
-                iid, repo.full_name, int(job["id"]), max_bytes=settings.ci_max_log_bytes
-            )
-        except GitHubRateLimited:
-            raise
-        except GitHubError as exc:
-            if exc.status is None or exc.status >= 500:
-                raise  # transient: try the whole analysis again later
-            ran = bool(job.get("steps"))
-            inputs.append(JobInput(name, conclusion, steps, None, _problem_for(exc, ran)))
-            continue
-        excerpt = build_excerpt(raw, max_chars=per_job, cut_before=cut)
-        if not excerpt.text:
-            inputs.append(JobInput(name, conclusion, steps, None, "the log is empty"))
-            continue
-        inputs.append(JobInput(name, conclusion, steps, excerpt))
-        analysis.heartbeat_at = datetime.now(UTC)
-        db.commit()
-        still_ours()  # between log downloads
+        found = _read_job(github, iid, repo.full_name, job, per_job, settings.ci_max_log_bytes)
+        inputs.append(found)
+        if found.excerpt is not None:
+            analysis.heartbeat_at = datetime.now(UTC)
+            db.commit()
+            still_ours()  # between log downloads
 
     if not any(j.excerpt is not None for j in inputs):
-        why = "; ".join(f"{j.name}: {j.problem}" for j in inputs)
-        hint = ""
-        if any(j.problem == NEVER_STARTED for j in inputs):
-            hint = (
-                " Open the run on GitHub to see why: jobs that never start, for example because "
-                "of a runner or billing problem, have no log."
-            )
-        raise CiFailed(f"No log could be read for this run ({why}).{hint}")
+        raise CiFailed(_no_log_reason(inputs))
 
     still_ours()  # before spending tokens
     result = analyze_failure(

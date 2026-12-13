@@ -21,6 +21,12 @@ REDACTED = "[line withheld: looks like a credential]"
 _HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 # Reviewing a pull request is different from indexing: we want config, workflows and SQL too.
 _RULES = FileRules(max_bytes=10**9)
+# The rules' reasons we act on, in the words used when a review says what it left out.
+_LEFT_OUT = {
+    "secret_file": "secret_file",
+    "excluded": "generated_or_binary",
+    "unsupported": "unsupported_type",
+}
 
 LineKind = Literal["add", "del", "ctx"]
 
@@ -147,6 +153,23 @@ def scan_for_credentials(fd: FileDiff) -> list[Redaction]:
     ]
 
 
+def _render_hunk(hunk: Hunk) -> list[str]:
+    # Every kind of line, not only added ones: a PR that deletes a leaked key still shows the key
+    # on its removed lines, and the key is usually still live. The hunk is read as one text, so a
+    # private key is withheld whole, even when the hunk starts inside it.
+    hidden = secret_lines([ln.text for ln in hunk.lines])
+    block = [hunk.header]
+    for i, ln in enumerate(hunk.lines):
+        text = REDACTED if i in hidden else ln.text
+        if len(text) > MAX_LINE_CHARS:
+            text = text[:MAX_LINE_CHARS] + " …[cut]"
+        if ln.kind == "del":
+            block.append(f"      - {text}")
+        else:
+            block.append(f"{ln.new_no:>5} {'+' if ln.kind == 'add' else ' '} {text}")
+    return block
+
+
 def render_file(fd: FileDiff, budget: int) -> RenderedFile:
     """The diff of one file as numbered text. Lines that look like credentials are withheld.
     Stops adding hunks once `budget` characters are used."""
@@ -160,39 +183,45 @@ def render_file(fd: FileDiff, budget: int) -> RenderedFile:
     added: set[int] = set()
     truncated = False
     for hunk in fd.hunks:
-        block: list[str] = [hunk.header]
-        hunk_visible: list[int] = []
-        hunk_added: list[int] = []
-        # Every kind of line, not only added ones: a PR that deletes a leaked key still shows
-        # the key on its removed lines, and the key is usually still live. The hunk is read as
-        # one text, so a private key is withheld whole, even when the hunk starts inside it.
-        hidden = secret_lines([ln.text for ln in hunk.lines])
-        for i, ln in enumerate(hunk.lines):
-            text = ln.text
-            if i in hidden:
-                text = REDACTED
-            if len(text) > MAX_LINE_CHARS:
-                text = text[:MAX_LINE_CHARS] + " …[cut]"
-            if ln.kind == "del":
-                block.append(f"      - {text}")
-            else:
-                assert ln.new_no is not None
-                marker = "+" if ln.kind == "add" else " "
-                block.append(f"{ln.new_no:>5} {marker} {text}")
-                hunk_visible.append(ln.new_no)
-                if ln.kind == "add":
-                    hunk_added.append(ln.new_no)
+        block = _render_hunk(hunk)
         size = sum(len(x) + 1 for x in block)
         if used + size > budget and used > len(header):
             truncated = True
             break
         out.extend(block)
         used += size
-        visible.update(hunk_visible)
-        added.update(hunk_added)
+        visible.update(ln.new_no for ln in hunk.lines if ln.new_no is not None)
+        added.update(ln.new_no for ln in hunk.lines if ln.kind == "add" and ln.new_no is not None)
     if truncated:
         out.append("[the rest of this file's diff was left out to stay within the review budget]")
     return RenderedFile(fd.path, "\n".join(out), visible, added, truncated)
+
+
+def _file_diff(item: dict[str, Any]) -> FileDiff | tuple[str, str]:
+    """One entry of GitHub's file list, or (why it is left out, its path)."""
+    path = clean_path(str(item.get("filename", "")))
+    if path is None:
+        return "odd_path", ""
+    status = str(item.get("status", "modified"))
+    if status == "removed":
+        return "deleted", path
+    reason = _RULES.skip_reason(path, 1)
+    if reason in _LEFT_OUT:
+        return _LEFT_OUT[reason], path
+    patch = item.get("patch")
+    # No patch: binary, too large for GitHub to show, or a pure rename.
+    hunks = parse_patch(patch) if isinstance(patch, str) else []
+    if not hunks:
+        return "no_diff", path
+    previous = item.get("previous_filename")
+    return FileDiff(
+        path=path,
+        status=status,
+        previous_path=str(previous) if previous else None,
+        additions=int(item.get("additions", 0) or 0),
+        deletions=int(item.get("deletions", 0) or 0),
+        hunks=hunks,
+    )
 
 
 def select_files(
@@ -210,43 +239,16 @@ def select_files(
 
     candidates: list[FileDiff] = []
     for item in github_files:
-        path = clean_path(str(item.get("filename", "")))
-        status = str(item.get("status", "modified"))
-        if path is None:
-            skip("odd_path")
+        found = _file_diff(item)
+        if isinstance(found, FileDiff):
+            candidates.append(found)
             continue
-        reason = _RULES.skip_reason(path, 1)
-        if status == "removed":
-            if len(sel.deleted) < MAX_DELETED_LISTED:
-                sel.deleted.append(path)
-            skip("deleted")
-            continue
-        if reason == "secret_file":
+        reason, path = found
+        skip(reason)
+        if reason == "deleted" and len(sel.deleted) < MAX_DELETED_LISTED:
+            sel.deleted.append(path)
+        elif reason == "secret_file":
             sel.secret_files.append(path)  # never read, but worth flagging
-            skip("secret_file")
-            continue
-        if reason in ("excluded", "unsupported"):
-            skip("generated_or_binary" if reason == "excluded" else "unsupported_type")
-            continue
-        patch = item.get("patch")
-        if not isinstance(patch, str) or not patch:
-            skip("no_diff")  # binary, too large for GitHub to show, or a pure rename
-            continue
-        hunks = parse_patch(patch)
-        if not hunks:
-            skip("no_diff")
-            continue
-        previous = item.get("previous_filename")
-        candidates.append(
-            FileDiff(
-                path=path,
-                status=status,
-                previous_path=str(previous) if previous else None,
-                additions=int(item.get("additions", 0) or 0),
-                deletions=int(item.get("deletions", 0) or 0),
-                hunks=hunks,
-            )
-        )
 
     for fd in candidates:  # every file is scanned, even those the review budget leaves out
         sel.redactions.extend(scan_for_credentials(fd))

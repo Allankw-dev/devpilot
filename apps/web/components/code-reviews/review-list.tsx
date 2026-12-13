@@ -139,7 +139,8 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
               const label = reviewActionLabel(row);
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                  <div className="min-w-0 flex-1">
+                  {/* basis: on a narrow window the buttons drop to the next line instead of squeezing the title */}
+                  <div className="min-w-0 flex-1 basis-64">
                     <a href={row.html_url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
                       {row.title}
                     </a>
