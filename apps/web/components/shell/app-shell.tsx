@@ -4,6 +4,7 @@ import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { AiKeyNotice } from "@/components/shell/ai-key-notice";
 import { Sidebar } from "@/components/shell/sidebar";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { useWorkspace } from "@/components/shell/workspace-provider";
@@ -114,6 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ThemeToggle />
         </header>
         <main id="main" className="rise mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 lg:py-10">
+          <AiKeyNotice />
           {children}
         </main>
       </div>

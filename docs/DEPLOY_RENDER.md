@@ -2,8 +2,8 @@
 
 This puts DevPilot on the internet with HTTPS, from the `main` branch of your GitHub repository,
 using the Blueprint in `render.yaml`. It takes about an hour the first time. You need accounts at
-Render, Supabase (already set up for sign-in, `docs/AUTH.md`), GitHub (the GitHub App,
-`docs/GITHUB.md`) and Google AI Studio (the Gemini key, `docs/AI.md`).
+Render, Supabase (already set up for sign-in, `docs/AUTH.md`) and GitHub (the GitHub App,
+`docs/GITHUB.md`). The server needs no AI key: each workspace adds its own.
 
 What Render runs:
 
@@ -49,7 +49,6 @@ GITHUB_WEBHOOK_SECRET=<a long random string, the same one you give GitHub in ste
 GITHUB_APP_PRIVATE_KEY=<the whole .pem file's text, BEGIN and END lines included>
 LLM_PROVIDER=gemini
 SECRETS_ENCRYPTION_KEY=<generate one as docs/AI.md says, "Workspace keys", and keep a copy>
-GEMINI_API_KEY=<from Google AI Studio; leave this line out if each workspace should bring its own key>
 GEMINI_MODEL=<a current Gemini model name>
 GEMINI_EMBEDDING_MODEL=<a current Gemini embedding model name>
 ```
@@ -60,13 +59,21 @@ Optional, the same way (each is explained in `.env.example`):
 SUPABASE_JWT_SECRET=<only for old Supabase projects that sign with HS256>
 AI_ORG_DAILY_TOKEN_LIMIT=<a daily token budget per workspace; 0 is off>
 AI_MAX_CONCURRENT_CALLS=<a cap on AI calls at once across the API and worker; 0 is off>
-GROQ_API_KEY=<a fallback provider when Gemini's quota is spent>
-GROQ_MODEL=<its model name>
+ANTHROPIC_MODEL=<the Claude model offered to a workspace that adds an Anthropic key>
+GROQ_MODEL=<the same for Groq>
+OPENROUTER_MODEL=<the same for OpenRouter>
 ```
 <!-- devpilot-settings -->
 
 If Render's editor won't take the private key's line breaks, put it on one line with `\n` where
 each line break was; the API accepts both.
+
+**No `*_API_KEY` for an AI provider is listed, on purpose.** A workspace without a key of its own uses the
+server's, so with one set here everyone who signs up would spend your quota. Without it, the pages that need AI ask a
+workspace's admin to add a key under **Integrations**, while the dependency map, Impact and merge briefs
+work without one. The model names stay: they are what a workspace is offered by default, and code search needs
+`GEMINI_EMBEDDING_MODEL`. Your own workspace adds its key the same way. If you do want to pay for everyone's AI, add
+`GEMINI_API_KEY` here and set `AI_ORG_DAILY_REQUEST_LIMIT`.
 
 Leave email and billing out for now (steps 6 and 7).
 
@@ -118,8 +125,8 @@ Then open the web address. You'll see the sign-in page; signing in needs step 5 
 - Webhook URL: `https://<API address>/api/v1/webhooks/github`.
 - Webhook secret: the same value as `GITHUB_WEBHOOK_SECRET`.
 
-Now sign up on the web address, confirm your email, create a workspace, connect GitHub and index a
-repository. Indexing runs on the worker; its progress shows on the repository page.
+Now sign up on the web address, confirm your email, create a workspace, connect GitHub, add your AI key
+under **Integrations** and index a repository. Indexing runs on the worker; its progress shows on the repository page.
 
 ## 6. Email invitations (once you own a domain)
 
