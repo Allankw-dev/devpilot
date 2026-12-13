@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Automatic reviews and late events (2026-12-13)
+
+GitHub doesn't promise to deliver webhook events in order.
+
+- **A late event no longer reviews the same code again.** When the commit wasn't known, the choice fell back to the pull
+  request's time of change, which a label also moves, so a late event could spend another AI request for nothing.
+- **A new commit is still reviewed when a later event overtakes it.** If a label event arrives first, it brings the new
+  commit but starts no review, so the late event that belongs to the commit has to. Skipping every late event would
+  have left that commit without a review.
+
+Checks:
+
+- API on SQLite, full suite: 1872 passed, 86 skipped.
+- API on PostgreSQL 16, the review and webhook tests: 654 passed, 14 skipped.
+- ruff and mypy clean.
+- The new-commit test failed before the second half of the fix and passes with it.
+
 ## New users are asked for their own AI key (2026-12-13)
 
 An online server has no AI key, so someone who signs up has to add one before reviews, answers or code search work.

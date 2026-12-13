@@ -302,11 +302,33 @@ def test_a_late_event_neither_rewinds_the_pull_request_nor_repeats_the_review(en
     switch(env, True)
     env.script(review_json(), review_json())
     hook(env, "synchronize", updated=LATER, sha=SAME, title="Newest title")
-    assert hook(env, "synchronize", sha=OTHER, title="Older title").endswith("not needed (cached)")
+    assert hook(env, "synchronize", sha=OTHER, title="Older title").endswith(
+        "automatic review skipped: late event"
+    )
     assert len(reviews(env)) == 1
     with env.factory() as db:
         pr = db.get(PullRequest, env.prs[1])
         assert pr is not None and pr.title == "Newest title"
+
+
+def test_a_late_event_does_not_use_timestamp_fallback(env: ReviewEnv) -> None:
+    switch(env, True)
+    hook(env, "opened", sha=SAME)
+    assert hook(env, "labeled", updated=LATER).endswith("pull request recorded")
+    assert hook(env, "synchronize", sha=OTHER).endswith(
+        "automatic review skipped: late event"
+    )
+    assert len(reviews(env)) == 1
+
+
+def test_a_new_commit_is_reviewed_when_a_label_event_overtakes_its_own(env: ReviewEnv) -> None:
+    """Only the label event, which starts no review, brought the new commit in time."""
+    switch(env, True)
+    env.script(review_json(), review_json())
+    hook(env, "opened", sha=SAME)
+    hook(env, "labeled", updated=LATER, sha=OTHER)
+    assert hook(env, "synchronize", sha=OTHER).endswith("automatic review queued")
+    assert len(reviews(env)) == 2
 
 
 def test_an_opened_event_that_arrives_late_still_starts_the_review(env: ReviewEnv) -> None:

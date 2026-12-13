@@ -101,7 +101,7 @@ When it is on, GitHub's `pull_request` webhook starts a review when a pull reque
   The commit decides this, not GitHub's "last updated" time, so the commit being reviewed is saved as
   soon as a review starts.
 - **Events can arrive together or out of order.** Events for one repository's pull requests are taken one at
-  a time, a late event never puts older data back, and a person clicking **Review** at the same moment as
+  a time, a late event never puts older data back and starts a review only for code that has none, and a person clicking **Review** at the same moment as
   an event gets one review, not two.
 - **On a public repository anyone can open a pull request**, so strangers can use up the workspace's
   daily AI requests. The daily cap is the limit; leave this off for public repositories if that matters.
