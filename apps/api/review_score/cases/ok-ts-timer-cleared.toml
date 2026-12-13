@@ -1,0 +1,71 @@
+language = "typescript"
+title = "Keep the relative time on the header up to date"
+body = "The header says '3 min ago' and stayed that way until a reload. It now updates every half minute."
+
+[[files]]
+path = "src/hooks/useNow.ts"
+after = '''
+import { useEffect, useState } from "react";
+
+/** The current time, renewed every `everyMs` while the component is on the page. */
+export function useNow(everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs]);
+
+  return now;
+}
+'''
+
+[[files]]
+path = "src/hooks/useNow.test.ts"
+after = '''
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { useNow } from "./useNow";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(1_000_000);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("renews the time and stops after unmounting", () => {
+  const { result, unmount } = renderHook(() => useNow(30_000));
+  expect(result.current).toBe(1_000_000);
+  act(() => {
+    vi.advanceTimersByTime(30_000);
+  });
+  expect(result.current).toBe(1_030_000);
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+'''
+
+[[files]]
+path = "src/components/UpdatedAt.tsx"
+before = '''
+import { relativeTime } from "../time";
+
+export function UpdatedAt({ at }: { at: number }) {
+  return <span>Updated {relativeTime(at, Date.now())}</span>;
+}
+'''
+after = '''
+import { useNow } from "../hooks/useNow";
+import { relativeTime } from "../time";
+
+const EVERY_MS = 30_000;
+
+export function UpdatedAt({ at }: { at: number }) {
+  const now = useNow(EVERY_MS);
+  return <span>Updated {relativeTime(at, now)}</span>;
+}
+'''

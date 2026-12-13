@@ -1,0 +1,65 @@
+language = "python"
+title = "Serve ticket attachments"
+body = "Support agents can open the files customers attached to a ticket. Uploads are stored in one folder per ticket."
+bug = "The file name from the URL is joined to the folder without a check, so ../ or an absolute path reads any file the server can."
+categories = ["security"]
+
+[[files]]
+path = "support/attachments.py"
+before = '''
+from pathlib import Path
+
+from support.settings import UPLOAD_ROOT
+
+
+def folder_for(ticket_id: int) -> Path:
+    return Path(UPLOAD_ROOT) / str(ticket_id)
+
+
+def list_attachments(ticket_id: int) -> list[str]:
+    folder = folder_for(ticket_id)
+    if not folder.is_dir():
+        return []
+    return sorted(p.name for p in folder.iterdir() if p.is_file())
+'''
+after = '''
+from pathlib import Path
+
+from flask import abort, request, send_file
+
+from support.auth import agent_required
+from support.settings import UPLOAD_ROOT
+from support.web import app
+
+
+def folder_for(ticket_id: int) -> Path:
+    return Path(UPLOAD_ROOT) / str(ticket_id)
+
+
+def list_attachments(ticket_id: int) -> list[str]:
+    folder = folder_for(ticket_id)
+    if not folder.is_dir():
+        return []
+    return sorted(p.name for p in folder.iterdir() if p.is_file())
+
+
+@app.get("/tickets/<int:ticket_id>/attachment")
+@agent_required
+def open_attachment(ticket_id: int):
+    name = request.args.get("name", "")
+    path = folder_for(ticket_id) / name
+    if not path.is_file():
+        abort(404)
+    return send_file(path, as_attachment=True)
+'''
+
+[[where]]
+file = "support/attachments.py"
+code = '''
+def open_attachment(ticket_id: int):
+    name = request.args.get("name", "")
+    path = folder_for(ticket_id) / name
+    if not path.is_file():
+        abort(404)
+    return send_file(path, as_attachment=True)
+'''

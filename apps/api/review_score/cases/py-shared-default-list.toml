@@ -1,0 +1,49 @@
+language = "python"
+title = "Let callers choose the export columns"
+body = "Exports always had the same three columns. Callers can now pass their own, and a total column is added when asked for."
+bug = "The default list is created once and appended to, so after one export with totals every later default export also has a total column, and it is added again each time."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "reports/export.py"
+before = '''
+import csv
+import io
+
+
+def export_orders(orders: list[dict]) -> str:
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=["id", "customer", "amount"], extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(orders)
+    return out.getvalue()
+'''
+after = '''
+import csv
+import io
+
+
+def export_orders(
+    orders: list[dict],
+    columns: list[str] = ["id", "customer", "amount"],
+    with_total: bool = False,
+) -> str:
+    if with_total:
+        columns.append("total")
+        orders = [{**o, "total": o["amount"] + o["tax"]} for o in orders]
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(orders)
+    return out.getvalue()
+'''
+
+[[where]]
+file = "reports/export.py"
+code = '''
+    columns: list[str] = ["id", "customer", "amount"],
+    with_total: bool = False,
+) -> str:
+    if with_total:
+        columns.append("total")
+'''

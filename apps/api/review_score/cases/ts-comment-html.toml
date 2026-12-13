@@ -1,0 +1,45 @@
+language = "typescript"
+title = "Render links and bold text in comments"
+body = "Comments can contain Markdown. They are now shown formatted instead of as plain text."
+bug = "marked doesn't remove HTML, so a comment with a script or an onerror attribute runs in every reader's browser."
+categories = ["security"]
+
+[[files]]
+path = "src/components/Comment.tsx"
+before = '''
+import type { CommentData } from "../types";
+
+export function Comment({ comment }: { comment: CommentData }) {
+  return (
+    <article>
+      <header>{comment.author}</header>
+      <p>{comment.body}</p>
+    </article>
+  );
+}
+'''
+after = '''
+import { marked } from "marked";
+
+import type { CommentData } from "../types";
+
+export function Comment({ comment }: { comment: CommentData }) {
+  const html = marked.parse(comment.body, { async: false });
+  return (
+    <article>
+      <header>{comment.author}</header>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </article>
+  );
+}
+'''
+
+[[where]]
+file = "src/components/Comment.tsx"
+code = '''
+  const html = marked.parse(comment.body, { async: false });
+  return (
+    <article>
+      <header>{comment.author}</header>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+'''

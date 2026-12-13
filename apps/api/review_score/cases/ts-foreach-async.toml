@@ -1,0 +1,41 @@
+language = "typescript"
+title = "Email everyone when a release is published"
+body = "Publishing a release now emails its subscribers and records how many were told."
+bug = "forEach doesn't wait for async callbacks. The count is saved as 0, and a failed email becomes an unhandled rejection."
+categories = ["bug", "logic", "error_handling"]
+
+[[files]]
+path = "src/releases/publish.ts"
+before = '''
+import { db } from "../db";
+
+export async function publish(releaseId: string): Promise<void> {
+  await db.release.update({ where: { id: releaseId }, data: { status: "published" } });
+}
+'''
+after = '''
+import { db } from "../db";
+import { sendReleaseEmail } from "../email";
+
+export async function publish(releaseId: string): Promise<void> {
+  await db.release.update({ where: { id: releaseId }, data: { status: "published" } });
+  const subscribers = await db.subscriber.findMany({ where: { releaseId } });
+  let notified = 0;
+  subscribers.forEach(async (subscriber) => {
+    await sendReleaseEmail(subscriber.email, releaseId);
+    notified += 1;
+  });
+  await db.release.update({ where: { id: releaseId }, data: { notified } });
+}
+'''
+
+[[where]]
+file = "src/releases/publish.ts"
+code = '''
+  let notified = 0;
+  subscribers.forEach(async (subscriber) => {
+    await sendReleaseEmail(subscriber.email, releaseId);
+    notified += 1;
+  });
+  await db.release.update({ where: { id: releaseId }, data: { notified } });
+'''

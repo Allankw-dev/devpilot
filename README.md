@@ -102,6 +102,9 @@ Click **Review** on a pull request for an AI review with findings (file, lines, 
 The **merge brief** above it says which files to look at first and why. Reviews are never posted to GitHub; a
 member can post the brief as one comment, if an admin allows it. See [`docs/REVIEWS.md`](docs/REVIEWS.md).
 
+How many bugs does it find, and how often does it cry wolf? The measured result, misses included, is in
+[`docs/REVIEW_SCORE.md`](docs/REVIEW_SCORE.md).
+
 ## CI failure analysis
 
 Click **Analyze** on a failed GitHub Actions run for an AI explanation of what broke and why, with

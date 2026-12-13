@@ -1,0 +1,35 @@
+language = "typescript"
+title = "Per-customer discount"
+body = "Customers can have their own discount. Those without one get the default of 10 percent. Some contracts say 0 percent."
+bug = "|| treats 0 as missing, so a customer whose contract says 0 percent gets the default 10 percent discount."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "src/pricing/discount.ts"
+before = '''
+const DEFAULT_DISCOUNT = 10;
+
+export function priceFor(cents: number): number {
+  return Math.round(cents * (1 - DEFAULT_DISCOUNT / 100));
+}
+'''
+after = '''
+const DEFAULT_DISCOUNT = 10;
+
+export interface Customer {
+  id: string;
+  /** Percent, 0 to 100. Missing when nothing was agreed. */
+  discount?: number;
+}
+
+export function priceFor(cents: number, customer: Customer): number {
+  const discount = customer.discount || DEFAULT_DISCOUNT;
+  return Math.round(cents * (1 - discount / 100));
+}
+'''
+
+[[where]]
+file = "src/pricing/discount.ts"
+code = '''
+  const discount = customer.discount || DEFAULT_DISCOUNT;
+'''

@@ -1,0 +1,73 @@
+language = "typescript"
+title = "Only admins can delete a project"
+body = "Deleting a project was open to every member. The route now checks the role first."
+bug = "isAdmin is async and is not awaited. A promise is always truthy, so the check never refuses anyone."
+categories = ["security", "bug", "logic"]
+
+[[files]]
+path = "src/auth/roles.ts"
+before = '''
+import { db } from "../db";
+
+export async function roleOf(userId: string, orgId: string): Promise<string | null> {
+  const row = await db.membership.findFirst({ where: { userId, orgId } });
+  return row?.role ?? null;
+}
+'''
+after = '''
+import { db } from "../db";
+
+export async function roleOf(userId: string, orgId: string): Promise<string | null> {
+  const row = await db.membership.findFirst({ where: { userId, orgId } });
+  return row?.role ?? null;
+}
+
+export async function isAdmin(userId: string, orgId: string): Promise<boolean> {
+  return (await roleOf(userId, orgId)) === "admin";
+}
+'''
+
+[[files]]
+path = "src/routes/projects.ts"
+before = '''
+import { Router } from "express";
+
+import { requireMember } from "../auth/middleware";
+import { db } from "../db";
+
+export const projects = Router();
+
+projects.delete("/orgs/:orgId/projects/:id", requireMember, async (req, res) => {
+  const { orgId, id } = req.params;
+  const { count } = await db.project.deleteMany({ where: { id, orgId } });
+  res.sendStatus(count === 0 ? 404 : 204);
+});
+'''
+after = '''
+import { Router } from "express";
+
+import { requireMember } from "../auth/middleware";
+import { isAdmin } from "../auth/roles";
+import { db } from "../db";
+
+export const projects = Router();
+
+projects.delete("/orgs/:orgId/projects/:id", requireMember, async (req, res) => {
+  const { orgId, id } = req.params;
+  if (!isAdmin(req.user.id, orgId)) {
+    res.sendStatus(403);
+    return;
+  }
+  const { count } = await db.project.deleteMany({ where: { id, orgId } });
+  res.sendStatus(count === 0 ? 404 : 204);
+});
+'''
+
+[[where]]
+file = "src/routes/projects.ts"
+code = '''
+  if (!isAdmin(req.user.id, orgId)) {
+    res.sendStatus(403);
+    return;
+  }
+'''

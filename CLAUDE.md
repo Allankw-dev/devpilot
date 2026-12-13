@@ -33,7 +33,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - Answers about code must come from numbered sources and be citation-checked server-side; render model text
   as plain React nodes, never as HTML.
 - Never post to GitHub or change a repository on a model's say-so. Review findings are checked against
-  the real diff server-side, credential-looking lines never go to the model, and the app stays read-only.
+  the real diff server-side, credential-looking lines never go to the model. The app stays read-only with one exception: the merge
+  brief's comment, whose exact text a person confirms each time, on a repository whose admin allowed it.
 - The dependency map (`mapped_files`, `code_imports`) never needs AI: `_build_map` runs before the provider is
   contacted and swaps the whole map in one transaction. Anything built on it (graph, Impact, merge brief) reads
   `map_facts`, never `commit_sha` or the AI index's status (`docs/INDEXING.md`).
@@ -75,6 +76,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 
 ## Commands
 - API: `cd apps/api && pytest && ruff check . && mypy .`
+- Review score: `cd apps/api && python -m review_score` (30 AI requests; needed after changing the review prompt).
+  Never change an example or a rule to improve the result (`docs/REVIEW_SCORE.md`).
 - Web: `cd apps/web && npm run lint && npm run typecheck && npm run build`
 - Infra: `docker compose up -d`, then `cd apps/api && alembic upgrade head`
 - Worker: `cd apps/api && celery -A app.jobs.celery_app worker --loglevel=info --pool=solo`

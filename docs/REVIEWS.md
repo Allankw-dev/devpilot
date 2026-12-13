@@ -8,6 +8,9 @@ explanation, a suggested fix and a confidence.
 Markdown** to paste a review into a GitHub comment yourself. The one thing DevPilot can post is the merge
 brief, and only when a person confirms it (see "Posting the brief to GitHub" below).
 
+How many known bugs a review catches, and how often it finds fault with good code, is measured in
+[`REVIEW_SCORE.md`](REVIEW_SCORE.md).
+
 ## Try it
 
 1. Sync GitHub (**Sync now**) so your pull requests appear.

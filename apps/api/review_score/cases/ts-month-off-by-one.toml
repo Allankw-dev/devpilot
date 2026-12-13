@@ -1,0 +1,30 @@
+language = "typescript"
+title = "Read due dates as local dates"
+body = "new Date('2026-03-05') is midnight UTC, so people west of London saw the day before. Due dates are now built from their parts."
+bug = "The Date constructor counts months from 0, so every due date ends up one month late."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "src/dates/due.ts"
+before = '''
+/** Reads a due date such as 2026-03-05. */
+export function parseDue(value: string): Date {
+  return new Date(value);
+}
+'''
+after = '''
+/** Reads a due date such as 2026-03-05 as a day in the reader's own time zone. */
+export function parseDue(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) throw new Error(`Not a date: ${value}`);
+  const [year, month, day] = match.slice(1).map(Number);
+  return new Date(year, month, day);
+}
+'''
+
+[[where]]
+file = "src/dates/due.ts"
+code = '''
+  const [year, month, day] = match.slice(1).map(Number);
+  return new Date(year, month, day);
+'''

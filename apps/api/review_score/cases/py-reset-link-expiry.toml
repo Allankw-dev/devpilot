@@ -1,0 +1,73 @@
+language = "python"
+title = "Password reset links expire after an hour"
+body = "Reset links used to work forever. They now stop working one hour after they were sent."
+bug = "The comparison is the wrong way round: fresh links are refused and expired ones are accepted."
+categories = ["security", "bug", "logic"]
+
+[[files]]
+path = "accounts/reset.py"
+before = '''
+import hashlib
+import secrets
+
+from accounts.models import ResetLink, User
+
+
+def create_link(db, user: User) -> str:
+    raw = secrets.token_urlsafe(32)
+    db.add(ResetLink(user_id=user.id, digest=_digest(raw)))
+    db.commit()
+    return raw
+
+
+def use_link(db, raw: str) -> User | None:
+    link = db.query(ResetLink).filter_by(digest=_digest(raw)).one_or_none()
+    if link is None:
+        return None
+    user = db.get(User, link.user_id)
+    db.delete(link)
+    db.commit()
+    return user
+
+
+def _digest(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+'''
+after = '''
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from accounts.models import ResetLink, User
+
+LIFETIME = timedelta(hours=1)
+
+
+def create_link(db, user: User) -> str:
+    raw = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + LIFETIME
+    db.add(ResetLink(user_id=user.id, digest=_digest(raw), expires_at=expires_at))
+    db.commit()
+    return raw
+
+
+def use_link(db, raw: str) -> User | None:
+    link = db.query(ResetLink).filter_by(digest=_digest(raw)).one_or_none()
+    if link is None or link.expires_at > datetime.now(UTC):
+        return None
+    user = db.get(User, link.user_id)
+    db.delete(link)
+    db.commit()
+    return user
+
+
+def _digest(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+'''
+
+[[where]]
+file = "accounts/reset.py"
+code = '''
+    if link is None or link.expires_at > datetime.now(UTC):
+        return None
+'''

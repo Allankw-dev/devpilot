@@ -1,0 +1,52 @@
+language = "python"
+title = "Free shipping from 50 euros"
+body = "Orders of 50 euros or more now ship for free. Smaller orders still pay the flat rate. Amounts are in cents."
+bug = "The comparison is > instead of >=, so an order of exactly 50 euros still pays for shipping."
+categories = ["bug", "logic"]
+
+[[files]]
+path = "shop/shipping.py"
+before = '''
+from dataclasses import dataclass
+
+FLAT_RATE = 495
+
+
+@dataclass(frozen=True)
+class Quote:
+    cost: int
+    label: str
+
+
+def shipping_quote(subtotal: int) -> Quote:
+    if subtotal <= 0:
+        raise ValueError("an order needs at least one item")
+    return Quote(FLAT_RATE, "Standard shipping")
+'''
+after = '''
+from dataclasses import dataclass
+
+FLAT_RATE = 495
+FREE_SHIPPING_FROM = 5000
+
+
+@dataclass(frozen=True)
+class Quote:
+    cost: int
+    label: str
+
+
+def shipping_quote(subtotal: int) -> Quote:
+    if subtotal <= 0:
+        raise ValueError("an order needs at least one item")
+    if subtotal > FREE_SHIPPING_FROM:
+        return Quote(0, "Free shipping")
+    return Quote(FLAT_RATE, "Standard shipping")
+'''
+
+[[where]]
+file = "shop/shipping.py"
+code = '''
+    if subtotal > FREE_SHIPPING_FROM:
+        return Quote(0, "Free shipping")
+'''

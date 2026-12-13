@@ -1,0 +1,58 @@
+language = "python"
+title = "Retry charges when the gateway is slow"
+body = "The payment gateway sometimes takes longer than ten seconds and the checkout fails. Charges are now tried up to three times."
+bug = "A timeout doesn't mean the charge failed. Repeating the request without an idempotency key can charge the customer two or three times."
+categories = ["bug", "logic", "error_handling"]
+
+[[files]]
+path = "payments/gateway.py"
+before = '''
+import httpx
+
+from payments.settings import GATEWAY_URL
+
+client = httpx.Client(base_url=GATEWAY_URL, timeout=10)
+
+
+def charge(customer_id: str, cents: int) -> str:
+    response = client.post("/charges", json={"customer": customer_id, "amount": cents})
+    response.raise_for_status()
+    return response.json()["id"]
+'''
+after = '''
+import time
+
+import httpx
+
+from payments.settings import GATEWAY_URL
+
+client = httpx.Client(base_url=GATEWAY_URL, timeout=10)
+ATTEMPTS = 3
+
+
+def charge(customer_id: str, cents: int) -> str:
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            response = client.post("/charges", json={"customer": customer_id, "amount": cents})
+            response.raise_for_status()
+            return response.json()["id"]
+        except httpx.TimeoutException:
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(attempt)
+    raise AssertionError("unreachable")
+'''
+
+[[where]]
+file = "payments/gateway.py"
+code = '''
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            response = client.post("/charges", json={"customer": customer_id, "amount": cents})
+            response.raise_for_status()
+            return response.json()["id"]
+        except httpx.TimeoutException:
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(attempt)
+'''

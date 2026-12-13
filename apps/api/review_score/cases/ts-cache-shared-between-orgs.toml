@@ -1,0 +1,44 @@
+language = "typescript"
+title = "Cache the settings page"
+body = "Loading settings takes four queries. The result is now kept in Redis for five minutes. One server handles many organizations."
+bug = "The cache key has no organization in it, so the first organization's settings are shown to every other one for five minutes."
+categories = ["security", "bug", "logic"]
+
+[[files]]
+path = "src/settings/load.ts"
+before = '''
+import { readSettings, type Settings } from "./queries";
+
+export async function loadSettings(orgId: string, section: string): Promise<Settings> {
+  return readSettings(orgId, section);
+}
+'''
+after = '''
+import { redis } from "../redis";
+import { readSettings, type Settings } from "./queries";
+
+const SECONDS = 300;
+
+export async function loadSettings(orgId: string, section: string): Promise<Settings> {
+  const key = `settings:${section}`;
+  const cached = await redis.get(key);
+  if (cached) return JSON.parse(cached) as Settings;
+  const settings = await readSettings(orgId, section);
+  await redis.set(key, JSON.stringify(settings), "EX", SECONDS);
+  return settings;
+}
+
+export async function forgetSettings(orgId: string, section: string): Promise<void> {
+  await redis.del(`settings:${section}`);
+}
+'''
+
+[[where]]
+file = "src/settings/load.ts"
+code = '''
+  const key = `settings:${section}`;
+  const cached = await redis.get(key);
+  if (cached) return JSON.parse(cached) as Settings;
+  const settings = await readSettings(orgId, section);
+  await redis.set(key, JSON.stringify(settings), "EX", SECONDS);
+'''

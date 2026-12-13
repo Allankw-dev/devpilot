@@ -35,6 +35,7 @@ and roles. GitHub access is read-only, except for merge briefs a person posts.
 - Follow-up questions in conversations (done: the last few turns go along as context only); next: streaming
   answers with a Stop button.
 - Diff viewer on review pages (done); file browser and code viewer (done); next: other branches and syntax highlighting.
+- Review score (done: 30 examples of our own; `docs/REVIEW_SCORE.md`); next: real bugs from open-source projects.
 
 ## Later: needs design first
 

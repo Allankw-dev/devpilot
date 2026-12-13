@@ -1,0 +1,92 @@
+language = "python"
+title = "Refuse reservations when no seats are left"
+body = "Seats could go below zero. The database now checks and lowers the number in one statement, so two people can't get the last seat."
+
+[[files]]
+path = "events/seats.py"
+before = '''
+from sqlalchemy.orm import Session
+
+from events.models import Event
+
+
+class SoldOut(Exception):
+    pass
+
+
+def reserve(db: Session, event_id: int, seats: int) -> None:
+    event = db.get_one(Event, event_id)
+    event.seats_left -= seats
+    db.commit()
+'''
+after = '''
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from events.models import Event
+
+
+class SoldOut(Exception):
+    pass
+
+
+def reserve(db: Session, event_id: int, seats: int) -> None:
+    """Take seats, or raise SoldOut when fewer are left or the event doesn't exist."""
+    if seats < 1:
+        raise ValueError("seats must be at least 1")
+    result = db.execute(
+        update(Event)
+        .where(Event.id == event_id, Event.seats_left >= seats)
+        .values(seats_left=Event.seats_left - seats)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise SoldOut(event_id)
+    db.commit()
+'''
+
+[[files]]
+path = "tests/test_seats.py"
+after = '''
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from events.models import Base, Event
+from events.seats import SoldOut, reserve
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(Event(id=1, seats_left=3))
+        session.commit()
+        yield session
+
+
+def test_seats_can_be_taken_until_none_are_left(db: Session) -> None:
+    reserve(db, 1, 2)
+    reserve(db, 1, 1)
+    with pytest.raises(SoldOut):
+        reserve(db, 1, 1)
+    assert db.get_one(Event, 1).seats_left == 0
+
+
+def test_more_than_is_left_changes_nothing(db: Session) -> None:
+    with pytest.raises(SoldOut):
+        reserve(db, 1, 4)
+    assert db.get_one(Event, 1).seats_left == 3
+
+
+def test_an_unknown_event_is_refused(db: Session) -> None:
+    with pytest.raises(SoldOut):
+        reserve(db, 99, 1)
+
+
+@pytest.mark.parametrize("seats", [0, -1])
+def test_a_reservation_needs_a_seat(db: Session, seats: int) -> None:
+    with pytest.raises(ValueError):
+        reserve(db, 1, seats)
+'''
