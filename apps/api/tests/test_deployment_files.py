@@ -83,6 +83,12 @@ def test_plain_compose_up_still_starts_only_the_database_and_redis() -> None:
         assert services[name]["profiles"] == ["app"], name
 
 
+def test_everything_comes_back_after_docker_restarts() -> None:
+    """The app once came back without its database: every request failed until someone noticed."""
+    for name, service in compose()["services"].items():
+        assert service.get("restart") == ("no" if name == "migrate" else "unless-stopped"), name
+
+
 def test_every_published_port_listens_on_localhost_only() -> None:
     for name, service in compose()["services"].items():
         for port in service.get("ports", []):

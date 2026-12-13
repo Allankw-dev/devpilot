@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The database and Redis start again with Docker (2026-12-13)
+
+The PC restarted twice in one day. The API, worker and web page came back each time, but `db` and `redis` had no
+restart policy in `docker-compose.yml`, so every request failed until they were started by hand.
+
+- Both now use `restart: unless-stopped`, like the other services. `migrate` still runs once and stops.
+- A test checks every service, so a new one can't be added without deciding this.
+
+Checks:
+
+- API on SQLite, full suite: 1873 passed, 86 skipped
+- ruff and mypy clean; `docker compose config` accepts the file.
+- The new test failed before the change and passes with it.
+- Not tried: an actual Docker or PC restart with the new setting.
+
 ## Automatic reviews and late events (2026-12-13)
 
 GitHub doesn't promise to deliver webhook events in order.
