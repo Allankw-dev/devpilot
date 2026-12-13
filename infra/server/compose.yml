@@ -1,0 +1,185 @@
+# The whole app on one Linux server, open to the internet over HTTPS (docs/DEPLOY_SERVER.md).
+# Start it with `sudo devpilot update`, which checks the settings first.
+#
+# The docker-compose.yml at the top of the repository is for a laptop: it publishes ports on
+# localhost, without HTTPS. Here only Caddy is reachable, on ports 80 and 443.
+# tests/test_server_hosting.py checks this file.
+name: devpilot-server
+
+x-logging: &logging
+  driver: json-file
+  options: # without a limit, logs slowly fill the disk
+    max-size: 10m
+    max-file: "3"
+
+# Shared by `prepare`, the API and the worker: one image, which only `api` builds.
+x-api: &api
+  image: devpilot-api:server
+  pull_policy: never
+  env_file:
+    - .env
+  environment:
+    ENVIRONMENT: production
+    LOG_LEVEL: INFO
+    JOB_BACKEND: celery
+    DATABASE_URL: postgresql+psycopg://devpilot:${POSTGRES_PASSWORD:?is empty}@db:5432/devpilot
+    DATABASE_ROLE: devpilot_app
+    REDIS_URL: redis://redis:6379/0
+    CORS_ORIGINS: https://${SITE_HOST:?is empty}
+    WEB_APP_URL: https://${SITE_HOST:?is empty}
+    # Only Caddy can reach the API, so its word on the visitor's scheme (https) is trusted.
+    FORWARDED_ALLOW_IPS: "*"
+    # The whole of .env is passed in above; these are for devpilot.sh only.
+    BACKUP_PASSPHRASE: ""
+    BACKUP_UPLOAD_URL: ""
+    BACKUP_PING_URL: ""
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: *logging
+  restart: unless-stopped
+
+services:
+  caddy:
+    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    ports:
+      - "80:80" # certificate checks, and a redirect to https
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_HOST: ${SITE_HOST:?is empty}
+    volumes:
+      # The folder, not the file: a file replaced by `git pull` would stay the old one in here.
+      - ./caddy:/etc/caddy:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    logging: *logging
+    restart: unless-stopped
+
+  web:
+    image: devpilot-web:server
+    build:
+      context: ../../apps/web
+      # Compiled into the browser code, so public values only.
+      args:
+        NEXT_PUBLIC_API_URL: https://${SITE_HOST:?is empty}
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?is empty}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?is empty}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+    restart: unless-stopped
+
+  # Creates the unprivileged database role and applies migrations, then exits. devpilot.sh runs it
+  # before it replaces the API and worker; Compose would have replaced them already.
+  prepare:
+    <<: *api
+    profiles: [prepare]
+    command: ["python", "-m", "app.db.prepare"]
+    networks: [data]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    pull_policy: build
+    build:
+      context: ../../apps/api
+    networks: [default, data]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *api
+    command:
+      - celery
+      - -A
+      - app.jobs.celery_app
+      - worker
+      - --loglevel=info
+      - --concurrency=${WORKER_CONCURRENCY:-2}
+    networks: [default, data]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    environment:
+      POSTGRES_USER: devpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?is empty} # used only when the volume is first created
+      POSTGRES_DB: devpilot
+    networks: [data]
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: during its first start the server listens on the socket only, and then restarts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U devpilot -d devpilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    # The job queue lives here: written to disk, and never dropped to make room.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    networks: [data]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  # The database and Redis: no way in or out except for the API, the worker and `prepare`.
+  data:
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata: # certificates; losing them only means asking for new ones
+  caddyconfig:

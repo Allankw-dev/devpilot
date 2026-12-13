@@ -28,7 +28,7 @@ Restart both servers afterwards. `NEXT_PUBLIC_*` values are read when the web se
 Authentication, URL Configuration:
 - Site URL: `http://localhost:3001`
 - Redirect URLs: add `http://localhost:3001/auth/callback` (add your production URL later;
-  `docs/DEPLOY_RENDER.md` step 5)
+  `docs/DEPLOY_SERVER.md` step 8 or `docs/DEPLOY_RENDER.md` step 5)
 
 ## 5. Email sign-up
 By default Supabase emails a confirmation link. For quick local testing you can turn off

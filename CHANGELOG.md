@@ -9,6 +9,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Run it on one server, free on Oracle Cloud** (`docs/DEPLOY_SERVER.md`): `infra/server` puts the whole app on a small
+  Ubuntu server with automatic HTTPS on one address. One command updates it, the database is backed up every night,
+  encrypted and sent off the server, and a backup can be tried and restored. The server has no AI key; each workspace
+  adds its own. The existing `docker-compose.yml` is unchanged.
+
 - **Workspaces can bring their own AI keys** (`docs/AI.md`, "Workspace keys"): under **Integrations** an admin adds
   a key for Gemini, Anthropic, Groq, OpenRouter or several of them, chooses which is used first, and the others step
   in when it has reached its limit. A key is tried before it is saved, stored encrypted and never shown again. A

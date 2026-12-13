@@ -3,6 +3,40 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Run it on one server (2026-12-13)
+
+`infra/server` runs the whole app on one small Ubuntu server with HTTPS, for the first group of developers. Oracle
+Cloud's free server is the target; `docs/DEPLOY_SERVER.md` has every step. The laptop `docker-compose.yml` is unchanged.
+
+- **One address.** Caddy gets the certificate and sends `/api/` to the API and the rest to the web app. Nothing else
+  publishes a port. PostgreSQL and Redis are on a network without a way out.
+- **One command**, `devpilot`: update, deploy, status, logs, backup, check-backup, restore, github-key.
+- **Backups** every night: dumped, encrypted, read back, then sent to an address that only accepts uploads.
+- **No AI key on the server.** Each workspace adds its own.
+- **Containers can't reach 169.254.0.0/16** except for name lookups: cloud providers serve the machine's details there,
+  and Oracle its boot disk.
+
+Trying it on a clean system found faults that reading did not:
+
+- Three services building the same image at once fail on a new server. One service builds it now.
+- Compose replaces the running API before it waits for the migration job, so a failed migration took the app down. The
+  script prepares the database first, on its own.
+- `restore` gave up silently, because an earlier `docker compose exec` had swallowed the typed answer.
+- Files pulled by an update were readable by root only, so the app's own user could not have read its code.
+
+Checks:
+
+- API on SQLite, full suite: 1839 passed, 86 skipped (run before this branch was moved onto the merged cleanup; it changes no app code).
+- The server's scripts on Linux (Debian, in Docker): 34 passed.
+- ruff, mypy and shellcheck clean; the Compose file and the Caddyfile validate.
+- Tried on a throwaway Ubuntu 24.04 system with 3 GB of memory and a firewall that lets in only SSH: setup, first build,
+  updates, a restart, the nightly backup with its upload, a restore, a damaged backup, an expired upload address.
+- A database change that fails halfway: 13 of 13 requests during the update were answered, the same containers kept
+  running and the database was unchanged.
+- A normal update: the API was away for about 5 seconds, the web app for about 1.
+- Both images build for ARM (emulated); the web image served its sign-in page there.
+- **Not checked:** a real Oracle server, a Let's Encrypt certificate, Oracle's bucket, and real sign-in and GitHub there.
+
 ## Cleanup after an outside code scan (2026-12-13)
 
 GitRoll listed 295 findings in this repository. We fixed the ones that hold up and left the rest.
