@@ -29,10 +29,13 @@ describe("<WorkspaceSwitcher>", () => {
     const trigger = screen.getByRole("button", { name: /Workspace: Acme/ });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await user.click(trigger);
-    const list = screen.getByRole("listbox", { name: "Workspaces" });
+    const list = screen.getByRole("list", { name: "Workspaces" });
     expect(list).toHaveTextContent("Acme");
     expect(list).toHaveTextContent("Beta");
     expect(list).toHaveTextContent("member");
+    // Plain buttons, so Tab and Enter work as announced; the one in use is marked.
+    expect(screen.getByRole("button", { name: /^Acme/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /^Beta/ })).not.toHaveAttribute("aria-current");
   });
 
   it("switches workspace and closes", async () => {
@@ -41,7 +44,7 @@ describe("<WorkspaceSwitcher>", () => {
     await user.click(screen.getByRole("button", { name: /Workspace: Acme/ }));
     await user.click(screen.getByRole("button", { name: /Beta/ }));
     expect(select).toHaveBeenCalledWith("org-2");
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Workspaces" })).not.toBeInTheDocument();
     expect(push).not.toHaveBeenCalled(); // not on a workspace page
   });
 
@@ -59,7 +62,7 @@ describe("<WorkspaceSwitcher>", () => {
     renderWithQuery(<WorkspaceSwitcher collapsed={false} />);
     await user.click(screen.getByRole("button", { name: /Workspace: Acme/ }));
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Workspaces" })).not.toBeInTheDocument();
   });
 
   it("needs a real name before it will create a workspace", async () => {

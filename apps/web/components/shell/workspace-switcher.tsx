@@ -55,7 +55,6 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
     <div ref={box} className="relative">
       <button
         type="button"
-        aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Workspace: ${org?.name ?? "none"}. Change workspace`}
         onClick={() => setOpen((v) => !v)}
@@ -74,11 +73,12 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
 
       {open && (
         <div className="absolute left-0 right-0 top-full z-30 mt-1 min-w-56 rounded-md border border-border-strong bg-elevated p-1 shadow-[0_1px_2px_hsl(var(--foreground)/0.12)]">
-          <ul role="listbox" aria-label="Workspaces">
+          <ul aria-label="Workspaces">
             {orgs.map((o) => (
-              <li key={o.id} role="option" aria-selected={o.id === org?.id}>
+              <li key={o.id}>
                 <button
                   type="button"
+                  aria-current={o.id === org?.id || undefined}
                   onClick={() => choose(o.id)}
                   className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
                 >

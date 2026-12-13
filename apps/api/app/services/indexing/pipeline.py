@@ -433,21 +433,27 @@ def run_index(
             return "cancelled"
         except Exception as exc:
             db.rollback()
-            problem = (
-                exc if isinstance(exc, IndexFailed | TransientIndexError) else classify(exc)
-            )
-            if problem is None:
-                logger.exception("Indexing crashed for repository %s", repo_id)
-                problem = IndexFailed("Unexpected error while indexing. See the server logs.")
-            if isinstance(problem, TransientIndexError):
-                if final_attempt:
-                    _finish(db, repo_id, run_id, "failed", f"{problem} Click Re-index to continue.")
-                    return "failed"
-                _finish(db, repo_id, run_id, "queued", f"{problem} Retrying automatically.")
-                raise problem from exc
-            logger.warning("Indexing failed for repository %s: %s", repo_id, problem)
-            _finish(db, repo_id, run_id, "failed", str(problem))
-            return "failed"
+            return _record_failure(db, repo_id, run_id, exc, final_attempt)
+
+
+def _record_failure(
+    db: Session, repo_id: uuid.UUID, run_id: uuid.UUID, exc: Exception, final_attempt: bool
+) -> str:
+    """Save why the run stopped, in words for people. Raises TransientIndexError when the job
+    queue should try again."""
+    problem = exc if isinstance(exc, IndexFailed | TransientIndexError) else classify(exc)
+    if problem is None:
+        logger.error("Indexing crashed for repository %s", repo_id, exc_info=exc)
+        problem = IndexFailed("Unexpected error while indexing. See the server logs.")
+    if not isinstance(problem, TransientIndexError):
+        logger.warning("Indexing failed for repository %s: %s", repo_id, problem)
+        _finish(db, repo_id, run_id, "failed", str(problem))
+        return "failed"
+    if final_attempt:
+        _finish(db, repo_id, run_id, "failed", f"{problem} Click Re-index to continue.")
+        return "failed"
+    _finish(db, repo_id, run_id, "queued", f"{problem} Retrying automatically.")
+    raise problem from exc
 
 
 def _index(

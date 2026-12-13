@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # e.g. "docs/generated/*,*.snap". A bare name (no * or /) excludes any folder or file so named.
     index_exclude: Annotated[list[str], NoDecode] = []
 
-    database_url: str = "postgresql+psycopg://devpilot:devpilot@localhost:5432/devpilot"
+    database_url: str = "postgresql+psycopg://devpilot@localhost:5432/devpilot"  # no password here
     # Run every database connection as this role (SET ROLE). It must be an unprivileged role (not a
     # superuser, not BYPASSRLS) for row-level security to apply; see docs/SECURITY.md.
     database_role: str | None = None

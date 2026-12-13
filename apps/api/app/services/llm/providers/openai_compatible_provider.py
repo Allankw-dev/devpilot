@@ -27,6 +27,76 @@ from app.services.llm.errors import (
     LLMUnavailable,
 )
 
+_FINISH: dict[str, FinishReason] = {"stop": "stop", "end_turn": "stop", "length": "length"}
+
+
+def _payload(model: str, request: GenerationRequest) -> dict[str, Any]:
+    messages = [_wire_message(m) for m in request.messages]
+    if request.system:
+        messages.insert(0, {"role": "system", "content": request.system})
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": request.max_output_tokens or 4096,
+    }
+    if request.temperature is not None:
+        payload["temperature"] = request.temperature
+    if request.response_schema is not None:
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "devpilot_result",
+                "schema": request.response_schema,
+                "strict": True,
+            },
+        }
+    elif request.tools and request.tool_choice != "none":
+        payload["tools"] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                },
+            }
+            for tool in request.tools
+        ]
+        payload["tool_choice"] = request.tool_choice
+    return payload
+
+
+def _wire_message(message: Message) -> dict[str, Any]:
+    if message.role == "tool":
+        return {
+            "role": "tool",
+            "tool_call_id": message.tool_call_id,
+            "content": message.content,
+        }
+    if message.role == "user":
+        return {"role": "user", "content": message.content}
+    item: dict[str, Any] = {"role": "assistant", "content": message.content}
+    if isinstance(message.provider_data, dict) and message.provider_data:
+        item.update(message.provider_data)  # the provider's own form of this turn, untouched
+    elif message.tool_calls:
+        item["tool_calls"] = [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": json.dumps(call.arguments)},
+            }
+            for call in message.tool_calls
+        ]
+    return item
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """Seconds to wait, when the provider says so as a number."""
+    try:
+        return float(response.headers.get("retry-after") or "")
+    except ValueError:
+        return None
+
 
 class OpenAICompatibleProvider(LLMProvider):
     def __init__(
@@ -51,96 +121,36 @@ class OpenAICompatibleProvider(LLMProvider):
         )
 
     def generate(self, request: GenerationRequest, *, timeout: float) -> GenerationResult:
-        messages: list[dict[str, Any]] = []
-        if request.system:
-            messages.append({"role": "system", "content": request.system})
-        for message in request.messages:
-            if message.role == "tool":
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": message.tool_call_id,
-                        "content": message.content,
-                    }
-                )
-            elif message.role == "assistant":
-                native = message.provider_data if isinstance(message.provider_data, dict) else None
-                item: dict[str, Any] = {"role": "assistant", "content": message.content}
-                if native:
-                    item.update(native)
-                elif message.tool_calls:
-                    item["tool_calls"] = [
-                        {
-                            "id": call.id,
-                            "type": "function",
-                            "function": {
-                                "name": call.name,
-                                "arguments": json.dumps(call.arguments),
-                            },
-                        }
-                        for call in message.tool_calls
-                    ]
-                messages.append(item)
-            else:
-                messages.append({"role": "user", "content": message.content})
+        response = self._post(_payload(self.model, request), timeout)
+        self._raise_for_status(response)
+        return self._result(response)
 
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "max_tokens": request.max_output_tokens or 4096,
-        }
-        if request.temperature is not None:
-            payload["temperature"] = request.temperature
-        if request.response_schema is not None:
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "devpilot_result",
-                    "schema": request.response_schema,
-                    "strict": True,
-                },
-            }
-        elif request.tools and request.tool_choice != "none":
-            payload["tools"] = [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool.name,
-                        "description": tool.description,
-                        "parameters": tool.parameters,
-                    },
-                }
-                for tool in request.tools
-            ]
-            payload["tool_choice"] = request.tool_choice
-
+    def _post(self, payload: dict[str, Any], timeout: float) -> httpx.Response:
         try:
-            response = self._client.post(
-                f"{self._base_url}/chat/completions",
-                json=payload,
-                timeout=timeout,
+            return self._client.post(
+                f"{self._base_url}/chat/completions", json=payload, timeout=timeout
             )
         except httpx.TimeoutException as exc:
             raise LLMTimeout(f"The request to {self.name} timed out") from exc
         except httpx.HTTPError as exc:
             raise LLMUnavailable(f"Could not reach {self.name}") from exc
 
-        if response.status_code == 429:
-            wait = response.headers.get("retry-after")
-            try:
-                retry_after = float(wait) if wait else None
-            except ValueError:
-                retry_after = None
-            raise LLMRateLimited(f"{self.name} rate limit reached", retry_after)
-        if response.status_code in (401, 403):
+    def _raise_for_status(self, response: httpx.Response) -> None:
+        """Our own words for a refusal; the provider's text may repeat what was sent."""
+        status = response.status_code
+        if status < 400:
+            return
+        if status == 429:
+            raise LLMRateLimited(f"{self.name} rate limit reached", _retry_after(response))
+        if status in (401, 403):
             raise LLMAuthError(f"{self.name} rejected the API key")
-        if response.status_code in (408, 504):
+        if status in (408, 504):
             raise LLMTimeout(f"The request to {self.name} timed out")
-        if response.status_code >= 500:
-            raise LLMUnavailable(f"{self.name} returned {response.status_code}")
-        if response.status_code >= 400:
-            raise LLMBadRequest(f"{self.name} rejected the request ({response.status_code})")
+        if status >= 500:
+            raise LLMUnavailable(f"{self.name} returned {status}")
+        raise LLMBadRequest(f"{self.name} rejected the request ({status})")
 
+    def _result(self, response: httpx.Response) -> GenerationResult:
         try:
             data = response.json()
             choice = data["choices"][0]
@@ -149,51 +159,40 @@ class OpenAICompatibleProvider(LLMProvider):
             raise LLMInvalidOutput(f"{self.name} returned an invalid response") from exc
 
         text = str(message.get("content") or "")
-        calls: list[ToolCall] = []
-        for call in message.get("tool_calls") or []:
-            function = call.get("function") or {}
-            arguments = function.get("arguments") or "{}"
-            if isinstance(arguments, str):
-                try:
-                    arguments = json.loads(arguments)
-                except json.JSONDecodeError as exc:
-                    raise LLMBadRequest(f"{self.name} returned invalid tool arguments") from exc
-            calls.append(
-                ToolCall(
-                    id=str(call.get("id") or ""),
-                    name=str(function.get("name") or ""),
-                    arguments=dict(arguments),
-                )
-            )
-
-        finish_reason: FinishReason
-        reason = str(choice.get("finish_reason") or "")
-        if calls:
-            finish_reason = "tool_calls"
-        elif reason in ("stop", "end_turn"):
-            finish_reason = "stop"
-        elif reason == "length":
-            finish_reason = "length"
-        else:
-            finish_reason = "other"
+        raw_calls = message.get("tool_calls") or []
+        calls = tuple(self._tool_call(call) for call in raw_calls)
         usage = data.get("usage") or {}
-        result_usage = Usage(
-            input_tokens=int(usage.get("prompt_tokens") or 0),
-            output_tokens=int(usage.get("completion_tokens") or 0),
-        )
-        native = {"tool_calls": message["tool_calls"]} if message.get("tool_calls") else None
         return GenerationResult(
             text=text,
-            tool_calls=tuple(calls),
-            usage=result_usage,
+            tool_calls=calls,
+            usage=Usage(
+                input_tokens=int(usage.get("prompt_tokens") or 0),
+                output_tokens=int(usage.get("completion_tokens") or 0),
+            ),
             model=str(data.get("model") or self.model),
-            finish_reason=finish_reason,
+            finish_reason=(
+                "tool_calls" if calls else _FINISH.get(str(choice.get("finish_reason")), "other")
+            ),
             assistant_message=Message(
                 role="assistant",
                 content=text,
-                tool_calls=tuple(calls),
-                provider_data=native,
+                tool_calls=calls,
+                provider_data={"tool_calls": raw_calls} if raw_calls else None,
             ),
+        )
+
+    def _tool_call(self, call: dict[str, Any]) -> ToolCall:
+        function = call.get("function") or {}
+        arguments = function.get("arguments") or "{}"
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError as exc:
+                raise LLMBadRequest(f"{self.name} returned invalid tool arguments") from exc
+        return ToolCall(
+            id=str(call.get("id") or ""),
+            name=str(function.get("name") or ""),
+            arguments=dict(arguments),
         )
 
     def embed(

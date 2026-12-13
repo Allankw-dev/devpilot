@@ -14,6 +14,7 @@ import { accessToken } from "@/lib/supabase/token";
 import { cn } from "@/lib/utils";
 
 const MARK = { add: "+", del: "−", ctx: " " } as const;
+const MARK_NAME = { add: "added", del: "removed", ctx: undefined } as const; // read out: color and +/− are not
 const LINE_STYLE = { add: "bg-success/10", del: "bg-danger/10", ctx: "" } as const;
 
 /**
@@ -198,13 +199,13 @@ function LineRows({ line, marked, notes }: { line: DiffLine; marked: boolean; no
   return (
     <>
       <tr className={cn(LINE_STYLE[line.kind], marked && "shadow-[inset_3px_0_0_hsl(var(--warning))]")}>
-        <td className="w-12 select-none px-2 text-right text-muted-foreground" aria-label="old line">
+        <td className="w-12 select-none px-2 text-right text-muted-foreground" aria-label={line.old_no ? `old line ${line.old_no}` : undefined}>
           {line.old_no ?? ""}
         </td>
-        <td className="w-12 select-none px-2 text-right text-muted-foreground" aria-label="new line">
+        <td className="w-12 select-none px-2 text-right text-muted-foreground" aria-label={line.new_no ? `new line ${line.new_no}` : undefined}>
           {line.new_no ?? ""}
         </td>
-        <td className="w-4 select-none text-muted-foreground" aria-hidden>
+        <td className="w-4 select-none text-muted-foreground" aria-label={MARK_NAME[line.kind]}>
           {MARK[line.kind]}
         </td>
         <td className="whitespace-pre px-2 py-px">{line.text}</td>

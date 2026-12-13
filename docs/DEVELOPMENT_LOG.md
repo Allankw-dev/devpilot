@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Cleanup after an outside code scan (2026-12-13)
+
+GitRoll listed 295 findings in this repository. We fixed the ones that hold up and left the rest.
+
+- **Hard to follow code, split without changing what it does**: `openai_compatible_provider.py` (`generate`),
+  `indexing/graph.py` (`import_cycles`, now Kosaraju's two passes), `indexing/pipeline.py` (`run_index`),
+  `ci/pipeline.py` (`_analyze`) and `review/diff.py` (`render_file`, `select_files`).
+- **Web**: on a narrow window the code reviews list moves its buttons below the title. Changed lines tell a screen
+  reader their number and whether they were added or removed. The workspace list is a plain list of buttons; it was
+  announced as a listbox but didn't work like one.
+- **`DATABASE_URL`'s default in the code has no password.**
+- **Left as they are**: the development password in `docker-compose.yml`, `.env.example` and the CI job (the Docker
+  database only listens on this machine, existing ones were created with it, and a production API refuses it);
+  `role="status"`, `role="group"` and `role="progressbar"`, which are valid; `github/webhooks.py`, which has another change
+  waiting.
+
+Checks:
+
+- API on SQLite, full suite: 1849 passed, 72 skipped.
+- API on PostgreSQL 16, the tests that touch the changed code: 1438 passed, 5 skipped (50 of 74 test files).
+- ruff and mypy clean.
+- Web: 473 tests passed in 56 files; lint, typecheck and production build clean.
+- The adapter for Groq and OpenRouter got 30 tests first, which passed on the old code and then on the new.
+- Old and new code gave the same answer on 30,000 random import graphs, and on 1,500 random selections from 864 real file
+  diffs of this repository.
+- The code reviews page opened in Edge at 1280, 700 and 375 px: at 700 px the title went from 45 to 266 px wide.
+
 ## Workspaces' own AI keys (2026-12-13)
 
 One free Gemini key can't carry many users. An admin can now add the workspace's own keys for Gemini, Anthropic, Groq

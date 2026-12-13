@@ -8,7 +8,6 @@ Read live each time and never stored, with the same care as the rest of DevPilot
 """
 
 import base64
-import binascii
 import re
 from dataclasses import dataclass
 from typing import Literal
@@ -137,7 +136,7 @@ def read_file(
         return FileView(path, ref, size, language, None, not_shown="too_large")
     try:
         raw = base64.b64decode(encoded, validate=False)
-    except (binascii.Error, ValueError):
+    except ValueError:  # what base64 raises is one
         return FileView(path, ref, size, language, None, not_shown="binary")
     if b"\x00" in raw[:8000]:
         return FileView(path, ref, size, language, None, not_shown="binary")

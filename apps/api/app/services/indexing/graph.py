@@ -261,52 +261,37 @@ def external_packages(graph: RepoGraph, limit: int = 20) -> list[tuple[str, int]
 
 def import_cycles(graph: RepoGraph) -> list[list[str]]:
     """Groups of files that import each other in a circle (strongly connected components of two
-    or more files), largest first. Iterative, so a long chain cannot overflow the stack."""
-    edges: dict[str, list[str]] = {
-        src: sorted({link.target for link in links if link.target is not None})
-        for src, links in graph.imports_of.items()
-    }
-    index: dict[str, int] = {}
-    low: dict[str, int] = {}
-    on_stack: set[str] = set()
-    stack: list[str] = []
-    components: list[list[str]] = []
-    counter = 0
-    for root in sorted(edges):
-        if root in index:
-            continue
-        work: list[tuple[str, int]] = [(root, 0)]
-        while work:
-            node, i = work.pop()
-            if i == 0:
-                index[node] = low[node] = counter
-                counter += 1
-                stack.append(node)
-                on_stack.add(node)
-            children = edges.get(node, [])
-            descended = False
-            for j in range(i, len(children)):
-                child = children[j]
-                if child not in index:
-                    work.append((node, j + 1))
-                    work.append((child, 0))
-                    descended = True
-                    break
-                if child in on_stack:
-                    low[node] = min(low[node], index[child])
-            if descended:
-                continue
-            if low[node] == index[node]:
-                component: list[str] = []
-                while True:
-                    member = stack.pop()
-                    on_stack.discard(member)
-                    component.append(member)
-                    if member == node:
-                        break
-                if len(component) > 1:
-                    components.append(sorted(component))
-            if work:
-                parent = work[-1][0]
-                low[parent] = min(low[parent], low[node])
-    return sorted(components, key=lambda c: (-len(c), c[0]))
+    or more files), largest first. Kosaraju's two passes: walk the imports noting when each file
+    is finished, then walk them backwards from the last one finished; every walk of the second
+    pass is one group. Neither recurses, so a long chain cannot overflow the stack."""
+    imports: dict[str, list[str]] = {}
+    importers: dict[str, list[str]] = {}
+    for source, links in graph.imports_of.items():
+        for target in {link.target for link in links if link.target is not None}:
+            imports.setdefault(source, []).append(target)
+            importers.setdefault(target, []).append(source)
+    seen: set[str] = set()
+    finished = [node for root in imports for node in _finish_order(root, imports, seen)]
+    grouped: set[str] = set()
+    groups = [_finish_order(root, importers, grouped) for root in reversed(finished)]
+    return sorted((sorted(g) for g in groups if len(g) > 1), key=lambda c: (-len(c), c[0]))
+
+
+def _finish_order(root: str, edges: dict[str, list[str]], seen: set[str]) -> list[str]:
+    """Everything reachable from `root` that isn't in `seen` yet, each after all it leads to.
+    Adds what it visits to `seen`."""
+    if root in seen:
+        return []
+    seen.add(root)
+    order: list[str] = []
+    path = [(root, iter(edges.get(root, ())))]
+    while path:
+        node, rest = path[-1]
+        following = next((n for n in rest if n not in seen), None)
+        if following is None:
+            order.append(node)
+            path.pop()
+        else:
+            seen.add(following)
+            path.append((following, iter(edges.get(following, ()))))
+    return order
