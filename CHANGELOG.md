@@ -198,6 +198,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **Automatic reviews and late events**: GitHub doesn't always deliver events in order. One that arrived late could
+  review the same code again and spend another AI request. It now starts a review only for a pull request that has
+  none yet, or for a commit that hasn't been reviewed.
+
 - **Code reviews on a narrow window**: the buttons squeezed the title into a thin column. They now move below it.
 - **Screen readers**: a pull request's changed lines now say their line number and whether they were added or removed,
   and the workspace list works the way it is announced.

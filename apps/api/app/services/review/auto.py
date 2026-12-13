@@ -42,6 +42,13 @@ class Reserved:
     run_id: uuid.UUID
 
 
+def _missed_commit(latest: PullRequestReview, pr: PullRequest) -> bool:
+    """The newest commit we know of isn't the one reviewed: the event that brought it, such as a
+    label, starts no review, so this late one has to. A review that has no commit yet will read
+    the newest."""
+    return None not in (latest.head_sha, pr.head_sha) and latest.head_sha != pr.head_sha
+
+
 def consider(
     db: Session,
     settings: Settings,
@@ -51,6 +58,7 @@ def consider(
     pr: PullRequest,
     action: str,
     head_sha: str | None = None,
+    late_event: bool = False,
 ) -> tuple[str, Reserved | None]:
     """Decide whether this event starts a review. `head_sha` is the pull request's newest commit
     according to the event, or None when the event doesn't say (or is an old one arriving late).
@@ -67,6 +75,8 @@ def consider(
     now = datetime.now(UTC)
     lock_pull_request(db, pr)
     latest = latest_review(db, pr)
+    if late_event and latest is not None and not _missed_commit(latest, pr):
+        return "automatic review skipped: late event", None
     replace = False
     # The commit decides. GitHub's updated_at also moves when nothing but a label changed, and has
     # one-second steps; it is only the fallback for when a commit isn't known.

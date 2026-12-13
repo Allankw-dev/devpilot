@@ -48,7 +48,12 @@ def _apply(
             return "duplicate", [], []
 
         def on_pull_request(
-            org_id: uuid.UUID, repo: Repository, pr: PullRequest, action: str, head_sha: str | None
+            org_id: uuid.UUID,
+            repo: Repository,
+            pr: PullRequest,
+            action: str,
+            head_sha: str | None,
+            late_event: bool,
         ) -> str:
             note, reserved = auto_review.consider(
                 db,
@@ -58,6 +63,7 @@ def _apply(
                 pr=pr,
                 action=action,
                 head_sha=head_sha,
+                late_event=late_event,
             )
             if reserved is not None:
                 reviews.append(reserved)

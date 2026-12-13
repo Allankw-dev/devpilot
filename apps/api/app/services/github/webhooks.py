@@ -17,9 +17,9 @@ from sqlalchemy.orm import Session
 from app.db.models import GithubInstallation, PullRequest, Repository
 from app.services.github import sync
 
-# (organization id, repository, pull request, GitHub's action, newest commit or None if the event
+# (organization id, repository, pull request, GitHub's action, newest commit, whether the event
 # is older than what is stored) -> a note for the outcome, or ""
-PullRequestHook = Callable[[uuid.UUID, Repository, PullRequest, str, str | None], str]
+PullRequestHook = Callable[[uuid.UUID, Repository, PullRequest, str, str | None, bool], str]
 
 
 def valid_signature(secret: str, body: bytes, header: str | None) -> bool:
@@ -140,6 +140,7 @@ def process_event(
         )
         pr = _newer_pull_request(db, repo, item)
         head_sha = None
+        late_event = pr is not None
         if pr is None:
             [pr] = sync.upsert_pull_requests(db, repo.id, [item])
             head = item.get("head")
@@ -148,7 +149,9 @@ def process_event(
         outcome = "pull request recorded"
         if on_pull_request is not None:
             db.flush()  # a new pull request needs its id before a review can point at it
-            note = on_pull_request(installation.org_id, repo, pr, str(action or ""), head_sha)
+            note = on_pull_request(
+                installation.org_id, repo, pr, str(action or ""), head_sha, late_event
+            )
             if note:
                 outcome += f"; {note}"
         return outcome
