@@ -69,6 +69,7 @@ def test_not_indexed_repos_say_so(env: IndexEnv) -> None:
     assert row["index"] == {
         "status": "none", "files": 0, "chunks": 0, "skipped_files": 0,
         "skipped_chunks": 0, "indexed_at": None, "queued_at": None, "error": None,
+        "mapped_files": 0, "mapped_at": None, "map_commit_sha": None, "searchable": False,
     }  # fmt: skip
     res = env.client.get(url(env), headers=env.world.owner.headers)
     assert res.status_code == 200 and res.json()["status"] == "none"
@@ -148,39 +149,23 @@ def test_requires_authentication(env: IndexEnv) -> None:
 # ---------- server not set up ----------
 
 
-def test_unconfigured_server_tells_admins_which_settings_and_members_only_to_ask(
-    env: IndexEnv, gh_settings: Settings, person: PersonFactory
+def test_the_server_log_names_the_settings_ai_search_needs(
+    env: IndexEnv, gh_settings: Settings, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """The index itself still builds the dependency map (test_map_without_ai.py)."""
     app.dependency_overrides[get_settings] = lambda: gh_settings  # no embedding settings
-    admin = env.client.post(url(env), headers=env.world.owner.headers)
-    assert admin.status_code == 503
-    assert "GEMINI_API_KEY" in admin.json()["detail"]
-    assert "GEMINI_EMBEDDING_MODEL" in admin.json()["detail"]
-
-    member = add_member(env, person, "member")
-    res = env.client.post(url(env), headers=member.headers)
-    assert res.status_code == 503 and "GEMINI" not in res.json()["detail"]
+    assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 202
+    assert "GEMINI_API_KEY" in caplog.text and "GEMINI_EMBEDDING_MODEL" in caplog.text
 
 
-def test_nothing_is_reserved_when_the_server_is_not_set_up(
-    env: IndexEnv, gh_settings: Settings
+def test_a_wrong_embedding_size_builds_only_the_map(
+    env: IndexEnv, caplog: pytest.LogCaptureFixture
 ) -> None:
-    app.dependency_overrides[get_settings] = lambda: gh_settings
-    env.client.post(url(env), headers=env.world.owner.headers)
-    assert env.client.get(url(env), headers=env.world.owner.headers).json()["status"] == "none"
-
-
-def test_wrong_embedding_size_setting_is_reported(env: IndexEnv, gh_settings: Settings) -> None:
-    bad = gh_settings.model_copy(
-        update={
-            "gemini_api_key": SecretStr("k"),
-            "gemini_embedding_model": "m",
-            "embedding_dimensions": 1536,
-        }
-    )
+    bad = env.settings.model_copy(update={"embedding_dimensions": 1536})
     app.dependency_overrides[get_settings] = lambda: bad
-    res = env.client.post(url(env), headers=env.world.owner.headers)
-    assert res.status_code == 503 and "768" in res.json()["detail"]
+    assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 202
+    assert env.client.get(url(env), headers=env.world.owner.headers).json()["status"] == "mapped"
+    assert "EMBEDDING_DIMENSIONS=768" in caplog.text and env.embedder.calls == 0
 
 
 # ---------- search: validation and access (the ranking itself is tested on Postgres) ----------
@@ -277,15 +262,20 @@ def test_starting_an_index_takes_an_ai_usage_slot(
     assert env.client.post(url(env), headers=teammate.headers).status_code == 202
 
 
-def test_an_organization_daily_cap_covers_indexing(env: IndexEnv, person: PersonFactory) -> None:
+def test_an_index_counts_toward_the_organizations_daily_cap(
+    env: IndexEnv, person: PersonFactory
+) -> None:
+    """The first one takes the day's only AI request; a teammate's next one builds just the map."""
     capped = env.settings.model_copy(
         update={"index_rate_limit_per_minute": 100, "ai_org_daily_request_limit": 1}
     )
     app.dependency_overrides[get_settings] = lambda: capped
     assert env.client.post(url(env), headers=env.world.owner.headers).status_code == 202
+    assert env.client.get(url(env), headers=env.world.owner.headers).json()["status"] == "ready"
     teammate = add_member(env, person, "member")
-    refused = env.client.post(url(env), headers=teammate.headers)
-    assert refused.status_code == 429 and "organization" in refused.json()["detail"]
+    assert env.client.post(url(env), headers=teammate.headers).status_code == 202
+    after = env.client.get(url(env), headers=teammate.headers).json()
+    assert after["status"] == "mapped" and "organization" in after["error"]
 
 
 def test_the_plans_repository_limit_refuses_an_index_before_any_usage_slot(

@@ -1,11 +1,16 @@
 # Code indexing and search
 
-Indexing turns a repository into searchable pieces so features like "where is auth handled?"
-can find the right code without sending whole repositories to an AI model.
+Indexing builds two things for a repository, in this order:
+
+1. The **dependency map**: which files import which. It needs no AI, no key and no quota. The
+   Dependencies tab, the impact of a pull request and the merge brief work from it.
+2. The **AI search index**: searchable pieces of code, so a question like "where is auth handled?"
+   finds the right code without sending whole repositories to an AI model.
 
 ## Try it
 
-1. Make sure AI is set up (`docs/AI.md`), including `GEMINI_EMBEDDING_MODEL`.
+1. For AI search, make sure AI is set up (`docs/AI.md`), including `GEMINI_EMBEDDING_MODEL`. Without it
+   you get the dependency map.
 2. Start the **worker** (below), or set `JOB_BACKEND=inline` to run jobs inside the API instead.
 3. Open **Repositories**, open a repository, and click **Index** on its Overview tab.
 4. When it says "N chunks", use **Search code** under the table.
@@ -39,16 +44,32 @@ long index occupies a server thread. Use the worker for anything real.
 
 1. The job is claimed atomically, so a duplicate or stale delivery does nothing.
 2. The repository snapshot (default branch tip) is downloaded as one archive and read in memory.
-   It is never written to disk and nothing in it is executed.
-3. Files are filtered (below), split into chunks, and each chunk is embedded. The import statements
-   of Python, JavaScript and TypeScript files are read from the same snapshot (see the dependency graph below).
-4. Progress is saved in batches. If the run is interrupted (rate limit, crash, timeout) the next run
-   continues where it stopped.
+   It is never written to disk and nothing in it is executed. Files are filtered (below).
+3. The dependency map is built from the import statements and replaces the old one in one transaction:
+   readers see the old map or the new one, never half. This happens before the AI provider is contacted.
+4. For AI search the same commit is downloaded once more, split into chunks, and each chunk is embedded.
+   Progress is saved in batches. If the run is interrupted (rate limit, crash, timeout) the next run
+   continues where it stopped. An automatic retry does not build the map again unless the branch moved.
 5. Re-indexing is cheap: each file's content hash is remembered and unchanged files are skipped.
    Only changed files cost embedding tokens. Files removed from the repository are removed from the index.
 
 Failures that may pass (AI rate limit, GitHub outage) are retried automatically with growing delays,
 up to 6 times. Failures that will not pass (wrong API key, no access) stop with a message in the table.
+
+## When AI can't be used
+
+The map does not wait for AI:
+
+| Situation | What happens |
+|---|---|
+| AI isn't set up on the server | only the map is built; the index is `mapped` and says why. The API log names the missing settings |
+| the workspace's AI requests for today are used up | the same; no AI request is counted |
+| the provider refuses partway (rate limit, spent quota, wrong key) | the index is `queued` again or `failed`, and the new map is kept |
+| the repository needs more than `INDEX_MAX_CHUNKS` | the index is `failed`, and the new map is kept |
+
+A finished AI search index is kept when a later run builds only the map: it answers from the older commit, and
+each source links to the commit it was read at. The API reports both: `mapped_at`, `mapped_files` and
+`map_commit_sha` for the map, `searchable` for AI search.
 
 ## What is stored
 
@@ -58,7 +79,7 @@ it is only ever returned to members of the organization that owns the repository
 
 ## Dependency graph
 
-While indexing, DevPilot also records which files import which, for Python, JavaScript and TypeScript
+The dependency map records which files import which, for Python, JavaScript and TypeScript
 (`app/services/indexing/relationships.py`). Only the import text is stored (`app.db.models`, `./api`),
 never the code around it. Nothing is executed: Python is parsed, not run, and JavaScript is scanned.
 
@@ -77,8 +98,8 @@ list is never mistaken for "nothing depends on this". The impact list is evidenc
 not a guarantee of what will break. Python's standard library shows up among the external packages, because
 an import statement alone cannot tell `os` from `fastapi`.
 
-An index made before this feature gets its imports on the next run without embedding anything again: a file
-whose text is unchanged is read again only when its stored extractor version is out of date.
+The files of the map are in `mapped_files` and their imports in `code_imports`. Indexes made before migration
+0019 keep their graph; one that had failed or been cancelled counts as incomplete until it is indexed again.
 
 ## What is left out
 
@@ -117,8 +138,8 @@ A bare name (`legacy`) excludes any folder or file with that name. `docs/generat
 | `INDEX_MAX_FILE_BYTES` | 200000 | that file is skipped |
 | `INDEX_MAX_ARCHIVE_MB` | 150 | download stops, run fails (unpacked size is capped at 6x this) |
 | `INDEX_MAX_RUNTIME_SECONDS` | 1800 | the run pauses and continues automatically |
-| `INDEX_RATE_LIMIT_PER_MINUTE` | 5 | starting another index that minute is refused (429); per person |
-| `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) | starting an index counts as one AI request for the workspace that day |
+| `INDEX_RATE_LIMIT_PER_MINUTE` | 5 | starting another index that minute is refused (429); per person, map-only ones included |
+| `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) | starting an index counts as one AI request for the workspace that day; once they are used up, only the map is built |
 | `AI_ORG_DAILY_TOKEN_LIMIT` | 0 (no budget) | each embedding batch reserves its tokens; when the workspace's day is spent the run stops with a message, keeping the files already saved |
 
 For a too-big repository, add exclusions rather than raising limits.
@@ -173,7 +194,7 @@ Whoever may start an index (member and above) may stop one, and it is written to
 | You see | Likely cause |
 |---|---|
 | Stuck on "Queued…" | worker not running, or it cannot reach Redis |
-| "Missing settings: GEMINI_API_KEY, ..." | fill in `.env`, restart the API and the worker |
+| "AI search isn't set up on this server" | the API log names the missing settings: fill in `.env`, restart the API and the worker |
 | "rejected the API key" | wrong key, or the key cannot use that embedding model |
 | "wrong vector size" | the embedding model does not return 768 dimensions |
 | "GitHub denied access" | the GitHub App needs Contents: read, or the repo is no longer shared with it |

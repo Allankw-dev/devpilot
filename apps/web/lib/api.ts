@@ -104,7 +104,7 @@ export type CiState = "passing" | "failing" | "running" | "other" | "none";
 /** How far a background job (index, review, CI analysis) has got. */
 export type JobStatus = "queued" | "running" | "ready" | "failed" | "cancelled";
 
-export type IndexStatus = "none" | JobStatus;
+export type IndexStatus = "none" | "mapped" | JobStatus; // mapped: only the dependency map was built
 
 export interface RepoIndex {
   status: IndexStatus;
@@ -115,6 +115,10 @@ export interface RepoIndex {
   indexed_at: string | null;
   queued_at: string | null;
   error: string | null;
+  mapped_files: number; // files in the dependency map, which is built without AI
+  mapped_at: string | null;
+  map_commit_sha: string | null;
+  searchable: boolean; // a complete AI search index exists, perhaps of an older commit
 }
 
 export interface Repo {

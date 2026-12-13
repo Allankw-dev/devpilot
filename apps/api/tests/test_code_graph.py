@@ -6,13 +6,12 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import CodeImport, IndexedFile
+from app.db.models import CodeImport
 from app.services.github.client import GitHubClient
-from app.services.indexing.relationships import RELATIONS_VERSION
 from tests.conftest import Person, World
 from tests.github_helpers import FakeGitHub
 from tests.index_helpers import IndexEnv, make_env
@@ -78,7 +77,6 @@ def test_indexing_stores_imports_for_supported_languages_only(env: IndexEnv) -> 
         ("web/components/Page.tsx", "react", 2),
         ("web/lib/api.ts", "zod", 1),
     ]  # nothing from README.md, which merely mentions "import"
-    assert {f.relations_version for f in env.stored_files().values()} == {RELATIONS_VERSION}
 
 
 def test_only_import_text_is_stored_never_code(env: IndexEnv) -> None:
@@ -114,27 +112,6 @@ def test_unchanged_files_are_not_embedded_again_and_keep_their_imports(env: Inde
     env.run()
     assert imports(env) == before
     assert len(env.embedder.texts) == sent  # nothing was embedded again
-
-
-def test_an_index_made_before_the_graph_existed_gets_its_imports_without_re_embedding(
-    env: IndexEnv,
-) -> None:
-    env.set_head("a")
-    env.run()
-    expected = imports(env)
-    with env.factory() as db:  # what an old index looks like: no imports, version never set
-        db.query(CodeImport).delete()
-        db.execute(update(IndexedFile).values(relations_version=0))
-        db.commit()
-    assert imports(env) == []
-    chunks_before = [(c.id, c.path) for c in env.chunks()]
-
-    env.set_head("b")
-    assert env.run() == "ready"
-
-    assert imports(env) == expected
-    assert [(c.id, c.path) for c in env.chunks()] == chunks_before  # nothing re-chunked or re-embedded
-    assert {f.relations_version for f in env.stored_files().values()} == {RELATIONS_VERSION}
 
 
 # ---------- the API ----------

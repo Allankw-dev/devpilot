@@ -97,7 +97,8 @@ def test_embedding_input_carries_the_file_path_and_symbol(env: IndexEnv) -> None
 def test_archive_download_goes_through_redirect_without_leaking_the_token(env: IndexEnv) -> None:
     env.run()
     assert any("/tarball/" in c for c in env.fake.calls)
-    assert env.fake.codeload_auth == [None]  # the download host never saw our credentials
+    # Once for the dependency map, once for AI search; the download host never saw our credentials.
+    assert env.fake.codeload_auth == [None, None]
 
 
 def test_usage_is_recorded_per_embedding_operation(env: IndexEnv) -> None:

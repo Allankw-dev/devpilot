@@ -34,12 +34,20 @@ export function IndexCell({
     index.queued_at !== null &&
     now - new Date(index.queued_at).getTime() > WAITING_FOR_WORKER_MS;
 
+  // The dependency map is saved first, so a failure after that is a failure of AI search only.
+  const onlySearchFailed =
+    index.status === "failed" &&
+    index.mapped_at !== null &&
+    index.queued_at !== null &&
+    new Date(index.mapped_at) >= new Date(index.queued_at);
+
   const status = {
     none: { tone: "neutral", text: "Not indexed", detail: "" },
     queued: { tone: "neutral", text: "Queued…", detail: "" },
     running: { tone: "neutral", text: "Indexing…", detail: `${index.files} files` },
     ready: { tone: "success", text: "Indexed", detail: `${index.chunks.toLocaleString()} chunks · ${ago(index.indexed_at)}` },
-    failed: { tone: "danger", text: "Failed", detail: "" },
+    mapped: { tone: "success", text: "Map ready", detail: "" },
+    failed: { tone: "danger", text: onlySearchFailed ? "AI search failed" : "Failed", detail: "" },
     cancelled: { tone: "neutral", text: "Cancelled", detail: "" },
   } as const;
   // A status this version does not know yet (a newer server) shows as its own name, never a crash.
@@ -70,6 +78,15 @@ export function IndexCell({
         >
           {index.error}
         </p>
+      )}
+      {index.mapped_at && (
+        <p className="text-xs text-muted-foreground">
+          Dependency map: {index.mapped_files.toLocaleString()} {index.mapped_files === 1 ? "file" : "files"} ·{" "}
+          {ago(index.mapped_at)}
+        </p>
+      )}
+      {index.searchable && index.status !== "ready" && (
+        <p className="text-xs text-muted-foreground">AI search still uses the last finished index.</p>
       )}
       {cancelError && (
         <p role="alert" className="text-xs text-danger">

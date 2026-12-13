@@ -25,7 +25,12 @@ export function indexNote(status: IndexStatus, analyzedFiles: number): string | 
       return "This repository has not been indexed yet. Index it from the Overview tab to see how its files depend on each other.";
     case "queued":
     case "running":
-      return "Indexing is in progress. The graph fills in as files are read; check back when it finishes.";
+      return "Indexing is in progress. The graph appears once the imports of every file have been read.";
+    case "failed":
+    case "cancelled":
+      return analyzedFiles === 0
+        ? "The last index stopped before the graph was built. Start it again from the Overview tab."
+        : null;
     default:
       return analyzedFiles === 0
         ? "No Python, JavaScript or TypeScript files were found in the index, so there is no graph to show."

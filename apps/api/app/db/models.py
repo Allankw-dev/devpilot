@@ -353,13 +353,15 @@ class RepositoryIndex(Base):
     __tablename__ = "repository_indexes"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued', 'running', 'ready', 'failed', 'cancelled')", name="status_valid"
+            "status IN ('queued', 'running', 'ready', 'mapped', 'failed', 'cancelled')",
+            name="status_valid",
         ),
     )
 
     repo_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("repositories.id", ondelete="CASCADE"), primary_key=True
     )
+    # ready: the map and the AI search index are both done; mapped: only the map was built
     status: Mapped[str] = mapped_column(String(10))
     run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # identifies the job that owns it
     requested_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -376,10 +378,28 @@ class RepositoryIndex(Base):
     chunks_total: Mapped[int] = mapped_column(Integer, default=0)
     chunks_skipped: Mapped[int] = mapped_column(Integer, default=0)  # looked like secrets
     error: Mapped[str | None] = mapped_column(String(500))
+    # The dependency map (mapped_files and code_imports). It is built without AI, before the AI
+    # search index, so it can be newer than `commit_sha`. mapped_at stays empty until a whole map
+    # has been saved.
+    map_commit_sha: Mapped[str | None] = mapped_column(String(40))
+    mapped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    files_mapped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class MappedFile(Base):
+    """One file of the dependency map: every file the index rules let in, whether or not it could
+    be embedded for AI search. Its import statements are in `code_imports`."""
+
+    __tablename__ = "mapped_files"
+
+    repo_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("repositories.id", ondelete="CASCADE"), primary_key=True
+    )
+    path: Mapped[str] = mapped_column(String(500), primary_key=True)
 
 
 class IndexedFile(Base):
-    """What we last indexed per file, so an unchanged file is never embedded twice."""
+    """What we last embedded per file for AI search, so an unchanged file is never sent twice."""
 
     __tablename__ = "indexed_files"
 
@@ -390,8 +410,8 @@ class IndexedFile(Base):
     content_hash: Mapped[str] = mapped_column(String(64))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     chunks_skipped: Mapped[int] = mapped_column(Integer, default=0)  # looked like secrets
-    # Which version of the import extractor last read this file (0 = never). A file whose text is
-    # unchanged is read again, without embedding anything, when the extractor version moves on.
+    # No longer used: imports are read for the whole map at once (MappedFile). Kept so a worker of
+    # the previous version still works while a deploy is going on.
     relations_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The commit this file's chunks were read at, so a citation links to the lines it quotes even
     # after the branch moves on. None for files indexed before this was recorded.
@@ -433,7 +453,7 @@ class CodeChunk(Base):
 
 
 class CodeImport(Base):
-    """One import statement found in an indexed file: the text written after `import` or `from`,
+    """One import statement found in a mapped file: the text written after `import` or `from`,
     never the code around it. Which file it points to is worked out when the graph is read (see
     app/services/indexing/graph.py), because adding or deleting a file changes what an older
     import means. Removed with the repository; only returned to members of the owning organization.

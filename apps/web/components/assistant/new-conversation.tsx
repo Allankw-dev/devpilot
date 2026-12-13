@@ -22,7 +22,7 @@ export const EXAMPLES = [
 export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos: Repo[]; canAsk: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const indexed = repos.filter((r) => r.index.status === "ready");
+  const indexed = repos.filter((r) => r.index.searchable);
   const [repoId, setRepoId] = useState("");
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
   // If asking fails after the conversation was created, retry into the same one, not a new one.

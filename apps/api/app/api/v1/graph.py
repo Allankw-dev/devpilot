@@ -27,6 +27,7 @@ from app.services.indexing.graph import (
     impact_of,
     import_cycles,
     load_graph,
+    map_facts,
 )
 from app.services.indexing.languages import language_of
 from app.services.indexing.relationships import SUPPORTED_LANGUAGES
@@ -37,8 +38,7 @@ PathParam = Annotated[str, Query(pattern=SINGLE_LINE, min_length=1, max_length=5
 
 
 def _index_facts(db: DbSession, repo_id: uuid.UUID) -> tuple[str, str | None]:
-    row = db.get(RepositoryIndex, repo_id)
-    return ("none", None) if row is None else (row.status, row.commit_sha)
+    return map_facts(db.get(RepositoryIndex, repo_id))
 
 
 def _internal_pairs(graph: RepoGraph) -> int:

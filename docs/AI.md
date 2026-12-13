@@ -75,7 +75,7 @@ processes (`AI_MAX_CONCURRENT_CALLS`, Redis; refused with `LLMBusy` after `AI_CA
 
 A spent **daily quota** (for example the free tier's small daily request limit) is different from a
 short rate limit: waiting minutes can't fix it, so it is **not retried**. Reviews, CI analyses and
-indexing fail at once with a clear message, and Ask and the connection test return a 429 that says
+AI search indexing fail at once with a clear message (the dependency map is already saved), and Ask and the connection test return a 429 that says
 the same, including roughly when it resets if Google says. Fix it by waiting, turning on billing,
 or switching `GEMINI_MODEL` to a model with a bigger allowance.
 

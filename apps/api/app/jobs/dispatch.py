@@ -70,7 +70,10 @@ class Jobs:
             claim.isoformat() if claim is not None else None,
         )
 
-    def index_repository(self, repo_id: uuid.UUID, run_id: uuid.UUID) -> None:
+    def index_repository(
+        self, repo_id: uuid.UUID, run_id: uuid.UUID, *, map_only: str | None = None
+    ) -> None:
+        """`map_only`: why only the dependency map is built (see run_index), or None for both."""
         if self._backend == "inline":
             self._background.add_task(
                 run_index,
@@ -80,12 +83,13 @@ class Jobs:
                 self._settings,
                 repo_id,
                 run_id,
+                map_only=map_only,
                 final_attempt=True,  # nothing would retry it later
             )
             return
         from app.jobs.tasks import index_repository
 
-        self._publish(index_repository, str(repo_id), str(run_id))
+        self._publish(index_repository, str(repo_id), str(run_id), map_only)
 
     def review_pull_request(self, review_id: uuid.UUID, run_id: uuid.UUID) -> None:
         if self._backend == "inline":

@@ -18,12 +18,14 @@ from app.services.indexing.retrieval import (
     Retriever,
     commit_shas,
     file_list,
+    map_commits,
     search_hits,
 )
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
 from app.services.qa.answer import Source, answer_question, source_kind
 from app.services.qa.graph_context import (
+    IMPORT_LANGUAGE,
     GraphContext,
     build_graph_context,
     wants_dependency_context,
@@ -116,8 +118,12 @@ def run_ask(
 
 
 def citations_out(db: Session, org_id: uuid.UUID, cited: list[Source]) -> list[AskCitation]:
-    """Checked citations as the API returns them, each with the commit its file was indexed at."""
+    """Checked citations as the API returns them, each with the commit its lines were read at: the
+    AI index's for code, the dependency map's for an import statement."""
     commits = commit_shas(db, org_id, ((s.hit.repo_id, s.hit.path) for s in cited))
+    maps = map_commits(
+        db, org_id, (s.hit.repo_id for s in cited if s.hit.language == IMPORT_LANGUAGE)
+    )
     return [
         AskCitation(
             n=s.n,
@@ -129,7 +135,11 @@ def citations_out(db: Session, org_id: uuid.UUID, cited: list[Source]) -> list[A
             symbol=s.hit.symbol,
             score=s.hit.score,
             kind=source_kind(s.hit),
-            commit_sha=commits.get((s.hit.repo_id, s.hit.path)),
+            commit_sha=(
+                maps.get(s.hit.repo_id)
+                if s.hit.language == IMPORT_LANGUAGE
+                else commits.get((s.hit.repo_id, s.hit.path))
+            ),
         )
         for s in cited
     ]

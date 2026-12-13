@@ -50,8 +50,11 @@ def sync_installation(
     max_retries=INDEX_MAX_RETRIES,
     time_limit=INDEX_HARD_TIME_LIMIT,
 )
-def index_repository(self: Task[Any, Any], repo_id: str, run_id: str) -> str:
-    """Index one repository. Retries on rate limits and outages, resuming where it stopped."""
+def index_repository(
+    self: Task[Any, Any], repo_id: str, run_id: str, map_only: str | None = None
+) -> str:
+    """Index one repository. Retries on rate limits and outages, resuming where it stopped.
+    `map_only` has a default so messages queued by an older version still load."""
     r = resources()
     final = self.request.retries >= INDEX_MAX_RETRIES
     try:
@@ -62,6 +65,7 @@ def index_repository(self: Task[Any, Any], repo_id: str, run_id: str) -> str:
             r.settings,
             uuid.UUID(repo_id),
             uuid.UUID(run_id),
+            map_only=map_only,
             final_attempt=final,
         )
     except TransientIndexError as exc:

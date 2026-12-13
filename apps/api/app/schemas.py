@@ -239,9 +239,12 @@ class ClaimRequest(BaseModel):
 
 
 class IndexOut(BaseModel):
-    """Code-index state of one repository. status is none until it is first indexed."""
+    """Code-index state of one repository. status is none until it is first indexed.
 
-    status: str  # none | queued | running | ready | failed | cancelled
+    Two things are built: the dependency map (no AI), then the AI search index. "mapped" means only
+    the map was built, and `error` says why. After "failed" the map can still be there."""
+
+    status: str  # none | queued | running | ready | mapped | failed | cancelled
     files: int
     chunks: int
     skipped_files: int
@@ -249,6 +252,10 @@ class IndexOut(BaseModel):
     indexed_at: datetime | None
     queued_at: datetime | None
     error: str | None
+    mapped_files: int
+    mapped_at: datetime | None  # when the dependency map was last built; None if never
+    map_commit_sha: str | None
+    searchable: bool  # a complete AI search index exists, perhaps of an older commit
 
 
 class TreeEntryOut(BaseModel):

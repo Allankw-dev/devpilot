@@ -87,6 +87,7 @@ _CHILD_OF: dict[str, str] = {
     "commits": "repositories",
     "workflow_runs": "repositories",
     "repository_indexes": "repositories",
+    "mapped_files": "repositories",
     "indexed_files": "repositories",
     "code_chunks": "repositories",
     "code_imports": "repositories",

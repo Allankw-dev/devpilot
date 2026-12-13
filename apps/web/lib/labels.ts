@@ -15,6 +15,7 @@ export const INDEX_LABEL: Record<string, string> = {
   queued: "Queued",
   running: "Indexing",
   ready: "Indexed",
+  mapped: "Map ready",
   failed: "Failed",
   cancelled: "Cancelled",
 };

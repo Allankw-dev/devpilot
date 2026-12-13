@@ -9,6 +9,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Dependency map without AI** (`docs/INDEXING.md`): indexing now builds the dependency map first, from import
+  statements, and saves it whole before the AI provider is contacted. Dependencies, Impact, the merge brief and
+  posting it keep working with no AI key, a spent quota or a used-up daily limit; starting an index is no longer
+  refused for those reasons. The Overview tab shows the map and AI search separately. Needs migration 0019.
+
 - **Post the merge brief to GitHub** (`docs/REVIEWS.md`): a member can put a pull request's brief on GitHub as one
   comment, after reading the exact text and confirming it. Off until an admin allows it for the repository, and
   the first thing DevPilot can write to GitHub: the app then needs **Pull requests: Read and write**

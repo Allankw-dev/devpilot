@@ -1,4 +1,4 @@
-"""The dependency graph of one repository, built from the imports found while indexing.
+"""The dependency graph of one repository, built from its dependency map.
 
 `relationships.py` stores what each file says it imports. This module decides which indexed file
 each import points at and answers questions about the result: what does this file import, who
@@ -23,7 +23,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import CodeImport, IndexedFile
+from app.db.models import CodeImport, MappedFile, RepositoryIndex
 from app.services.indexing.languages import language_of
 from app.services.indexing.relationships import SUPPORTED_LANGUAGES
 
@@ -164,8 +164,16 @@ def external_name(language: str, spec: str) -> str:
 # ---------- building the graph ----------
 
 
+def map_facts(index: RepositoryIndex | None) -> tuple[str, str | None]:
+    """The state of the dependency map and the commit it describes. "ready" once a whole map has
+    been saved, whatever happened to AI search after it; until then, the state of the index."""
+    if index is None:
+        return "none", None
+    return ("ready" if index.mapped_at is not None else index.status), index.map_commit_sha
+
+
 def load_graph(db: Session, repo_id: uuid.UUID) -> RepoGraph:
-    indexed = frozenset(db.scalars(select(IndexedFile.path).where(IndexedFile.repo_id == repo_id)))
+    indexed = frozenset(db.scalars(select(MappedFile.path).where(MappedFile.repo_id == repo_id)))
     analyzed = frozenset(p for p in indexed if language_of(p) in SUPPORTED_LANGUAGES)
     graph = RepoGraph(indexed=indexed, analyzed=analyzed)
     rows = db.execute(
@@ -181,7 +189,7 @@ def load_graph(db: Session, repo_id: uuid.UUID) -> RepoGraph:
         .execution_options(yield_per=_READ_BATCH)
     )
     for path, spec, names, line, language in rows:
-        if path not in indexed:  # a file removed since: its rows are about to be deleted
+        if path not in indexed:  # the map was replaced between the two reads
             continue
         targets, kind = resolve_import(path, language, spec, names, indexed)
         if not targets:

@@ -31,6 +31,9 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   as plain React nodes, never as HTML.
 - Never post to GitHub or change a repository on a model's say-so. Review findings are checked against
   the real diff server-side, credential-looking lines never go to the model, and the app stays read-only.
+- The dependency map (`mapped_files`, `code_imports`) never needs AI: `_build_map` runs before the provider is
+  contacted and swaps the whole map in one transaction. Anything built on it (graph, Impact, merge brief) reads
+  `map_facts`, never `commit_sha` or the AI index's status (`docs/INDEXING.md`).
 - Indexed chunks hold repository content: always scope reads by organization, and never log chunk text.
 - CI logs are untrusted and may hold secrets: redact credential-looking lines before the model sees them, never store raw logs, check every quoted log line against what was sent, and never re-run or change a workflow.
 - Every API response carries `X-Request-ID`, and every log line written during a request shares it.

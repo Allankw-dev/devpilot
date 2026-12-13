@@ -176,6 +176,7 @@ reaches. It is worked out on the spot from the import statements stored while in
 
 What it doesn't know, it says:
 
+- It works from the dependency map, which needs no AI (`docs/INDEXING.md`).
 - It describes the default branch as last indexed, and shows that commit. New files are "not in the index yet".
 - Only Python, JavaScript and TypeScript imports are read. Other files are "unknown", never "0 affected".
 - A test "reaches" a file when it imports it, directly or through other files. That doesn't mean the test

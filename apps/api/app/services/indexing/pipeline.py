@@ -1,4 +1,4 @@
-"""Indexing one repository: download a snapshot, chunk it, embed it, store it.
+"""Indexing one repository: map its imports, then chunk and embed it for AI search.
 
 Design points worth knowing:
 
@@ -10,9 +10,10 @@ Design points worth knowing:
   or stale job delivery does nothing, and a dead worker's run can be taken over.
 - Nothing from the repository is executed. The snapshot is streamed and read in memory only;
   links, devices and odd paths are ignored; sizes are capped before anything is decompressed.
-- Imports are read from the same snapshot (`relationships.py`), so the dependency graph needs no
-  extra download. A file whose text is unchanged is read again, without any embedding, only when
-  the extractor's version moved on.
+- The dependency map comes first and needs no AI. Every file's imports are read
+  (`relationships.py`) and saved in one transaction before the provider is contacted, so a missing
+  key, a spent quota or a rate limit leaves a complete map. AI search then reads the same commit
+  in a second pass, at the price of one more download.
 - Credentials never go to the AI provider: files that usually hold them are skipped, and any
   chunk that looks like a credential is dropped before embedding.
 """
@@ -23,12 +24,12 @@ import tarfile
 import time
 import uuid
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, func, or_, select, update
+from sqlalchemy import CursorResult, delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -39,6 +40,7 @@ from app.db.models import (
     CodeImport,
     GithubInstallation,
     IndexedFile,
+    MappedFile,
     Repository,
     RepositoryIndex,
 )
@@ -46,12 +48,7 @@ from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimi
 from app.services.indexing.chunker import Chunk, chunk_file, embedding_text
 from app.services.indexing.filters import FileRules, clean_path
 from app.services.indexing.languages import language_of
-from app.services.indexing.relationships import (
-    RELATIONS_VERSION,
-    RawImport,
-    extract_imports,
-    names_column,
-)
+from app.services.indexing.relationships import extract_imports, names_column
 from app.services.indexing.secretscan import SECRETSCAN_VERSION, contains_secret, secret_lines
 from app.services.job_control import JobCancelled, ensure_owned
 from app.services.job_scope import act_for, org_of_repository
@@ -76,7 +73,6 @@ FLUSH_CHUNKS = 64  # embed and save once this many chunks are waiting...
 FLUSH_FILES = 25  # ...or this many files
 CHUNKER_VERSION = 1  # bump to force every file to be re-chunked
 DELETE_BATCH = 500
-RELATIONS_COMMIT_EVERY = 200  # files whose imports are re-read without a re-embed
 
 
 class IndexFailed(Exception):
@@ -151,7 +147,7 @@ def request_index(
             .where(
                 RepositoryIndex.repo_id == repo_id,
                 or_(
-                    RepositoryIndex.status.in_(("ready", "failed", "cancelled")),
+                    RepositoryIndex.status.in_(("ready", "mapped", "failed", "cancelled")),
                     (RepositoryIndex.status == "queued")
                     & (RepositoryIndex.queued_at < now - STALE_QUEUED),
                     (RepositoryIndex.status == "running")
@@ -281,27 +277,115 @@ class _Pending:
     language: str | None
     chunks: list[Chunk]
     skipped: int  # chunks dropped because they looked like credentials
-    imports: list[RawImport]
 
 
-def _replace_imports(
-    db: Session, repo_id: uuid.UUID, path: str, language: str | None, found: list[RawImport]
+class _Snapshot:
+    """The indexable text files of one commit, streamed from GitHub and read in memory only:
+    (path, bytes, text) for each. `skipped` counts the files left out so far."""
+
+    def __init__(
+        self,
+        github: GitHubClient,
+        installation_id: int,
+        full_name: str,
+        sha: str,
+        limits: IndexLimits,
+    ) -> None:
+        self._github = github
+        self._where = (installation_id, full_name, sha)
+        self._limits = limits
+        self.skipped = 0
+
+    def __iter__(self) -> Iterator[tuple[str, bytes, str]]:
+        limits = self._limits
+        rules = FileRules(limits.max_file_bytes, limits.extra_excludes)
+        seen: set[str] = set()
+        unpacked = 0
+        with (
+            self._github.installation_archive(
+                *self._where, max_bytes=limits.max_archive_bytes
+            ) as stream,
+            tarfile.open(fileobj=stream, mode="r|gz") as tar,
+        ):
+            for member in tar:
+                if not member.isreg():  # directories, links, devices: never followed
+                    continue
+                unpacked += member.size
+                if unpacked > limits.max_unpacked_bytes:
+                    raise IndexFailed(
+                        "The repository is larger than the allowed size once unpacked. "
+                        "Exclude large folders with INDEX_EXCLUDE."
+                    )
+                _, _, inner = member.name.partition("/")  # drop "<owner>-<repo>-<sha>/"
+                path = clean_path(inner)
+                if path is None or rules.skip_reason(path, member.size) is not None:
+                    self.skipped += 1
+                    continue
+                handle = tar.extractfile(member)
+                data = handle.read(limits.max_file_bytes + 1) if handle else b""
+                text = _decode(data)
+                if text is None:
+                    self.skipped += 1
+                    continue
+                if len(seen) >= limits.max_files:
+                    raise IndexFailed(
+                        f"The repository has more than {limits.max_files} indexable files. "
+                        "Exclude folders with INDEX_EXCLUDE or raise INDEX_MAX_FILES."
+                    )
+                seen.add(path)
+                yield path, data, text
+
+
+def _utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)  # SQLite returns naive times
+
+
+def _map_is_current(index: RepositoryIndex, sha: str | None) -> bool:
+    """True when this same request already built the map of this commit and is being retried.
+    A new request always builds it again, so a better import reader reaches every repository."""
+    if index.mapped_at is None or index.queued_at is None or index.map_commit_sha != sha:
+        return False
+    return _utc(index.mapped_at) >= _utc(index.queued_at)
+
+
+def _build_map(
+    db: Session,
+    index: RepositoryIndex,
+    sha: str | None,
+    files: _Snapshot | None,
+    still_ours: Callable[..., None],
 ) -> None:
-    """Swap a file's stored imports for what it says now (no commit: the caller's batch does it)."""
-    db.execute(delete(CodeImport).where(CodeImport.repo_id == repo_id, CodeImport.path == path))
-    if language is None:
-        return
-    db.add_all(
-        CodeImport(
-            repo_id=repo_id,
-            path=path,
-            spec=i.spec,
-            names=names_column(i.names),
-            line=i.line,
-            language=language,
-        )
-        for i in found
-    )
+    """Read every file's imports and swap the whole map for the new one in one transaction: a
+    reader sees the old map or the new one, and a failure keeps the old one. `files` is None for
+    an empty repository."""
+    repo_id = index.repo_id
+    imports: dict[str, list[dict[str, Any]]] = {}  # by path, so a path named twice counts once
+    for path, _, text in files or ():
+        language = language_of(path)
+        imports[path] = [
+            {
+                "repo_id": repo_id,
+                "path": path,
+                "spec": i.spec,
+                "names": names_column(i.names),
+                "line": i.line,
+                "language": language,
+            }
+            for i in extract_imports(text, language)
+        ]
+    rows = [row for found in imports.values() for row in found]
+    still_ours(lock=True)  # held until the commit below: a cancel can't land in between
+    db.execute(delete(CodeImport).where(CodeImport.repo_id == repo_id))
+    db.execute(delete(MappedFile).where(MappedFile.repo_id == repo_id))
+    if imports:
+        db.execute(insert(MappedFile), [{"repo_id": repo_id, "path": p} for p in imports])
+    if rows:
+        db.execute(insert(CodeImport), rows)
+    index.map_commit_sha = sha
+    index.mapped_at = index.heartbeat_at = datetime.now(UTC)
+    index.files_mapped = len(imports)
+    index.files_skipped = files.skipped if files else 0
+    db.commit()
 
 
 def run_index(
@@ -312,12 +396,17 @@ def run_index(
     repo_id: uuid.UUID,
     run_id: uuid.UUID,
     *,
+    map_only: str | None = None,
     final_attempt: bool = True,
     clock: Callable[[], float] = time.monotonic,
 ) -> str:
-    """Run one index job. Returns "ready", "failed", "cancelled" (cancelled while running),
-    "skipped" (not ours, cancelled before it started, or already done) or "busy" (this run is
-    marked running by a worker that may be dead; try again after the heartbeat goes stale).
+    """Run one index job. Returns "ready", "mapped" (see `map_only`), "failed", "cancelled"
+    (cancelled while running), "skipped" (not ours, cancelled before it started, or already done)
+    or "busy" (this run is marked running by a worker that may be dead; try again after the
+    heartbeat goes stale).
+
+    `map_only` is the reason, shown to people, why only the dependency map is wanted: the AI
+    provider is then never contacted and an earlier AI search index stays as it is.
 
     A transient problem leaves the run queued and raises TransientIndexError so the job queue
     can retry later, unless `final_attempt` is set, in which case it is recorded as failed.
@@ -330,8 +419,8 @@ def run_index(
             return "skipped"
         try:
             act_for(db, org_of_repository(db, repo_id))  # see app.services.job_scope
-            _index(db, github, get_llm, settings, repo_id, run_id, clock)
-            return "ready"
+            _index(db, github, get_llm, settings, repo_id, run_id, map_only, clock)
+            return "ready" if map_only is None else "mapped"
         except JobCancelled:
             db.rollback()
             logger.info("Indexing of repository %s was cancelled", repo_id)
@@ -362,6 +451,7 @@ def _index(
     settings: Settings,
     repo_id: uuid.UUID,
     run_id: uuid.UUID,
+    map_only: str | None,
     clock: Callable[[], float],
 ) -> None:
     started = clock()
@@ -371,7 +461,6 @@ def _index(
         ensure_owned(db, RepositoryIndex, RepositoryIndex.repo_id, repo_id, run_id, lock=lock)
 
     limits = IndexLimits.from_settings(settings)
-    rules = FileRules(limits.max_file_bytes, limits.extra_excludes)
 
     repo = db.get(Repository, repo_id)
     index = db.get(RepositoryIndex, repo_id)
@@ -382,20 +471,35 @@ def _index(
         raise IndexFailed("The GitHub installation is missing or suspended.")
     if not repo.default_branch:
         raise IndexFailed("This repository has no default branch yet.")
+
+    iid = installation.installation_id
+    sha = github.installation_head_sha(iid, repo.full_name, repo.default_branch)
+
+    def snapshot(commit: str) -> _Snapshot:
+        return _Snapshot(github, iid, repo.full_name, commit, limits)
+
+    # The dependency map first: it needs no AI, so a missing key, a spent quota or a rate limit
+    # further down leaves it complete.
+    if not _map_is_current(index, sha):
+        _build_map(db, index, sha, snapshot(sha) if sha else None, still_ours)
+    if map_only is not None:
+        still_ours(lock=True)  # held until the commit: a cancel can't land in between
+        index.status = "mapped"
+        index.error = map_only[:500]
+        index.finished_at = index.heartbeat_at = datetime.now(UTC)
+        db.commit()
+        return
+
     if settings.embedding_dimensions != EMBEDDING_COLUMN_DIMENSIONS:
         raise IndexFailed(
             f"EMBEDDING_DIMENSIONS must be {EMBEDDING_COLUMN_DIMENSIONS} to match the database."
         )
-
     llm = get_llm()
     model = llm.embedding_model
     if model is None:
         raise IndexFailed("Embeddings are not configured. Set GEMINI_EMBEDDING_MODEL.")
-
-    iid = installation.installation_id
     ctx = CallContext(feature="indexing", org_id=installation.org_id, user_id=index.requested_by)
 
-    sha = github.installation_head_sha(iid, repo.full_name, repo.default_branch)
     stored = {
         f.path: f for f in db.scalars(select(IndexedFile).where(IndexedFile.repo_id == repo_id))
     }
@@ -413,9 +517,6 @@ def _index(
     pending: list[_Pending] = []
     pending_chunks = 0
     running_chunks = 0
-    skipped_files = 0
-    unpacked = 0
-    relations_pending = 0
 
     def flush() -> None:
         nonlocal pending, pending_chunks
@@ -448,7 +549,6 @@ def _index(
                 )
                 for c in f.chunks
             )
-            _replace_imports(db, repo_id, f.path, f.language, f.imports)
             db.merge(
                 IndexedFile(
                     repo_id=repo_id,
@@ -456,7 +556,6 @@ def _index(
                     content_hash=f.content_hash,
                     chunk_count=len(f.chunks),
                     chunks_skipped=f.skipped,
-                    relations_version=RELATIONS_VERSION,
                     commit_sha=sha,
                 )
             )
@@ -466,98 +565,50 @@ def _index(
         db.commit()  # progress is durable from here on
         pending, pending_chunks = [], 0
 
-    with github.installation_archive(
-        iid, repo.full_name, sha, max_bytes=limits.max_archive_bytes
-    ) as stream:
-        with tarfile.open(fileobj=stream, mode="r|gz") as tar:
-            for member in tar:
-                if not member.isreg():  # directories, links, devices: never followed
-                    continue
-                unpacked += member.size
-                if unpacked > limits.max_unpacked_bytes:
-                    raise IndexFailed(
-                        "The repository is larger than the allowed size once unpacked. "
-                        "Exclude large folders with INDEX_EXCLUDE."
-                    )
-                _, _, inner = member.name.partition("/")  # drop "<owner>-<repo>-<sha>/"
-                path = clean_path(inner)
-                if path is None or rules.skip_reason(path, member.size) is not None:
-                    skipped_files += 1
-                    continue
-                handle = tar.extractfile(member)
-                data = handle.read(limits.max_file_bytes + 1) if handle else b""
-                text = _decode(data)
-                if text is None:
-                    skipped_files += 1
-                    continue
-                if len(seen) >= limits.max_files:
-                    raise IndexFailed(
-                        f"The repository has more than {limits.max_files} indexable files. "
-                        "Exclude folders with INDEX_EXCLUDE or raise INDEX_MAX_FILES."
-                    )
-                seen.add(path)
+    files = snapshot(sha)
+    for path, data, text in files:
+        seen.add(path)
 
-                # Read as one text, so a private key is caught whole even when the chunker
-                # splits it. For a file with such lines the check's version is part of the
-                # digest: when the check improves, the file is read again, not reused as stored.
-                hidden = secret_lines(text.splitlines())
-                version = f"{CHUNKER_VERSION}\n"
-                if hidden:
-                    version += f"secretscan {SECRETSCAN_VERSION}\n"
-                digest = hashlib.sha256(version.encode() + data).hexdigest()
-                known = reuse.get(path)
-                if known is not None and known.content_hash == digest:
-                    running_chunks += known.chunk_count
-                    if known.relations_version != RELATIONS_VERSION:
-                        # Nothing to embed, but the imports were never read (an index made before
-                        # the dependency graph existed) or the reader improved: read them now.
-                        language = language_of(path)
-                        found = extract_imports(text, language)
-                        _replace_imports(db, repo_id, path, language, found)
-                        known.relations_version = RELATIONS_VERSION
-                        relations_pending += 1
-                        if relations_pending >= RELATIONS_COMMIT_EVERY:
-                            still_ours()
-                            db.commit()
-                            relations_pending = 0
-                    continue
+        # Read as one text, so a private key is caught whole even when the chunker splits it. For a
+        # file with such lines the check's version is part of the digest: when the check improves,
+        # the file is read again, not reused as stored.
+        hidden = secret_lines(text.splitlines())
+        version = f"{CHUNKER_VERSION}\n"
+        if hidden:
+            version += f"secretscan {SECRETSCAN_VERSION}\n"
+        digest = hashlib.sha256(version.encode() + data).hexdigest()
+        known = reuse.get(path)
+        if known is not None and known.content_hash == digest:
+            running_chunks += known.chunk_count
+            continue
 
-                language = language_of(path)
-                chunks = chunk_file(text, language)
-                kept = [
-                    c
-                    for c in chunks
-                    if not contains_secret(c.text)
-                    and not any(i in hidden for i in range(c.start_line - 1, c.end_line))
-                ]
-                running_chunks += len(kept)
-                if running_chunks > limits.max_chunks:
-                    raise IndexFailed(
-                        f"The repository would need more than {limits.max_chunks} chunks. "
-                        "Exclude folders with INDEX_EXCLUDE or raise INDEX_MAX_CHUNKS."
-                    )
-                pending.append(
-                    _Pending(
-                        path,
-                        digest,
-                        language,
-                        kept,
-                        len(chunks) - len(kept),
-                        extract_imports(text, language),
-                    )
-                )
-                pending_chunks += len(kept)
-                if pending_chunks >= FLUSH_CHUNKS or len(pending) >= FLUSH_FILES:
-                    flush()
-                if clock() - started > limits.max_runtime_seconds:
-                    flush()
-                    raise TransientIndexError("Indexing is taking long; it will continue.")
+        language = language_of(path)
+        chunks = chunk_file(text, language)
+        kept = [
+            c
+            for c in chunks
+            if not contains_secret(c.text)
+            and not any(i in hidden for i in range(c.start_line - 1, c.end_line))
+        ]
+        running_chunks += len(kept)
+        if running_chunks > limits.max_chunks:
+            raise IndexFailed(
+                f"The repository would need more than {limits.max_chunks} chunks. "
+                "Exclude folders with INDEX_EXCLUDE or raise INDEX_MAX_CHUNKS."
+            )
+        pending.append(_Pending(path, digest, language, kept, len(chunks) - len(kept)))
+        pending_chunks += len(kept)
+        if pending_chunks >= FLUSH_CHUNKS or len(pending) >= FLUSH_FILES:
+            flush()
+        if clock() - started > limits.max_runtime_seconds:
+            flush()
+            raise TransientIndexError("Indexing is taking long; it will continue.")
     flush()
 
     still_ours()
     _remove_paths(db, repo_id, set(stored) - seen)
     still_ours(lock=True)  # held until _complete commits: a cancel can't land in between
-    _complete(db, index, sha, model, files=len(seen), skipped=skipped_files)
+    _complete(db, index, sha, model, files=len(seen), skipped=files.skipped)
 
 
 def _decode(data: bytes) -> str | None:
@@ -574,9 +625,6 @@ def _remove_paths(db: Session, repo_id: uuid.UUID, paths: set[str]) -> None:
     for i in range(0, len(listed), DELETE_BATCH):
         batch = listed[i : i + DELETE_BATCH]
         db.execute(delete(CodeChunk).where(CodeChunk.repo_id == repo_id, CodeChunk.path.in_(batch)))
-        db.execute(
-            delete(CodeImport).where(CodeImport.repo_id == repo_id, CodeImport.path.in_(batch))
-        )
         db.execute(
             delete(IndexedFile).where(IndexedFile.repo_id == repo_id, IndexedFile.path.in_(batch))
         )

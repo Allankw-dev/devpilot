@@ -19,7 +19,7 @@ vi.mock("@/lib/api", async (orig) => {
   return { ...actual, orgApi: { ...actual.orgApi, repos: (...a: unknown[]) => repos(...a) } };
 });
 
-const ready = { ...repo().index, status: "ready" as const, chunks: 40 };
+const ready = { ...repo().index, status: "ready" as const, chunks: 40, searchable: true };
 
 beforeEach(() => {
   hasOrg = true;
@@ -41,7 +41,7 @@ describe("<SearchPage>", () => {
   });
 
   it("sends you to index a repository when nothing is searchable", async () => {
-    repos.mockResolvedValue([repo(), repo({ id: "b", index: { ...ready, chunks: 0 } })]);
+    repos.mockResolvedValue([repo(), repo({ id: "b", index: { ...repo().index, status: "mapped", mapped_files: 9 } })]);
     renderWithQuery(<SearchPage />);
     expect(await screen.findByText("Index a repository to search it")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to repositories" })).toHaveAttribute("href", "/repositories");

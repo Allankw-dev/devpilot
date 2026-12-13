@@ -13,7 +13,13 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.db.models import CodeChunk, GithubInstallation, IndexedFile, Repository
+from app.db.models import (
+    CodeChunk,
+    GithubInstallation,
+    IndexedFile,
+    Repository,
+    RepositoryIndex,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -142,3 +148,21 @@ def commit_shas(
     return {
         (repo, path): sha for repo, path, sha in rows if (repo, path) in wanted and sha is not None
     }
+
+
+def map_commits(
+    db: Session, org_id: uuid.UUID, repo_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """The commit each repository's dependency map was read at. An import statement is quoted from
+    the map, which can be newer than the code AI search has."""
+    wanted = set(repo_ids)
+    if not wanted:
+        return {}
+    rows = db.execute(
+        select(RepositoryIndex.repo_id, RepositoryIndex.map_commit_sha)
+        .join(Repository, Repository.id == RepositoryIndex.repo_id)
+        .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
+        .where(GithubInstallation.org_id == org_id)  # never leaves the caller's organization
+        .where(RepositoryIndex.repo_id.in_(wanted))
+    ).all()
+    return {repo_id: sha for repo_id, sha in rows if sha is not None}
