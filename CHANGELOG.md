@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **A workspace without an AI key is told so up front.** The dashboard, code reviews, CI/CD, the assistant and code
+  search show a short notice: an admin gets a link to add a key, a member is asked to tell one.
+
 - **Run it on one server, free on Oracle Cloud** (`docs/DEPLOY_SERVER.md`): `infra/server` puts the whole app on a small
   Ubuntu server with automatic HTTPS on one address. One command updates it, the database is backed up every night,
   encrypted and sent off the server, and a backup can be tried and restored. The server has no AI key; each workspace
@@ -141,6 +144,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
   Dependabot proposes base-image updates.
 
 ### Changed
+
+- **The Render guide no longer puts an AI key on the server** (`docs/DEPLOY_RENDER.md`): each workspace brings its own, so
+  people who sign up can't spend the operator's quota. A server that already has a key keeps working as before.
 
 - **Simpler code where it was hardest to follow**: the Groq and OpenRouter adapter, the search for import circles,
   indexing failures, the reading of failed CI jobs and the choice of what a review reads are split into small functions. They give

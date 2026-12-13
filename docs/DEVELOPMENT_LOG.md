@@ -3,6 +3,22 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## New users are asked for their own AI key (2026-12-13)
+
+An online server has no AI key, so someone who signs up has to add one before reviews, answers or code search work.
+Until now they found out from an error.
+
+- **A short notice** on the dashboard, code reviews, CI/CD, the assistant and search, while the workspace has no key and
+  the server can store one. An admin gets a link to Integrations; a member is told to ask an admin.
+- **The Render guide sets no `*_API_KEY`** either, and says why: a workspace without a key uses the server's, so everyone
+  who signs up would spend the operator's quota. A test keeps both guides that way.
+
+Checks:
+
+- Web: 488 tests passed in 57 files; lint, typecheck and production build clean.
+- API: the deployment tests, 50 passed, 14 skipped; ruff clean. No API code changed.
+- Opened in Edge at 1280 px (light) and 375 px (dark): the notice shows on the dashboard and not on Integrations.
+
 ## Run it on one server (2026-12-13)
 
 `infra/server` runs the whole app on one small Ubuntu server with HTTPS, for the first group of developers. Oracle

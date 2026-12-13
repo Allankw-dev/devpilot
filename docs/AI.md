@@ -82,7 +82,7 @@ one in front and keep the old one after a comma (`new,old`); keys saved from the
 
 A workspace with a key never uses the server's, not even as a fallback, so its code doesn't go out through the
 operator's account and the operator's quota isn't spent on it. To host for others without offering them your own
-quota, leave the server's `*_API_KEY` settings empty. The `*_MODEL` names are still worth setting: they are the
+quota, leave the server's `*_API_KEY` settings empty (the Render guide does): the pages that need AI then ask for a key. The `*_MODEL` names are still worth setting: they are the
 models a workspace is offered by default. `GEMINI_EMBEDDING_MODEL` must be set for code search, whoever's key is
 used, because vectors from different models can't be compared.
 

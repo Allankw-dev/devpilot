@@ -17,6 +17,7 @@ vi.mock("@/components/shell/workspace-provider", () => ({
   useWorkspace: () => ({ me: ME, orgs: [ORG], org: ORG, select: vi.fn() }),
 }));
 vi.mock("@/components/shell/workspace-switcher", () => ({ WorkspaceSwitcher: () => <div>switcher</div> }));
+vi.mock("@/components/shell/ai-key-notice", () => ({ AiKeyNotice: () => <div>key notice</div> }));
 vi.mock("@/components/shell/usage-meter", () => ({ UsageMeter: () => <div>usage meter</div> }));
 vi.mock("@/components/shell/theme-toggle", () => ({ ThemeToggle: () => <button type="button">theme</button> }));
 
@@ -44,6 +45,7 @@ describe("<AppShell>", () => {
     );
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");
+    expect(screen.getByRole("main")).toHaveTextContent("key notice");
   });
 
   it("does not use a blurred header (the design has no blur)", () => {

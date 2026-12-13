@@ -10,6 +10,7 @@ import yaml  # type: ignore[import-untyped]  # PyYAML ships no type hints; only 
 from pydantic import SecretStr
 
 from app.core.config import Settings
+from app.services.llm.workspace import PROVIDERS
 from tests.test_security_hardening import ALL_ROUTES
 
 REPO = Path(__file__).resolve().parents[3]
@@ -160,5 +161,24 @@ def test_the_guide_lists_only_real_settings() -> None:
     guide = (REPO / "docs/DEPLOY_RENDER.md").read_text(encoding="utf-8")
     block = guide.split("<!-- devpilot-settings -->", 2)[1]
     names = re.findall(r"^([A-Z][A-Z0-9_]+)=", block, re.M)
-    assert "GEMINI_API_KEY" in names and "SUPABASE_URL" in names
+    assert "SECRETS_ENCRYPTION_KEY" in names and "SUPABASE_URL" in names
     assert sorted(set(names) - SETTING_NAMES) == []
+
+
+def test_the_guide_makes_each_workspace_bring_its_own_ai_key() -> None:
+    """A workspace without a key uses the server's. Online that would let anyone who signs up spend
+    the operator's quota, so the guide's settings have no provider key, and what is left must be
+    enough for a workspace to add its own."""
+    guide = (REPO / "docs/DEPLOY_RENDER.md").read_text(encoding="utf-8")
+    block = guide.split("<!-- devpilot-settings -->", 2)[1]
+    required = re.findall(r"^([A-Z][A-Z0-9_]+)=", block.split("Optional,")[0], re.M)
+    listed = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", block, re.M))
+    provider_keys = {f"{name.upper()}_API_KEY" for name in PROVIDERS}
+    assert provider_keys <= SETTING_NAMES  # the check names real settings
+    assert listed & provider_keys == set()
+    in_blueprint = {e["key"] for e in GROUPS["devpilot-config"]["envVars"] if "key" in e}
+    for service in ("devpilot-api", "devpilot-worker"):
+        in_blueprint |= set(keys(env_of(service)))
+    assert in_blueprint & provider_keys == set()
+    # Keys can be stored, and Gemini's models are offered (code search needs the embedding one).
+    assert {"SECRETS_ENCRYPTION_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL"} <= set(required)
