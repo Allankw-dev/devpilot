@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.ask_flow import citations_out
 from app.api.github_http import github_http_error
-from app.api.llm_http import llm_http_error
+from app.api.llm_http import NO_EMBEDDINGS, llm_http_error
 from app.core.config import Settings
 from app.db.models import EMBEDDING_COLUMN_DIMENSIONS, GithubInstallation, Issue, Repository
 from app.schemas import IssuePlanOut, IssuePlanStep
@@ -84,7 +84,7 @@ def run_issue_plan(
         )
     if llm.embedding_model is None:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Embeddings are not configured on the server"
+            status.HTTP_503_SERVICE_UNAVAILABLE, NO_EMBEDDINGS
         )
     issue, repo, installation = _issue_in_org(db, org_id, issue_id)
     # Take the usage slots before anything that costs: the GitHub read and both AI calls.

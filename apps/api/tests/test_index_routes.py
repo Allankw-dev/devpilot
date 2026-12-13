@@ -40,7 +40,7 @@ def env(
     e = make_env(client, world, fake_github, gh_client, session_factory, configured)
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: e.llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: e.llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: e.llm)
     yield e
 
 

@@ -257,7 +257,7 @@ def test_a_reply_cut_off_by_the_token_limit_says_so(env: ReviewEnv) -> None:
 
 
 def test_the_ai_not_being_configured_names_the_missing_settings(env: ReviewEnv) -> None:
-    def broken() -> LLMService:
+    def broken(*_: object) -> LLMService:
         raise LLMNotConfigured(["GEMINI_API_KEY", "GEMINI_MODEL"])
 
     review = env.request().review

@@ -8,7 +8,6 @@ Two backends (setting JOB_BACKEND):
 
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
@@ -22,7 +21,7 @@ from app.services.ci.pipeline import run_analysis
 from app.services.github.client import GitHubClient
 from app.services.github.sync import run_sync
 from app.services.indexing.pipeline import run_index
-from app.services.llm import LLMService
+from app.services.llm.workspace import LLMGetter
 from app.services.review.pipeline import run_review
 
 logger = logging.getLogger(__name__)
@@ -43,7 +42,7 @@ class Jobs:
         background: BackgroundTasks,
         factory: sessionmaker[Session],
         github: GitHubClient,
-        get_llm: Callable[[], LLMService],
+        get_llm: LLMGetter,
         settings: Settings,
     ) -> None:
         self._backend = backend

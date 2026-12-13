@@ -1,6 +1,7 @@
 """Builds the configured LLMService from settings."""
 
 import uuid
+from collections.abc import Sequence
 from functools import lru_cache
 
 from pydantic import SecretStr
@@ -35,37 +36,55 @@ def _openai_compatible(name: str, settings: Settings) -> LLMProvider | None:
 FALLBACK_ORDER = ("groq", "openrouter")
 
 
-def build_generation_provider(settings: Settings) -> LLMProvider:
-    missing = settings.llm_missing_settings()
-    if missing:
-        raise LLMNotConfigured(missing)
-    # Imported here so only the selected provider's SDK is loaded.
-    primary: LLMProvider | None
-    if settings.llm_provider == "anthropic":
+def build_provider(name: str, settings: Settings) -> LLMProvider | None:
+    """One provider for answers, or None while its key or model is missing."""
+    # Imported here so only the SDKs that are used get loaded.
+    if name == "anthropic":
+        if not (settings.anthropic_api_key and settings.anthropic_model):
+            return None
         from app.services.llm.providers.anthropic_provider import AnthropicProvider
 
-        assert settings.anthropic_api_key and settings.anthropic_model
-        primary = AnthropicProvider(
+        return AnthropicProvider(
             api_key=settings.anthropic_api_key.get_secret_value(), model=settings.anthropic_model
         )
-    elif settings.llm_provider in FALLBACK_ORDER:
-        primary = _openai_compatible(settings.llm_provider, settings)
-        assert primary is not None  # llm_missing_settings() checked its key and model
-    else:
+    if name == "gemini":
+        if not (settings.gemini_api_key and settings.gemini_model):
+            return None
         from app.services.llm.providers.gemini_provider import GeminiProvider
 
-        assert settings.gemini_api_key and settings.gemini_model
-        primary = GeminiProvider(
+        return GeminiProvider(
             api_key=settings.gemini_api_key.get_secret_value(),
             model=settings.gemini_model,
             embedding_model=settings.gemini_embedding_model,
             embedding_dimensions=settings.embedding_dimensions,
         )
+    return _openai_compatible(name, settings)
+
+
+def server_fallbacks(settings: Settings) -> list[str]:
+    """Providers that stand in for the server's main one: those whose key and model are set."""
+    return [
+        name
+        for name in FALLBACK_ORDER
+        if name != settings.llm_provider
+        and getattr(settings, f"{name}_api_key")
+        and getattr(settings, f"{name}_model")
+    ]
+
+
+def build_generation_provider(
+    settings: Settings, fallback_order: Sequence[str] = FALLBACK_ORDER
+) -> LLMProvider:
+    missing = settings.llm_missing_settings()
+    if missing:
+        raise LLMNotConfigured(missing)
+    primary = build_provider(settings.llm_provider, settings)
+    assert primary is not None  # llm_missing_settings() checked its key and model
 
     fallbacks = [
         provider
-        for name in FALLBACK_ORDER
-        if name != settings.llm_provider and (provider := _openai_compatible(name, settings))
+        for name in fallback_order
+        if name != settings.llm_provider and (provider := build_provider(name, settings))
     ]
     if not fallbacks:
         return primary
@@ -126,11 +145,14 @@ def build_token_budget(
 
 
 def build_llm_service(
-    settings: Settings, session_factory: sessionmaker[Session] | None = None
+    settings: Settings,
+    session_factory: sessionmaker[Session] | None = None,
+    *,
+    fallback_order: Sequence[str] = FALLBACK_ORDER,
 ) -> LLMService:
     factory = session_factory or get_session_factory()
     return LLMService(
-        build_generation_provider(settings),
+        build_generation_provider(settings, fallback_order),
         embedding=build_embedding_provider(settings),
         recorder=DbUsageRecorder(factory),
         timeout_seconds=settings.llm_timeout_seconds,

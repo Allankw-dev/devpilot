@@ -143,6 +143,6 @@ def make_ask_env(
     env.embedder = embedder
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: llm)
     app.dependency_overrides[get_retriever] = env.retriever
     return env

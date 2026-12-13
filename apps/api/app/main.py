@@ -1,7 +1,10 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
@@ -15,6 +18,13 @@ from app.core.middleware import (
 from app.version import __version__
 
 logger = logging.getLogger(__name__)
+
+
+async def invalid_request(_request: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's 422 without `input`: it would send back what was posted, which may be a secret."""
+    assert isinstance(exc, RequestValidationError)
+    errors = [{k: v for k, v in e.items() if k != "input"} for e in exc.errors()]
+    return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
 
 
 class UnsafeSettingsError(RuntimeError):
@@ -62,6 +72,7 @@ def create_app() -> FastAPI:
     # Outermost: CORS answers preflight requests itself, so the request id (and the security
     # headers) for those come from here. Every other response already has them from inside.
     app.add_middleware(RequestIdMiddleware, hsts=settings.is_production)
+    app.add_exception_handler(RequestValidationError, invalid_request)
     app.include_router(api_router, prefix=settings.api_v1_prefix)
     return app
 

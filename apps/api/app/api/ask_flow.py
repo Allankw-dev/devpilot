@@ -8,7 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.llm_http import llm_http_error
+from app.api.llm_http import NO_EMBEDDINGS, llm_http_error
 from app.api.v1.indexing import _repo_in_org
 from app.core.config import Settings
 from app.db.models import EMBEDDING_COLUMN_DIMENSIONS
@@ -57,7 +57,7 @@ def run_ask(
         )
     if llm.embedding_model is None:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Embeddings are not configured on the server"
+            status.HTTP_503_SERVICE_UNAVAILABLE, NO_EMBEDDINGS
         )
     if repository_id is not None:
         _repo_in_org(db, org_id, repository_id)

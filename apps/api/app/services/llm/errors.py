@@ -14,6 +14,29 @@ class LLMNotConfigured(LLMError):
         self.missing = missing
 
 
+class LLMNoWorkspaceKey(LLMNotConfigured):
+    """Neither the workspace nor the server has a key, and the workspace can add one itself."""
+
+    def __init__(self) -> None:
+        LLMError.__init__(
+            self, "This workspace has no AI key yet. An admin can add one under Integrations."
+        )
+        self.missing = []
+
+
+class LLMKeyUnreadable(LLMNotConfigured):
+    """The workspace's key can't be decrypted: SECRETS_ENCRYPTION_KEY was changed or removed. The
+    server's own key is not used instead, because the workspace chose not to share an account."""
+
+    def __init__(self) -> None:
+        LLMError.__init__(
+            self,
+            "This workspace's AI key can't be read any more. An admin can add it again under "
+            "Integrations.",
+        )
+        self.missing = []
+
+
 class LLMNotSupported(LLMError):
     """The configured provider can't do this (e.g. embeddings on a chat-only provider)."""
 
@@ -53,7 +76,7 @@ class LLMQuotaExhausted(LLMError):
         text = (
             "The AI provider's daily request quota is used up. Free tiers allow very few "
             "requests a day. Try again later, turn on billing with the provider, or switch "
-            "GEMINI_MODEL to another model."
+            "to another model."
         )
         seconds = self.retry_after
         if seconds is not None and seconds > 0:

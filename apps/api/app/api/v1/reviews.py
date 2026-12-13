@@ -6,11 +6,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AdminCtx, AnyMember, DbSession, JobsDep, MemberCtx, get_github_client
+from app.api.deps import (
+    AdminCtx,
+    AnyMember,
+    DbSession,
+    JobsDep,
+    MemberCtx,
+    get_github_client,
+    require_ai,
+)
 from app.api.github_http import github_http_error
 from app.api.v1.indexing import _repo_in_org
 from app.core.config import Settings, get_settings
-from app.core.roles import Role, at_least
 from app.db.models import (
     GithubInstallation,
     PullRequest,
@@ -561,12 +568,7 @@ def start_review(
     is stored here only: nothing is ever posted to GitHub."""
     pr = _pr_in_org(db, ctx.org.id, pr_id)
 
-    missing = settings.llm_missing_settings()
-    if missing:
-        detail = "AI isn't set up on the server yet. Ask an organization admin."
-        if at_least(ctx.role, Role.admin):
-            detail = "Missing settings: " + ", ".join(missing)
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
+    require_ai(db, settings, ctx)
     enforce_user_rate(
         db, ctx.user.id, "review", settings.review_rate_limit_per_minute, what="reviews"
     )

@@ -53,6 +53,12 @@ EMBED_BATCH_SIZE = 64
 
 ToolHandler = Callable[[dict[str, Any]], Any]
 
+# The smallest useful question, for checking that a key and model work.
+CONNECTION_TEST = GenerationRequest(
+    messages=[Message(role="user", content="Reply with the single word: OK")],
+    max_output_tokens=64,
+)
+
 
 @dataclass(frozen=True)
 class Tool:

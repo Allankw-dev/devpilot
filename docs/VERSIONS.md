@@ -39,7 +39,7 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | psycopg | 3.3.10 |
 | redis (client) | 6.4.0 |
 | pgvector (client) | 0.5.1 |
-| PyJWT / cryptography | 2.15.1 / 50.0.2 |
+| PyJWT / cryptography (tokens; workspace AI keys) | 2.15.1 / 50.0.2 |
 | httpx (GitHub client) | 0.28.1 |
 | google-genai (Gemini) | 3.0.0 |
 | anthropic (optional provider) | 2.7.0 |

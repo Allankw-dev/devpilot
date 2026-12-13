@@ -48,7 +48,8 @@ GITHUB_CLIENT_SECRET=<generate one on the GitHub App's page>
 GITHUB_WEBHOOK_SECRET=<a long random string, the same one you give GitHub in step 5>
 GITHUB_APP_PRIVATE_KEY=<the whole .pem file's text, BEGIN and END lines included>
 LLM_PROVIDER=gemini
-GEMINI_API_KEY=<from Google AI Studio>
+SECRETS_ENCRYPTION_KEY=<generate one as docs/AI.md says, "Workspace keys", and keep a copy>
+GEMINI_API_KEY=<from Google AI Studio; leave this line out if each workspace should bring its own key>
 GEMINI_MODEL=<a current Gemini model name>
 GEMINI_EMBEDDING_MODEL=<a current Gemini embedding model name>
 ```

@@ -64,7 +64,7 @@ def env(
     e = make_env(client, world, fake_github, gh_client, session_factory, configured, FILES)
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: e.llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: e.llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: e.llm)
     yield e
 
 
@@ -82,7 +82,7 @@ def downloads(env: IndexEnv) -> int:
     return sum("/tarball/" in c for c in env.fake.calls)
 
 
-def no_llm() -> LLMService:
+def no_llm(*_: object) -> LLMService:
     raise AssertionError("the AI provider must not be touched")
 
 
@@ -126,7 +126,7 @@ def test_an_ai_failure_leaves_a_complete_map(env: IndexEnv, problem: Exception) 
 
 
 def test_a_missing_key_leaves_a_complete_map(env: IndexEnv) -> None:
-    def missing() -> LLMService:
+    def missing(*_: object) -> LLMService:
         raise LLMNotConfigured(["GEMINI_API_KEY"])
 
     outcome = run_index(

@@ -7,6 +7,8 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+from app.core.secrets import secret_box
+
 # Passwords that ship in examples and default images. Fine on a laptop, never on a server.
 _WEAK_DB_PASSWORDS = {"devpilot", "postgres", "password", "changeme", "admin", "secret"}
 
@@ -75,6 +77,10 @@ class Settings(BaseSettings):
     github_api_version: str = "2022-11-28"
 
     webhook_delivery_retention_days: int = 7  # GitHub only allows redelivery for a few days
+
+    # Encrypts the AI keys workspaces add themselves (docs/AI.md, "Workspace keys"). One or more
+    # Fernet keys, comma separated: the first encrypts, all decrypt. Unset: they can't add any.
+    secrets_encryption_key: SecretStr | None = None
 
     # AI (setup: docs/AI.md). Model names are deliberately required settings with no default:
     # providers retire and rename models, so a name baked into code goes stale silently.
@@ -300,6 +306,9 @@ class Settings(BaseSettings):
         problems: list[str] = []
         if any(o.strip() == "*" for o in self.cors_origins):
             problems.append("CORS_ORIGINS contains '*': list the web app's exact origin instead")
+        secret = self.secrets_encryption_key
+        if secret and secret.get_secret_value().strip() and secret_box(self) is None:
+            problems.append("SECRETS_ENCRYPTION_KEY is not a valid key (docs/AI.md)")
         if not self.is_production:
             return problems
 

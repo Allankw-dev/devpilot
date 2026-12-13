@@ -28,7 +28,7 @@ from app.db.models import (
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
 from app.services.job_control import JobCancelled, ensure_owned
 from app.services.job_scope import act_for, org_of_review
-from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
+from app.services.llm import CallContext, LLMError, LLMNotConfigured
 from app.services.llm.errors import (
     LLMAuthError,
     LLMBadRequest,
@@ -39,6 +39,7 @@ from app.services.llm.errors import (
     LLMTimeout,
     LLMUnavailable,
 )
+from app.services.llm.workspace import LLMGetter
 from app.services.review.diff import select_files
 from app.services.review.review import review_diff
 
@@ -226,7 +227,7 @@ def classify(exc: Exception) -> TransientReviewError | ReviewFailed | None:
     if isinstance(exc, LLMBlocked):
         return ReviewFailed("The AI provider declined to review this change (safety filter).")
     if isinstance(exc, LLMBadRequest):
-        return ReviewFailed("The AI provider rejected the request. Check GEMINI_MODEL.")
+        return ReviewFailed("The AI provider rejected the request. Check the model name.")
     if isinstance(exc, LLMInvalidOutput):  # our own message, safe to show
         return ReviewFailed(f"The AI returned a review that could not be used: {exc}")
     if isinstance(exc, LLMError):
@@ -251,7 +252,7 @@ def classify(exc: Exception) -> TransientReviewError | ReviewFailed | None:
 def run_review(
     factory: sessionmaker[Session],
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     review_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -299,7 +300,7 @@ def run_review(
 def _review(
     db: Session,
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     review_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -313,7 +314,7 @@ def _review(
     if installation.suspended_at is not None:
         raise ReviewFailed("The GitHub installation is suspended.")
 
-    llm = get_llm()
+    llm = get_llm(db, installation.org_id)
     iid = installation.installation_id
     details = github.installation_get(iid, f"/repos/{repo.full_name}/pulls/{pr.number}")
     head = details.get("head") or {}

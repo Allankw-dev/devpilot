@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx, get_llm
-from app.api.llm_http import llm_http_error
+from app.api.llm_http import NO_EMBEDDINGS, llm_http_error
 from app.core.config import Settings, get_settings
+from app.core.secrets import secret_box
 from app.db.models import (
     EMBEDDING_COLUMN_DIMENSIONS,
     GithubInstallation,
@@ -24,6 +25,7 @@ from app.services.indexing.retrieval import commit_shas, search_hits
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily, enforce_user_rate
 from app.services.llm import CallContext, LLMError, LLMService
+from app.services.llm.workspace import ai_setup
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["indexing"])
@@ -67,7 +69,11 @@ def index_out(row: RepositoryIndex | None) -> IndexOut:
 def _why_map_only(db: Session, settings: Settings, org_id: uuid.UUID) -> str | None:
     """Why this index can only build the dependency map, or None after taking an AI usage slot.
     The map needs no AI, so neither reason is a refusal."""
-    missing = settings.embedding_missing_settings()
+    setup = ai_setup(db, settings, org_id)
+    if not setup.embeddings and (settings.gemini_embedding_model or "").strip():
+        if setup.own_keys or secret_box(settings) is not None:
+            return "AI search needs a Gemini key (Integrations). Only the dependency map was built."
+    missing = [] if setup.embeddings else settings.embedding_missing_settings()
     if settings.embedding_dimensions != EMBEDDING_COLUMN_DIMENSIONS:
         missing = [*missing, f"EMBEDDING_DIMENSIONS={EMBEDDING_COLUMN_DIMENSIONS}"]
     if missing:
@@ -189,7 +195,7 @@ def search_code(
         )
     if llm.embedding_model is None:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Embeddings are not configured on the server"
+            status.HTTP_503_SERVICE_UNAVAILABLE, NO_EMBEDDINGS
         )
     if body.repository_id is not None:
         _repo_in_org(db, ctx.org.id, body.repository_id)

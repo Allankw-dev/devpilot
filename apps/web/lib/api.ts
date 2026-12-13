@@ -52,6 +52,14 @@ export interface Me {
   organizations: OrgWithRole[];
 }
 
+/** The API's `detail`: a sentence, or (for a field it can't accept) a list whose first entry says why. */
+function errorDetail(body: { detail?: unknown } | null): string | null {
+  const detail = body?.detail;
+  if (typeof detail === "string") return detail;
+  const first: unknown = Array.isArray(detail) ? detail[0]?.msg : null;
+  return typeof first === "string" ? first.replace(/^Value error, /, "") : null;
+}
+
 async function authed<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${config.apiUrl}/api/v1${path}`, {
     ...init,
@@ -65,8 +73,7 @@ async function authed<T>(path: string, token: string, init?: RequestInit): Promi
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   if (!res.ok) {
-    const detail = typeof body?.detail === "string" ? body.detail : `Request failed (${res.status})`;
-    throw new ApiError(detail, res.status);
+    throw new ApiError(errorDetail(body) ?? `Request failed (${res.status})`, res.status);
   }
   return body as T;
 }
@@ -185,6 +192,9 @@ export interface AiStatus {
   configured: boolean;
   provider: string | null;
   model: string | null;
+  fallbacks: string[]; // providers tried when the first can't answer, in order
+  own_keys: boolean; // this workspace runs on keys of its own, not the server's
+  own_keys_available: boolean; // the server can store keys
   embeddings_configured: boolean;
   missing: string[]; // names of unset server settings; only filled in for admins
   usage: {
@@ -194,6 +204,13 @@ export interface AiStatus {
     input_tokens: number;
     output_tokens: number;
   };
+}
+
+/** What is known about a workspace's AI keys. The API never sends any part of a key. */
+export interface AiKeys {
+  available: boolean;
+  providers: { provider: string; default_model: string | null; embeddings: boolean }[];
+  keys: { provider: string; model: string; updated_at: string }[]; // the one used first at the front
 }
 
 export interface AiTestResult {
@@ -239,6 +256,17 @@ export const aiApi = {
     authed<AiUsageDetail>(`/orgs/${orgId}/ai/usage?days=${days}`, token),
   test: (token: string, orgId: string) =>
     authed<AiTestResult>(`/orgs/${orgId}/ai/test`, token, { method: "POST" }),
+  keys: (token: string, orgId: string) => authed<AiKeys>(`/orgs/${orgId}/ai/keys`, token),
+  /** Tries the key with the provider first. Without `api_key` only the model of a saved key changes. */
+  saveKey: (token: string, orgId: string, provider: string, body: { api_key?: string; model: string }) =>
+    authed<{ provider: string; model: string; note: string | null }>(`/orgs/${orgId}/ai/keys/${provider}`, token, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  useKeyFirst: (token: string, orgId: string, provider: string) =>
+    authed<void>(`/orgs/${orgId}/ai/keys/${provider}/main`, token, { method: "POST" }),
+  removeKey: (token: string, orgId: string, provider: string) =>
+    authed<void>(`/orgs/${orgId}/ai/keys/${provider}`, token, { method: "DELETE" }),
 };
 
 // ---------- code index and search ----------

@@ -122,7 +122,7 @@ class CiEnv:
         return run_analysis(
             self.factory,
             self.github,
-            lambda: service,
+            lambda *_: service,
             settings or self.settings,
             analysis.id,
             analysis.run_id,
@@ -188,5 +188,5 @@ def make_ci_env(
     env.set_log(202, LINT_LOG)
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_llm] = lambda: llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: llm)
     return env

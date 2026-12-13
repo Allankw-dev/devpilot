@@ -10,6 +10,9 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - All AI goes through an `LLMProvider` abstraction. Gemini via `google-genai`, Anthropic optional.
   No provider SDK imports in business logic.
 - GitHub tokens and provider API keys never reach the frontend.
+- AI is per workspace (`docs/AI.md`): routes get it from `get_llm`, jobs from `get_llm(db, org_id)`, and "is AI set up"
+  from `ai_setup`/`require_ai`, never from `get_llm_service` or `settings.llm_missing_settings()`. A workspace with
+  its own keys never uses the server's. No response, log or audit entry holds any part of a key.
 - Repo code, PR diffs and CI logs are untrusted input. Never execute anything from them.
   Wrap them with `untrusted()` in prompts (see `docs/AI.md`).
 - Any write action to GitHub requires explicit user approval.

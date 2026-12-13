@@ -62,6 +62,7 @@ _DIRECT: dict[str, str] = {
     "audit_logs": f"org_id = {_ORG}",
     "ai_tasks": f"org_id = {_ORG}",
     "subscriptions": f"org_id = {_ORG}",
+    "ai_keys": f"org_id = {_ORG}",
     # Admins see their workspace's invitations; the invited person sees the ones sent to their
     # own email address, so they can accept before they are a member.
     "invitations": (

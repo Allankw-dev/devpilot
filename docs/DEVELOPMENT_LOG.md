@@ -3,6 +3,36 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Workspaces' own AI keys (2026-12-13)
+
+One free Gemini key can't carry many users. An admin can now add the workspace's own keys for Gemini, Anthropic, Groq
+and OpenRouter; that workspace's AI then runs on them and never on the server's. How it works: `docs/AI.md`,
+"Workspace keys".
+
+- **API**: migration 0020 adds `ai_keys` (one encrypted key per workspace and provider, under row-level security).
+  Admin-only routes under `/orgs/{org}/ai/keys` list, save, reorder and remove them. A key is tried with one tiny
+  request before it is saved.
+- **Encryption**: `app/core/secrets.py`, Fernet with the new setting `SECRETS_ENCRYPTION_KEY`; several keys for
+  rotation; each value is bound to its workspace and provider.
+- **Which AI is used**: `app/services/llm/workspace.py` decides for every request and job. Jobs now ask for their
+  organization's AI (`get_llm(db, org_id)`). Without workspace keys the server's settings work as before.
+- **Fallbacks** can now be any provider, in the workspace's order. The server's own fallbacks are unchanged.
+- **Validation errors no longer echo the request** (`input` is left out of every 422), because it may hold a key.
+- **Fixed on the way**: the AI status showed the Gemini model when the server ran on Groq or OpenRouter, and the
+  connection test named the main provider when a fallback had answered.
+
+Checks:
+
+- API on SQLite, full suite: 1819 passed, 72 skipped.
+- API on PostgreSQL 16, full suite: 1853 passed, 35 skipped. Three tests were added after it started; their file passed on PostgreSQL in a run of its own (59 passed).
+- ruff and mypy clean.
+- Migration 0020 on PostgreSQL 16: up, down and up again; `alembic check` finds no difference.
+- Web: 472 passed in 56 files; lint, typecheck and production build clean.
+- 32 safeguards were broken on purpose, one at a time; a test caught each one (three only after tests were added for them).
+- Opened in Edge with made-up data (light, dark and 375 px wide): adding a key, a refused key, several keys, changing
+  the order, changing a model and removing keys.
+- **Not yet tried with a real provider key**: in every test the providers were stand-ins.
+
 ## Dependency map without AI (2026-12-13)
 
 A spent Gemini quota used to leave a repository with half an index, and with it no dependency graph, Impact or

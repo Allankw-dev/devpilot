@@ -90,6 +90,7 @@ finished analysis answers 409, and a cancelled analysis can be started again wit
 | "GitHub reports no failed jobs" | the run failed before any job started: check the workflow file on GitHub |
 | "The AI returned an analysis that could not be used" | the model broke the format: click Retry, or raise `CI_MAX_OUTPUT_TOKENS` |
 | "AI isn't set up on the server yet" | fill in `GEMINI_API_KEY` and `GEMINI_MODEL` (`docs/AI.md`) |
+| "This workspace has no AI key yet" | an admin adds one under **Integrations** (`docs/AI.md`, "Workspace keys") |
 | 503 "high demand" from Google | busy: wait and click Retry |
 | "The AI provider's daily request quota is used up" | the key's daily limit is spent (the free tier allows very few requests a day). Wait for the reset it names, turn on billing, or switch `GEMINI_MODEL`. DevPilot stops at once instead of retrying all day |
 | No CI runs listed | click **Sync now** on the GitHub section |

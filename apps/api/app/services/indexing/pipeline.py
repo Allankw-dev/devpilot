@@ -52,7 +52,7 @@ from app.services.indexing.relationships import extract_imports, names_column
 from app.services.indexing.secretscan import SECRETSCAN_VERSION, contains_secret, secret_lines
 from app.services.job_control import JobCancelled, ensure_owned
 from app.services.job_scope import act_for, org_of_repository
-from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
+from app.services.llm import CallContext, LLMError, LLMNotConfigured
 from app.services.llm.errors import (
     LLMAuthError,
     LLMBadRequest,
@@ -64,6 +64,7 @@ from app.services.llm.errors import (
     LLMTimeout,
     LLMUnavailable,
 )
+from app.services.llm.workspace import LLMGetter
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +225,11 @@ def abort_request(db: Session, repo_id: uuid.UUID, run_id: uuid.UUID, message: s
 
 # ---------- turning exceptions into retry / give-up decisions ----------
 
+NO_EMBEDDINGS = (
+    "Embeddings are not configured. AI search needs a Gemini key, and GEMINI_EMBEDDING_MODEL "
+    "on the server."
+)
+
 
 def classify(exc: Exception) -> TransientIndexError | IndexFailed | None:
     if isinstance(exc, LLMQuotaExhausted):  # waiting minutes won't help: say so, don't retry
@@ -235,7 +241,7 @@ def classify(exc: Exception) -> TransientIndexError | IndexFailed | None:
     if isinstance(exc, LLMNotConfigured):
         return IndexFailed(str(exc))
     if isinstance(exc, LLMNotSupported):
-        return IndexFailed("Embeddings are not configured. Set GEMINI_EMBEDDING_MODEL.")
+        return IndexFailed(NO_EMBEDDINGS)
     if isinstance(exc, LLMAuthError):
         return IndexFailed("The AI provider rejected the API key, or the key can't use the model.")
     if isinstance(exc, LLMInvalidOutput):  # our own message, safe to show
@@ -391,7 +397,7 @@ def _build_map(
 def run_index(
     factory: sessionmaker[Session],
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     repo_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -447,7 +453,7 @@ def run_index(
 def _index(
     db: Session,
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     repo_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -494,10 +500,10 @@ def _index(
         raise IndexFailed(
             f"EMBEDDING_DIMENSIONS must be {EMBEDDING_COLUMN_DIMENSIONS} to match the database."
         )
-    llm = get_llm()
+    llm = get_llm(db, installation.org_id)
     model = llm.embedding_model
     if model is None:
-        raise IndexFailed("Embeddings are not configured. Set GEMINI_EMBEDDING_MODEL.")
+        raise IndexFailed(NO_EMBEDDINGS)
     ctx = CallContext(feature="indexing", org_id=installation.org_id, user_id=index.requested_by)
 
     stored = {

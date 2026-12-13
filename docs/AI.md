@@ -54,6 +54,50 @@ a request the provider refuses) is reported at once, without trying the next one
 - The endpoints are settings, `GROQ_BASE_URL` and `OPENROUTER_BASE_URL`, defaulting to each provider's
   public API; change them only for a proxy or a compatible gateway you trust.
 
+## Workspace keys
+
+An admin can add the workspace's own provider keys under **Integrations**: Gemini, Anthropic, Groq and
+OpenRouter, one key each. This is how one server can serve many workspaces without paying for their AI.
+
+**Turning it on.** Set `SECRETS_ENCRYPTION_KEY` on the API and the worker (the same value) and restart both.
+Make one with either of these:
+
+```powershell
+$b = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b).Replace('+','-').Replace('/','_')
+```
+
+```
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Keep a copy somewhere safe: if it is lost, every workspace has to add its keys again. To change it, put the new
+one in front and keep the old one after a comma (`new,old`); keys saved from then on use the new one.
+
+**Whose key is used.**
+
+| The workspace has | Answers | Code search and Ask |
+|---|---|---|
+| no key | the server's provider and fallbacks, if set | the server's Gemini key, if set |
+| keys of its own | only its own: the first, then the others in order | only its own Gemini key |
+
+A workspace with a key never uses the server's, not even as a fallback, so its code doesn't go out through the
+operator's account and the operator's quota isn't spent on it. To host for others without offering them your own
+quota, leave the server's `*_API_KEY` settings empty. The `*_MODEL` names are still worth setting: they are the
+models a workspace is offered by default. `GEMINI_EMBEDDING_MODEL` must be set for code search, whoever's key is
+used, because vectors from different models can't be compared.
+
+**Adding a key** sends one tiny request first. A rejected key, a model it can't use or an unreachable provider
+saves nothing. A key that has reached its limit is saved, with a note. At most `AI_TEST_RATE_LIMIT_PER_MINUTE`
+checks per admin per minute.
+
+**What happens to a key.** It is encrypted (Fernet) together with the workspace and provider it belongs to, so a
+row copied to another workspace doesn't open. It is decrypted only to call that provider and is never returned,
+logged or written to the audit log; the page shows the provider, model and date. If it can't be decrypted any
+more, AI stops for that workspace with a message saying so; the server's key is not used instead. A removed key is
+out of use at the next request; a job that is already running finishes with it.
+
+Plan and server limits (`docs/USAGE.md`) count a workspace's AI work the same way whoever's key is used.
+
 ## What `LLMService` gives every feature
 
 | Need | Call |
@@ -77,7 +121,7 @@ A spent **daily quota** (for example the free tier's small daily request limit) 
 short rate limit: waiting minutes can't fix it, so it is **not retried**. Reviews, CI analyses and
 AI search indexing fail at once with a clear message (the dependency map is already saved), and Ask and the connection test return a 429 that says
 the same, including roughly when it resets if Google says. Fix it by waiting, turning on billing,
-or switching `GEMINI_MODEL` to a model with a bigger allowance.
+or switching to a model with a bigger allowance.
 
 The **AI usage** section on the Analytics page shows calls, tokens and errors per feature and
 model (`docs/USAGE.md`).
@@ -100,6 +144,7 @@ Each embedding batch is recorded in `llm_usage` (feature `indexing`, `code_searc
 | Setting | Default | Meaning |
 |---|---|---|
 | `LLM_PROVIDER` | `gemini` | `gemini`, `anthropic`, `groq` or `openrouter` |
+| `SECRETS_ENCRYPTION_KEY` | empty | encrypts workspaces' own keys; empty: they can't add any |
 | `GROQ_API_KEY`, `GROQ_MODEL` | empty | Groq, as the main provider or a fallback |
 | `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | Groq's OpenAI-compatible endpoint |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | empty | OpenRouter, as the main provider or a fallback |

@@ -64,8 +64,8 @@ def env(
     e = make_env(client, world, fake_github, gh_client, session_factory, configured)
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: e.llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: e.llm)
-    set_resources(JobResources(e.factory, e.github, lambda: e.llm, configured))
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: e.llm)
+    set_resources(JobResources(e.factory, e.github, lambda *_: e.llm, configured))
     return e
 
 
@@ -75,7 +75,7 @@ def jobs_for(e: IndexEnv, backend: str = "celery") -> Jobs:
         background=BackgroundTasks(),
         factory=e.factory,
         github=e.github,
-        get_llm=lambda: e.llm,
+        get_llm=lambda *_: e.llm,
         settings=e.settings,
     )
 
@@ -270,7 +270,7 @@ def test_starting_an_index_with_the_queue_down_gives_503_and_a_visible_failure(
     assert state.status == "failed" and "Redis" in (state.error or "")  # and not stuck "queued"
 
     monkeypatch.undo()  # queue is back: the user can simply try again
-    set_resources(JobResources(env.factory, env.github, lambda: env.llm, env.settings))
+    set_resources(JobResources(env.factory, env.github, lambda *_: env.llm, env.settings))
     celery_app.conf.task_always_eager = True
     try:
         again = env.client.post(
@@ -348,7 +348,7 @@ def test_inline_backend_defers_the_work_to_the_background_task_queue(env: IndexE
         background=background,
         factory=env.factory,
         github=env.github,
-        get_llm=lambda: env.llm,
+        get_llm=lambda *_: env.llm,
         settings=env.settings,
     )
     run_id = env.request()

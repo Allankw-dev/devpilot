@@ -33,6 +33,9 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `review.cancelled` | a queued or running review is cancelled | `number` |
 | `ci_analysis.cancelled` | a queued or running analysis is cancelled | none |
 | `ai.connection_tested` | an admin runs "Test AI connection" | none |
+| `ai_key.saved` | an admin adds the workspace's key for an AI provider, replaces it or changes its model | `provider`, `model`, `replaced` |
+| `ai_key.made_main` | an admin makes another provider the first one used | `provider` |
+| `ai_key.removed` | an admin removes a key | `provider` |
 | `billing.checkout_started` | an admin opens a checkout for a plan | `plan`, `interval` |
 | `billing.plan_change_requested` | an admin switches a subscription's plan or billing period | `from`, `to` |
 | `billing.subscription_changed` | a Paddle webhook changes the workspace's plan or status (no actor; shown as "Paddle") | `plan`, `status`, `previous_plan`, `previous_status` |

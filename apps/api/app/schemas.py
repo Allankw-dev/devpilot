@@ -4,7 +4,14 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+)
 
 from app.core.roles import Role
 
@@ -349,9 +356,59 @@ class AiStatusOut(BaseModel):
     configured: bool
     provider: str | None
     model: str | None
+    fallbacks: list[str]  # providers tried when the first can't answer, in order
+    own_keys: bool  # the workspace runs on keys of its own, not the server's
+    own_keys_available: bool  # this server can store keys (SECRETS_ENCRYPTION_KEY is set)
     embeddings_configured: bool
     missing: list[str]  # names of unset settings; only shown to admins
     usage: AiUsageOut
+
+
+class AiProviderOut(BaseModel):
+    provider: str
+    default_model: str | None  # the server's *_MODEL name
+    embeddings: bool  # a key for it also turns on code search
+
+
+class AiKeyOut(BaseModel):
+    """What is known about a saved key. Never the key, nor any part of it."""
+
+    provider: str
+    model: str
+    updated_at: datetime
+
+
+class AiKeysOut(BaseModel):
+    available: bool
+    providers: list[AiProviderOut]
+    keys: list[AiKeyOut]  # the one used first at the front
+
+
+class AiKeySavedOut(BaseModel):
+    provider: str
+    model: str
+    note: str | None  # when the key was saved without the model having answered
+
+
+def _api_key(value: SecretStr) -> SecretStr:
+    key = value.get_secret_value().strip()
+    if not re.fullmatch(r"[\x21-\x7e]{8,500}", key):
+        raise ValueError("This doesn't look like an API key")
+    return SecretStr(key)
+
+
+def _model_name(value: str) -> str:
+    # It becomes part of the provider's URL, so nothing that could change the path.
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}", value) or ".." in value:
+        raise ValueError("This doesn't look like a model name")
+    return value
+
+
+class AiKeyIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    api_key: Annotated[SecretStr, AfterValidator(_api_key)] | None = None
+    model: Annotated[str, AfterValidator(_model_name)] | None = None
 
 
 class AiUsageDayOut(BaseModel):

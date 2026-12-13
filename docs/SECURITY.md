@@ -175,6 +175,12 @@ or an RS256/HS256 mix-up is refused) and requires the expiry, subject, audience 
 - **API keys stay on the server.** They are `SecretStr` settings, so they never appear in logs or
   error messages. The web app reads only `NEXT_PUBLIC_*` values, all of them public (the API's address,
   Supabase's address and publishable key, the product name and links).
+- **Workspaces' own AI keys** (`docs/AI.md`) are the only secrets the database holds. They are encrypted with
+  `SECRETS_ENCRYPTION_KEY`, which is not in the database, and bound to their workspace and provider. Only admins
+  can add, replace or remove one, and no route returns any part of one. Someone with both the database and that
+  setting can read them.
+- **Refused requests don't echo.** The API's validation errors name the field and the problem but leave out what
+  was sent, because it may be a secret.
 - **Dependency audits** run on GitHub (`.github/workflows/security.yml`): `pip-audit` on the API's lock
   file and `npm audit` on the web app's, on every change to them and weekly. Dependabot proposes
   updates weekly for the web app, the API (minor and patch only; majors are moved by hand), GitHub
