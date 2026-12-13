@@ -178,7 +178,7 @@ def test_connection_test_when_not_configured_is_503_with_names_only(
     def broken() -> LLMService:
         raise LLMNotConfigured(["GEMINI_API_KEY", "GEMINI_MODEL"])
 
-    monkeypatch.setattr("app.api.deps.get_llm_service", broken)
+    monkeypatch.setattr("app.services.llm.workspace.get_llm_service", broken)
     res = client.post(f"{API}/orgs/{world.org_id}/ai/test", headers=world.owner.headers)
     assert res.status_code == 503 and "GEMINI_API_KEY" in res.json()["detail"]
 

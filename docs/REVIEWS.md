@@ -225,5 +225,6 @@ lines outside the diff, are listed at the top of the file.
 | "GitHub denied access to this pull request" | the app needs *Pull requests: read*, or the repository is no longer shared |
 | "cut off before the JSON was complete" | raise `REVIEW_MAX_OUTPUT_TOKENS` |
 | "AI isn't set up on the server yet" | fill in `GEMINI_API_KEY` and `GEMINI_MODEL` (`docs/AI.md`) |
+| "This workspace has no AI key yet" | an admin adds one under **Integrations** (`docs/AI.md`, "Workspace keys") |
 | 503 "high demand" from Google | busy: wait and click Retry |
 | No pull requests listed | click **Sync now** on the GitHub section |

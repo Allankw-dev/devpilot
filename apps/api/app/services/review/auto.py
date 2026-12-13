@@ -21,6 +21,7 @@ from app.db.models import PullRequest, PullRequestReview, Repository
 from app.services.audit import record_audit
 from app.services.job_control import cancel_job
 from app.services.limits import enforce_org_daily
+from app.services.llm.workspace import ai_setup
 from app.services.review.pipeline import (
     is_active,
     is_current,
@@ -59,7 +60,7 @@ def consider(
         return "", None  # the usual case: nothing to add to the delivery's outcome
     if pr.state != "open" or pr.draft:
         return "automatic review skipped: draft or closed", None
-    if settings.llm_missing_settings():
+    if not ai_setup(db, settings, org_id).ready:
         return "automatic review skipped: AI is not set up", None
 
     # Decide first, without changing anything: a refused AI slot must leave no trace.

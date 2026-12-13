@@ -13,6 +13,11 @@ from app.services.llm.errors import (
     LLMTimeout,
 )
 
+NO_EMBEDDINGS = (
+    "Embeddings are not configured. Searching code and asking about it need a Gemini key. "
+    "Ask a workspace admin."
+)
+
 
 def llm_http_error(exc: LLMError) -> HTTPException:
     if isinstance(exc, LLMNotConfigured):

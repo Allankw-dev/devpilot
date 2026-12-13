@@ -63,6 +63,7 @@ The map does not wait for AI:
 | Situation | What happens |
 |---|---|
 | AI isn't set up on the server | only the map is built; the index is `mapped` and says why. The API log names the missing settings |
+| The workspace has AI keys of its own, but none for Gemini | only the map is built, and the index says a Gemini key is needed |
 | the workspace's AI requests for today are used up | the same; no AI request is counted |
 | the provider refuses partway (rate limit, spent quota, wrong key) | the index is `queued` again or `failed`, and the new map is kept |
 | the repository needs more than `INDEX_MAX_CHUNKS` | the index is `failed`, and the new map is kept |

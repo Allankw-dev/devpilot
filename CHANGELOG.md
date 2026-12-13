@@ -9,6 +9,12 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Workspaces can bring their own AI keys** (`docs/AI.md`, "Workspace keys"): under **Integrations** an admin adds
+  a key for Gemini, Anthropic, Groq, OpenRouter or several of them, chooses which is used first, and the others step
+  in when it has reached its limit. A key is tried before it is saved, stored encrypted and never shown again. A
+  workspace with a key of its own never uses the server's. Needs the new setting `SECRETS_ENCRYPTION_KEY` and
+  migration 0020; without the setting nothing changes.
+
 - **Dependency map without AI** (`docs/INDEXING.md`): indexing now builds the dependency map first, from import
   statements, and saves it whole before the AI provider is contacted. Dependencies, Impact, the merge brief and
   posting it keep working with no AI key, a spent quota or a used-up daily limit; starting an index is no longer

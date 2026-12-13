@@ -79,7 +79,7 @@ class IndexEnv:
         return run_index(
             self.factory,
             self.github,
-            lambda: service,
+            lambda *_: service,
             settings or self.settings,
             self.repo_id,
             run_id,

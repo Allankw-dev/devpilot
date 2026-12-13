@@ -248,7 +248,7 @@ def test_the_ai_not_being_configured_is_a_503(
     def broken() -> None:
         raise LLMNotConfigured(["GEMINI_API_KEY", "GEMINI_MODEL"])
 
-    monkeypatch.setattr("app.api.deps.get_llm_service", broken)
+    monkeypatch.setattr("app.services.llm.workspace.get_llm_service", broken)
     res = env.ask()
     assert res.status_code == 503 and "GEMINI_API_KEY" in res.json()["detail"]
 

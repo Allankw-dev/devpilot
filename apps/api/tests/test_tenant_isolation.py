@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.deps import AnyMember, DbSession
 from app.api.v1.health import get_redis
 from app.db.models import (
+    AiKey,
     AuditLog,
     CodeChunk,
     Conversation,
@@ -237,6 +238,7 @@ def make_tenant(factory: sessionmaker[Session], n: int) -> Tenant:
         db.add(ConversationMessage(conversation_id=conv.id, role="user", content="secret question"))
         db.add(LlmUsage(org_id=org.id, provider="gemini", model="m", operation="generate", feature="ask", status="ok"))
         db.add(AuditLog(org_id=org.id, action="test.action"))
+        db.add(AiKey(org_id=org.id, provider="gemini", model="m", encrypted_key="x", position=0))
         db.commit()
         return Tenant(org_id=org.id, user_id=user.id, conversation_id=conv.id)
 
@@ -244,7 +246,8 @@ def make_tenant(factory: sessionmaker[Session], n: int) -> Tenant:
 # Every protected table that can be counted through a model, with how a count is taken.
 COUNTED: list[Any] = [
     Team, GithubInstallation, Repository, PullRequest, PullRequestReview, ReviewFinding,
-    CodeChunk, Conversation, ConversationMessage, LlmUsage, AuditLog, Membership, Organization,
+    CodeChunk, Conversation, ConversationMessage, LlmUsage, AuditLog, AiKey, Membership,
+    Organization,
 ]
 
 

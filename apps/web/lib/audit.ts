@@ -1,3 +1,4 @@
+import { providerName } from "@/lib/ai-providers";
 import type { AuditEntry } from "@/lib/api";
 import { config } from "@/lib/config";
 
@@ -75,6 +76,12 @@ export function describeAudit(entry: AuditEntry): string {
       return d.force === true ? "re-ran a CI failure analysis" : "requested a CI failure analysis";
     case "ai.connection_tested":
       return "tested the AI connection";
+    case "ai_key.saved":
+      return `${d.replaced === true ? "changed" : "added"} the workspace’s ${providerName(text(d.provider))} key (${text(d.model)})`;
+    case "ai_key.made_main":
+      return `made ${providerName(text(d.provider))} the first AI provider`;
+    case "ai_key.removed":
+      return `removed the workspace’s ${providerName(text(d.provider))} key`;
     case "billing.checkout_started":
       return `started a checkout for the ${text(d.plan)} plan, billed ${d.interval === "year" ? "yearly" : "monthly"}`;
     case "billing.plan_change_requested":

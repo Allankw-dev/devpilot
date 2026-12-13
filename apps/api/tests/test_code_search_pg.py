@@ -61,7 +61,7 @@ def env(
     e = make_env(client, world, fake_github, gh_client, session_factory, configured, files)
     app.dependency_overrides[get_settings] = lambda: configured
     app.dependency_overrides[get_llm] = lambda: e.llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: e.llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: e.llm)
     assert e.run() == "ready"
     yield e
 
@@ -137,7 +137,7 @@ def test_search_never_crosses_organizations(
         run_id = request_index(db, evil_repo, None)
     assert run_id is not None
     assert (
-        run_index(env.factory, env.github, lambda: env.llm, env.settings, evil_repo, run_id)
+        run_index(env.factory, env.github, lambda *_: env.llm, env.settings, evil_repo, run_id)
         == "ready"
     )
 
@@ -264,7 +264,7 @@ def test_asking_never_shows_the_model_another_organizations_code(
     with env.factory() as db:
         run_id = request_index(db, evil_repo, None)
     assert run_id is not None
-    run_index(env.factory, env.github, lambda: env.llm, env.settings, evil_repo, run_id)
+    run_index(env.factory, env.github, lambda *_: env.llm, env.settings, evil_repo, run_id)
 
     # Our organization asks a question that matches the other organization's code very well.
     gen = FakeProvider([reply(answer_json("done [1]"))])

@@ -33,6 +33,7 @@ AI_DAILY_REQUEST_LIMIT=20
 
 Use the number from your provider's rate-limits page (the Google AI Studio free tier is small). The
 **Last 24 hours** bar then fills up and turns red at the limit. Leave it unset to hide the bar.
+A workspace that uses its own AI keys (`docs/AI.md`) doesn't see the bar: the number is about the server's key.
 Restart the API after changing it.
 
 ## Limits DevPilot enforces itself

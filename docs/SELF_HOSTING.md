@@ -55,6 +55,7 @@ services, and the file is ignored by Git, so never commit it.
 | `SUPABASE_URL` | your Supabase project | [`AUTH.md`](AUTH.md) |
 | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_PRIVATE_KEY_PATH` | your GitHub App | [`GITHUB.md`](GITHUB.md) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` | Google AI Studio | [`AI.md`](AI.md) |
+| `SECRETS_ENCRYPTION_KEY` (optional) | you generate it; lets each workspace add its own AI keys | [`AI.md`](AI.md), "Workspace keys" |
 
 Model names have no default on purpose: providers rename and retire models, so pick current ones
 from your provider's model list. Keep the GitHub App's `.pem` file **outside** the repository.
@@ -218,7 +219,8 @@ backups, and monitoring.
 DevPilot never sends code anywhere you didn't configure.
 
 - **GitHub:** the app talks to GitHub's API with your GitHub App (read-only, unless you let it post merge briefs: `docs/GITHUB.md`). GitHub tokens stay on the server.
-- **Your AI provider** (Gemini unless you change `LLM_PROVIDER`): receives pieces of your code to
+- **Your AI provider** (Gemini unless you change `LLM_PROVIDER`; for a workspace with AI keys of its own, the
+  providers it added): receives pieces of your code to
   embed when you index, and the question plus retrieved code when you ask, review or analyze. Chunks
   and diff lines that look like credentials are withheld first, but this is a safety net, not a
   guarantee. If code must not leave your network, don't connect that repository.

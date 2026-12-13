@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { AiKeys } from "@/components/integrations/ai-keys";
+import { providerName } from "@/lib/ai-providers";
 import { aiApi } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
 import { ErrorState } from "@/components/ui/states";
@@ -40,8 +42,15 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
 
       {ai && !ai.configured && (
         <div className="mt-3 space-y-1 text-sm">
-          <p className="text-muted-foreground">AI isn’t set up on the server yet.</p>
-          {isAdmin && ai.missing.length > 0 && (
+          {ai.own_keys_available ? (
+            <p className="text-muted-foreground">
+              This workspace has no AI key yet. {isAdmin ? "Add one below" : "An admin can add one here"} to use reviews,
+              CI analysis and Ask. The dependency map, Impact and merge briefs work without it.
+            </p>
+          ) : (
+            <p className="text-muted-foreground">AI isn’t set up on the server yet.</p>
+          )}
+          {isAdmin && !ai.own_keys_available && ai.missing.length > 0 && (
             <p className="text-muted-foreground">
               Missing settings: <code className="text-foreground">{ai.missing.join(", ")}</code>.
               See docs/AI.md.
@@ -53,14 +62,16 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
       {ai && ai.configured && (
         <>
           <p className="mt-3 text-sm text-muted-foreground">
-            Using <span className="capitalize text-foreground">{ai.provider}</span>
+            Using <span className="text-foreground">{providerName(ai.provider)}</span>
             {ai.model && (
               <>
                 {" "}
                 · <code className="text-foreground">{ai.model}</code>
               </>
             )}
-            {!ai.embeddings_configured && " · code search embeddings not configured yet"}
+            {ai.fallbacks.length > 0 && <> · then {ai.fallbacks.map(providerName).join(", ")}</>}
+            {ai.own_keys ? " · this workspace’s own keys" : " · the server’s key"}
+            {!ai.embeddings_configured && " · no code search (it needs a Google Gemini key)"}
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -82,7 +93,7 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
               </button>
               {test.isSuccess && (
                 <p role="status" className="text-sm text-success">
-                  Works: replied in {fmt.format(test.data.latency_ms)} ms (
+                  Works: {providerName(test.data.provider)} replied in {fmt.format(test.data.latency_ms)} ms (
                   {fmt.format(test.data.input_tokens + test.data.output_tokens)} tokens).
                 </p>
               )}
@@ -93,6 +104,8 @@ export function AiPanel({ orgId, isAdmin }: { orgId: string; isAdmin: boolean })
           )}
         </>
       )}
+
+      {isAdmin && <AiKeys orgId={orgId} />}
     </section>
   );
 }

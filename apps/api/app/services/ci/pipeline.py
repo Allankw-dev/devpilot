@@ -25,7 +25,7 @@ from app.services.ci.logs import build_excerpt
 from app.services.github.client import GitHubClient, GitHubError, GitHubRateLimited
 from app.services.job_control import JobCancelled, ensure_owned
 from app.services.job_scope import act_for, org_of_analysis
-from app.services.llm import CallContext, LLMError, LLMNotConfigured, LLMService
+from app.services.llm import CallContext, LLMError, LLMNotConfigured
 from app.services.llm.errors import (
     LLMAuthError,
     LLMBadRequest,
@@ -36,6 +36,7 @@ from app.services.llm.errors import (
     LLMTimeout,
     LLMUnavailable,
 )
+from app.services.llm.workspace import LLMGetter
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +193,7 @@ def classify(exc: Exception) -> TransientCiError | CiFailed | None:
     if isinstance(exc, LLMBlocked):
         return CiFailed("The AI provider declined to analyze this log (safety filter).")
     if isinstance(exc, LLMBadRequest):
-        return CiFailed("The AI provider rejected the request. Check GEMINI_MODEL.")
+        return CiFailed("The AI provider rejected the request. Check the model name.")
     if isinstance(exc, LLMInvalidOutput):  # our own message, safe to show
         return CiFailed(f"The AI returned an analysis that could not be used: {exc}")
     if isinstance(exc, LLMError):
@@ -217,7 +218,7 @@ def classify(exc: Exception) -> TransientCiError | CiFailed | None:
 def run_analysis(
     factory: sessionmaker[Session],
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     analysis_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -278,7 +279,7 @@ def _problem_for(exc: GitHubError, ran: bool) -> str:
 def _analyze(
     db: Session,
     github: GitHubClient,
-    get_llm: Callable[[], LLMService],
+    get_llm: LLMGetter,
     settings: Settings,
     analysis_id: uuid.UUID,
     run_id: uuid.UUID,
@@ -296,7 +297,7 @@ def _analyze(
     if installation.suspended_at is not None:
         raise CiFailed("The GitHub installation is suspended.")
 
-    llm = get_llm()
+    llm = get_llm(db, installation.org_id)
     iid = installation.installation_id
     listing, complete = github.installation_paginate(
         iid,

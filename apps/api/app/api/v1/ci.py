@@ -6,9 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx
+from app.api.deps import AnyMember, DbSession, JobsDep, MemberCtx, require_ai
 from app.core.config import Settings, get_settings
-from app.core.roles import Role, at_least
 from app.db.models import CiAnalysis, GithubInstallation, Repository, WorkflowRun
 from app.jobs.dispatch import JobQueueUnavailable
 from app.schemas import (
@@ -210,12 +209,7 @@ def start_analysis(
     if not is_analyzable(run):
         raise HTTPException(422, "Only a finished run that failed can be analyzed")
 
-    missing = settings.llm_missing_settings()
-    if missing:
-        detail = "AI isn't set up on the server yet. Ask an organization admin."
-        if at_least(ctx.role, Role.admin):
-            detail = "Missing settings: " + ", ".join(missing)
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
+    require_ai(db, settings, ctx)
     enforce_user_rate(db, ctx.user.id, "ci", settings.ci_rate_limit_per_minute, what="analyses")
     enforce_org_daily(db, settings, ctx.org.id)
 

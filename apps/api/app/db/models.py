@@ -693,6 +693,40 @@ class AuditLog(Base):
     )
 
 
+# ---------- workspace AI keys ----------
+
+
+class AiKey(Base):
+    """A workspace's own key for one AI provider (docs/AI.md). The key is stored encrypted
+    (app.core.secrets) and bound to this workspace and provider; no route ever returns it."""
+
+    __tablename__ = "ai_keys"
+    __table_args__ = (
+        CheckConstraint(
+            "provider IN ('gemini', 'anthropic', 'groq', 'openrouter')", name="provider_valid"
+        ),
+        UniqueConstraint("org_id", "provider", name="uq_ai_keys_org_id_provider"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    provider: Mapped[str] = mapped_column(String(20))
+    model: Mapped[str] = mapped_column(String(100))
+    encrypted_key: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)  # lowest first; the others are fallbacks
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
 # ---------- billing ----------
 
 

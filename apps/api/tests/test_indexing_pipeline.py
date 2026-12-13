@@ -445,7 +445,7 @@ def test_embedding_dimensions_setting_must_match_the_database(
 
 
 def test_missing_embedding_configuration_is_reported_by_setting_name(env: IndexEnv) -> None:
-    def not_configured() -> LLMService:
+    def not_configured(*_: object) -> LLMService:
         raise LLMNotConfigured(["GEMINI_API_KEY", "GEMINI_MODEL"])
 
     run_id = env.request()

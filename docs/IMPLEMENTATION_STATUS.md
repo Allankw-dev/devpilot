@@ -87,6 +87,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] Ask with answers that cite real files, citations checked against retrieved code
 - [x] Assistant page: saved private conversations, a repository choice per conversation, example
       questions, sources with line links, copy answer, generate the latest answer again
+- [x] Workspace AI keys: an admin adds keys for Gemini, Anthropic, Groq and OpenRouter, encrypted at rest and tried
+      before saving; a workspace with its own never uses the server's; migration 0020 (`docs/AI.md`, 2026-12-13)
 - [x] Dependency map without AI: built first and saved whole, so the graph, Impact and the merge brief work with
       no key, no quota and no AI requests left; migration 0019 (`docs/INDEXING.md`, 2026-12-13)
 - [x] Dependency graph (Python, JavaScript, TypeScript): imports are stored while indexing; API routes give a

@@ -11,6 +11,7 @@ from app.api.llm_http import llm_http_error
 from app.core.config import Settings, get_settings
 from app.core.daybucket import day_bucket, to_date
 from app.core.roles import Role, at_least
+from app.core.secrets import secret_box
 from app.db.models import LlmUsage
 from app.schemas import (
     AiStatusOut,
@@ -24,8 +25,10 @@ from app.schemas import (
 )
 from app.services.audit import record_audit
 from app.services.limits import enforce_user_rate
-from app.services.llm import CallContext, GenerationRequest, LLMService, Message
+from app.services.llm import CallContext, LLMService
 from app.services.llm.errors import LLMError
+from app.services.llm.service import CONNECTION_TEST
+from app.services.llm.workspace import ai_setup
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["ai"])
@@ -36,9 +39,7 @@ Config = Annotated[Settings, Depends(get_settings)]
 
 @router.get("/orgs/{org_id}/ai", response_model=AiStatusOut)
 def ai_status(ctx: AnyMember, db: DbSession, settings: Config) -> AiStatusOut:
-    missing = settings.llm_missing_settings()
-    provider = settings.llm_provider
-    model = settings.anthropic_model if provider == "anthropic" else settings.gemini_model
+    setup = ai_setup(db, settings, ctx.org.id)
 
     since = datetime.now(UTC) - timedelta(days=USAGE_WINDOW_DAYS)
     requests, errors, tokens_in, tokens_out = db.execute(
@@ -51,11 +52,14 @@ def ai_status(ctx: AnyMember, db: DbSession, settings: Config) -> AiStatusOut:
     ).one()
 
     return AiStatusOut(
-        configured=not missing,
-        provider=provider,
-        model=model if not missing else None,
-        embeddings_configured=not settings.embedding_missing_settings(),
-        missing=missing if at_least(ctx.role, Role.admin) else [],
+        configured=setup.ready,
+        provider=setup.provider,
+        model=setup.model,
+        fallbacks=list(setup.fallbacks),
+        own_keys=setup.own_keys,
+        own_keys_available=secret_box(settings) is not None,
+        embeddings_configured=setup.embeddings,
+        missing=setup.missing if at_least(ctx.role, Role.admin) else [],
         usage=AiUsageOut(
             days=USAGE_WINDOW_DAYS,
             requests=int(requests),
@@ -91,10 +95,7 @@ def ai_test(
     started = time.monotonic()
     try:
         result = llm.generate(
-            GenerationRequest(
-                messages=[Message(role="user", content="Reply with the single word: OK")],
-                max_output_tokens=64,
-            ),
+            CONNECTION_TEST,
             CallContext(feature="ai_test", org_id=ctx.org.id, user_id=ctx.user.id),
         )
     except LLMError as exc:
@@ -103,7 +104,7 @@ def ai_test(
 
     return AiTestOut(
         ok=True,
-        provider=llm.provider_name,
+        provider=result.provider or llm.provider_name,  # a fallback may have answered
         model=result.model,
         latency_ms=int((time.monotonic() - started) * 1000),
         input_tokens=result.usage.input_tokens,
@@ -250,7 +251,9 @@ def ai_usage(
         output_tokens=sum(f.output_tokens for f in by_feature),
         avg_latency_ms=round(float(avg_latency)) if avg_latency is not None else None,
         calls_last_24h=sum(last_24h.values()),
-        daily_limit=settings.ai_daily_request_limit or None,
+        daily_limit=None
+        if ai_setup(db, settings, ctx.org.id).own_keys  # the setting is about the server's key
+        else settings.ai_daily_request_limit or None,
         quota_hit_at=_aware(quota_hit_at),
         by_day=by_day,
         by_feature=by_feature,

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.roles import Role, at_least
+from app.core.secrets import secret_box
 from app.core.security import AuthError, AuthUnavailable, TokenVerifier, get_token_verifier
 from app.db.models import Membership, Organization, User
 from app.db.session import get_db, get_session_factory
@@ -19,9 +20,9 @@ from app.jobs.dispatch import Jobs
 from app.services.github.client import GitHubClient
 from app.services.indexing.retrieval import Retriever, search_hits
 from app.services.limits import enforce_api_rate
-from app.services.llm.errors import LLMNotConfigured
-from app.services.llm.factory import get_llm_service
+from app.services.llm.errors import LLMNotConfigured, LLMNoWorkspaceKey
 from app.services.llm.service import LLMService
+from app.services.llm.workspace import LLMGetter, ai_setup, workspace_llm, workspace_llm_getter
 from app.services.users import sync_user
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -108,18 +109,41 @@ def get_session_factory_dep() -> sessionmaker[Session]:
     return get_session_factory()
 
 
-def get_llm() -> LLMService:
-    """The configured AI service, or a 503 naming the settings that are still missing."""
+def get_llm(
+    ctx: AnyMember,
+    db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory_dep)],
+) -> LLMService:
+    """The AI service this workspace runs on (its own keys, else the server's), or a 503 saying
+    what is missing."""
     try:
-        return get_llm_service()
+        return workspace_llm(db, settings, ctx.org.id, factory)
     except LLMNotConfigured as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
 
-def get_llm_getter() -> Callable[[], LLMService]:
-    """Lets background work ask for the AI service when it needs it (and fail then, with a
-    clear message, if AI isn't configured). Tests replace this."""
-    return get_llm_service
+def get_llm_getter(
+    settings: Annotated[Settings, Depends(get_settings)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory_dep)],
+) -> LLMGetter:
+    """Lets background work ask for its organization's AI service when it needs it (and fail
+    then, with a clear message, if there is none). Tests replace this."""
+    return workspace_llm_getter(settings, factory)
+
+
+def require_ai(db: Session, settings: Settings, ctx: OrgContext) -> None:
+    """Refuse work that would only fail later in the background because no AI is set up."""
+    missing = ai_setup(db, settings, ctx.org.id).missing
+    if not missing:
+        return
+    if secret_box(settings) is not None:
+        detail = str(LLMNoWorkspaceKey())
+    elif at_least(ctx.role, Role.admin):
+        detail = "Missing settings: " + ", ".join(missing)
+    else:
+        detail = "AI isn't set up on the server yet. Ask an organization admin."
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
 
 
 def get_jobs(
@@ -127,7 +151,7 @@ def get_jobs(
     settings: Annotated[Settings, Depends(get_settings)],
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory_dep)],
     github: Annotated[GitHubClient, Depends(get_github_client)],
-    llm_getter: Annotated[Callable[[], LLMService], Depends(get_llm_getter)],
+    llm_getter: Annotated[LLMGetter, Depends(get_llm_getter)],
 ) -> Jobs:
     return Jobs(
         backend=settings.job_backend,

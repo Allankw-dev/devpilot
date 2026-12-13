@@ -77,6 +77,7 @@ themselves ([`docs/TASK_HISTORY.md`](docs/TASK_HISTORY.md)).
 
 Gemini through a provider abstraction (Anthropic optional). Needs an API key and model names in
 `.env`; see [`docs/AI.md`](docs/AI.md). Verify with **Test AI connection** on the Integrations page.
+With `SECRETS_ENCRYPTION_KEY` set, each workspace can add its own keys there instead.
 
 ## Background jobs and code search
 

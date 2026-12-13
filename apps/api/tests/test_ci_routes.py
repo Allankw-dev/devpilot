@@ -302,7 +302,7 @@ def test_analyses_run_through_celery_when_a_worker_is_used(env: CiEnv) -> None:
     celery_app.conf.task_always_eager = True
     celery_app.conf.task_eager_propagates = False
     try:
-        set_resources(JobResources(env.factory, env.github, lambda: env.llm, env.settings))
+        set_resources(JobResources(env.factory, env.github, lambda *_: env.llm, env.settings))
         app.dependency_overrides[get_settings] = lambda: env.settings.model_copy(
             update={"job_backend": "celery"}
         )
@@ -328,7 +328,7 @@ def test_the_ci_task_asks_for_a_delayed_retry_on_a_rate_limit(
     monkeypatch.setattr(tasks.analyze_ci_run, "retry", fake_retry)
     celery_app.conf.task_always_eager = True
     celery_app.conf.task_eager_propagates = False
-    set_resources(JobResources(env.factory, env.github, lambda: env.llm, env.settings))
+    set_resources(JobResources(env.factory, env.github, lambda *_: env.llm, env.settings))
     try:
         env.generation.script = [LLMRateLimited("slow")] * 3
         analysis = env.request().analysis

@@ -115,7 +115,7 @@ class ReviewEnv:
         return run_review(
             self.factory,
             self.github,
-            lambda: service,
+            lambda *_: service,
             settings or self.settings,
             review.id,
             review.run_id,
@@ -190,5 +190,5 @@ def make_review_env(
     )
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_llm] = lambda: llm
-    app.dependency_overrides[get_llm_getter] = lambda: (lambda: llm)
+    app.dependency_overrides[get_llm_getter] = lambda: (lambda *_: llm)
     return env
