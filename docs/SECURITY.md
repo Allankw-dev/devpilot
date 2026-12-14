@@ -234,7 +234,7 @@ connection skips them, or the migration has not run) or `not_applicable` (not Po
   connected elsewhere).
 - Measured cost: on 24,000 synthetic code chunks with the HNSW index, the retrieval query took a
   median of about 2 ms with and without the policies, and still used the index. That is one machine
-  and a small dataset, not a load test.
+  and a small dataset. Load and attack checks are in [`CHECKS.md`](CHECKS.md).
 
 ## Known limitations
 

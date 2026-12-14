@@ -26,6 +26,8 @@ FROM ${PYTHON_IMAGE} AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
+# The pinned base image is as old as its pin: add the security fixes Debian has made since.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 devpilot \
     && useradd --system --uid 10001 --gid devpilot --no-create-home \
        --home-dir /nonexistent --shell /usr/sbin/nologin devpilot
@@ -38,4 +40,5 @@ COPY app ./app
 USER 10001:10001
 EXPOSE 8000
 # WEB_CONCURRENCY sets the number of uvicorn worker processes (default 1).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+# --no-access-log: the app writes its own line per request, without the query string.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--no-access-log"]

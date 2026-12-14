@@ -105,6 +105,9 @@ the images in `apps/api/Dockerfile` and `apps/web/Dockerfile` ([`SELF_HOSTING.md
   `WORKER_CONCURRENCY`. API: `WEB_CONCURRENCY` sets uvicorn processes per container; several API
   containers need a load balancer in front, since Compose publishes one fixed port. The API keeps no
   request state in memory, and limits and job claims live in PostgreSQL.
+- **Database connections.** Each API process works on 15 requests at a time and the rest wait their turn; it opens at
+  most 20 connections (`app/db/session.py`). PostgreSQL allows 100 in all by default, workers included, so raise
+  its `max_connections` before running more than 4 API processes.
 - **Logs** go to standard output as JSON (the format above); `docker compose logs` reads them.
 
 ## Running on one server

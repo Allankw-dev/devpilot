@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -164,3 +164,20 @@ def test_concurrent_reservations_cannot_pass_the_budget(engine: Engine) -> None:
         )
     assert sum(results) == limit // each
     assert [r[2] for r in rows(engine, "tokens")] == [(limit // each) * each]
+
+
+def test_old_windows_are_only_cleaned_up_once_per_window(engine: Engine) -> None:
+    """Every signed-in request takes a slot, so each statement here is paid for all the time."""
+    seen: list[str] = []
+
+    def note(_c: object, _cur: object, statement: str, *_rest: object) -> None:
+        seen.append(statement.split()[0])
+
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        assert try_consume(engine, "cleanup", 5, MINUTE, now=NOON)
+        assert seen.count("DELETE") == 1  # the first slot of a window
+        assert try_consume(engine, "cleanup", 5, MINUTE, now=NOON)
+        assert seen.count("DELETE") == 1 and seen.count("INSERT") == 2
+    finally:
+        event.remove(engine, "before_cursor_execute", note)

@@ -26,3 +26,6 @@ coverage/
 # secrets
 *.pem
 *.key
+
+# Reports and made-up data from infra/checks/checks.ps1
+infra/checks/results/

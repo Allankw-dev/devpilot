@@ -3,3 +3,6 @@ infra/db/init/*.sql text eol=lf
 **/Dockerfile text eol=lf
 **/.dockerignore text eol=lf
 infra/server/** text eol=lf
+infra/checks/compose.yml text eol=lf
+infra/checks/*.js text eol=lf
+infra/checks/*.py text eol=lf

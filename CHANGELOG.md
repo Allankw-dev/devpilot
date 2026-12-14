@@ -7,7 +7,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
-### Added
+- **Load and security checks** (`docs/CHECKS.md`): one script runs many signed-in people at once, looks for secrets and known
+  vulnerabilities, tests workspace isolation on PostgreSQL and attacks the API with OWASP ZAP. It uses a throwaway copy
+  with made-up data.
 
 - **A getting-started page** (`docs/GETTING_STARTED.md`) for developers invited to a server: from signing in to a first
   review, and where their code goes.
@@ -212,8 +214,11 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
   network, and Redis has no password.
 
-### Fixed
-
+- **The API could freeze when many requests arrived together**: each held a database connection while waiting for a second
+  one, so with 100 people at once half of the requests failed after 30 seconds. Requests now take turns, and some
+  connections stay free.
+- **Search text was written to the API container's log**: uvicorn's own access line, which holds the whole address, was still on.
+- **Docker images**: they now include Debian's security fixes, and the web image no longer ships `npm`, which it never used.
 - **A change nobody read is no longer called "low risk"**: a pull request with only lockfiles, generated or binary
   files has nothing the review can read. It now says "Not reviewed" everywhere instead of "low risk, no problems
   found", including for reviews that are already stored. One that adds only
