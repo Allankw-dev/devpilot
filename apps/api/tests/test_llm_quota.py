@@ -29,6 +29,12 @@ def test_an_unknown_reset_time_says_nothing_about_it(seconds: float | None) -> N
     assert "reset in" not in message and "daily request quota is used up" in message
 
 
+def test_it_says_what_a_second_provider_helps_with() -> None:
+    """Indexing and code search only work with Gemini, so it must not promise those."""
+    message = LLMQuotaExhausted("x").user_message()
+    assert "For reviews and CI analysis" in message and "another provider under Integrations" in message
+
+
 def test_the_user_message_never_echoes_the_provider_text() -> None:
     message = LLMQuotaExhausted("project 123 key AIzaSECRET", retry_after=60).user_message()
     assert "AIza" not in message and "123" not in message

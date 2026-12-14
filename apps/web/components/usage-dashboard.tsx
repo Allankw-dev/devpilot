@@ -98,7 +98,8 @@ export function UsageDashboard({ orgId }: { orgId: string }) {
         <p role="alert" className="mt-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">
           <span className="font-medium text-danger">Daily quota used up</span> (last seen{" "}
           {ago(data.quota_hit_at)}). The AI provider refuses requests until its quota resets: wait,
-          turn on billing with the provider, or switch the model. See docs/USAGE.md.
+          turn on billing with the provider, or add a key from another provider under Integrations
+          for reviews and CI analysis. See docs/USAGE.md.
         </p>
       )}
 

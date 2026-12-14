@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **Advice to add a second AI provider.** A free key can be used up after a few reviews. The AI keys section, the
+  "quota is used up" message and the guides now say that a key from another provider keeps reviews and CI analysis going.
+
 - **Review score** (`docs/REVIEW_SCORE.md`): how many known bugs the AI review catches, and how often it finds
   fault with good code, on 30 example changes written for it. Fixed rules decide, and every miss and false alarm
   is published. `python -m review_score` runs it with your own AI provider.

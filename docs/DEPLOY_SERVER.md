@@ -154,8 +154,9 @@ Then:
 - **Authentication, Providers, Email**: keep "Confirm email" **on**. Invitations trust the address a
   person signed up with.
 
-Now sign in, create a workspace, connect GitHub, add your own AI key under **Integrations** and index a
-repository.
+Now sign in, create a workspace, connect GitHub, add your own AI keys under **Integrations** and index a
+repository. Ask your first developers to add **two** keys from different providers, for example Google Gemini and
+OpenRouter: a free key can run out after a few reviews, and the other one then takes over.
 
 ## 9. Backups off the server
 
