@@ -75,8 +75,9 @@ class LLMQuotaExhausted(LLMError):
         """Safe to show to people: our own words, nothing from the provider's reply."""
         text = (
             "The AI provider's daily request quota is used up. Free tiers allow very few "
-            "requests a day. Try again later, turn on billing with the provider, or switch "
-            "to another model."
+            "requests a day. Try again later, or turn on billing with the provider. For reviews "
+            "and CI analysis, an admin can also add a key from another provider under "
+            "Integrations: it steps in when the first is used up."
         )
         seconds = self.retry_after
         if seconds is not None and seconds > 0:

@@ -92,6 +92,19 @@ describe("<AiPanel> status", () => {
 });
 
 describe("<AiPanel> keys", () => {
+  it.each([
+    [["gemini"], true],
+    [[], false],
+    [["gemini", "openrouter"], false],
+  ])("suggests a second provider only when there is one key: %j", async (providers, shown) => {
+    keys.mockResolvedValue(keyList(providers));
+    renderWithQuery(<AiPanel orgId="org-1" isAdmin />);
+    await section();
+    const hint = screen.queryByText(/can use up a free key’s day/);
+    if (shown) expect(hint).toBeInTheDocument();
+    else expect(hint).not.toBeInTheDocument();
+  });
+
   it("adds a key: checks it, clears it from the page and says it was saved", async () => {
     const user = userEvent.setup();
     renderWithQuery(<AiPanel orgId="org-1" isAdmin />);

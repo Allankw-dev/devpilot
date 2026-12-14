@@ -148,6 +148,12 @@ export function AiKeys({ orgId }: { orgId: string }) {
         </ul>
       )}
 
+      {data.available && data.keys.length === 1 && editing === null && (
+        <p className="mt-3 max-w-prose text-sm text-muted-foreground">
+          A few reviews can use up a free key’s day. Add a key from a second provider, and reviews and CI analysis carry
+          on with it.
+        </p>
+      )}
       {data.keys.length > 0 && !searchable && (
         <p className="mt-3 text-sm text-muted-foreground">
           Reviews and CI analysis work with any of these. Searching code and asking about it also need a Google Gemini key.

@@ -86,6 +86,10 @@ quota, leave the server's `*_API_KEY` settings empty (the Render guide does): th
 models a workspace is offered by default. `GEMINI_EMBEDDING_MODEL` must be set for code search, whoever's key is
 used, because vectors from different models can't be compared.
 
+**Add two if they are free.** A free key allows few requests a day, and Google counts them per
+project, so a second key from the same project doesn't help. A key from a second provider takes over reviews and CI
+analysis until the first resets. Code search and indexing work only with Gemini and have to wait.
+
 **Adding a key** sends one tiny request first. A rejected key, a model it can't use or an unreachable provider
 saves nothing. A key that has reached its limit is saved, with a note. At most `AI_TEST_RATE_LIMIT_PER_MINUTE`
 checks per admin per minute.

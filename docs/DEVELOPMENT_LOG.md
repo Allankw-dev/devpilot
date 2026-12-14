@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Advice to add a second AI provider (2026-12-13)
+
+The first reviews through a workspace's own Gemini key failed because the free daily limit was used up. A second
+provider already takes over in that case, but nothing told people to add one.
+
+- With one key saved, the AI keys section suggests a second provider.
+- The "quota is used up" message and the usage page's banner name that way out, instead of "switch to another model".
+  They say it helps reviews and CI analysis: code search and indexing work only with Gemini.
+- `docs/AI.md` and the server guide recommend two providers, and say that a second key from the same Google project
+  shares the first one's limit.
+
+Checks:
+
+- API on SQLite, full suite: 1937 passed, 86 skipped
+- Web, full suite: 491 passed
+- ruff, mypy, ESLint and types clean; the web app builds.
+- The new tests failed before the change and pass with it.
+
 ## How good are the reviews? (2026-12-13)
 
 The AI review now has a measured score, on 30 example changes written for it (`docs/REVIEW_SCORE.md`).
