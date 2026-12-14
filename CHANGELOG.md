@@ -9,6 +9,8 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **A browser tab icon**: the same mark as in the app. Tabs and bookmarks showed a blank page symbol.
+
 - **Advice to add a second AI provider.** A free key can be used up after a few reviews. The AI keys section, the
   "quota is used up" message and the guides now say that a key from another provider keeps reviews and CI analysis going.
 
@@ -151,6 +153,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
   Dependabot proposes base-image updates.
 
 ### Changed
+
+- **Package updates**: fastapi, httpx, httpx2, google-genai and anthropic in the API; TypeScript 6,
+  lucide-react 1 and jest-dom 8 in the web app. The API's are in `requirements.lock`, which the app installs from:
+  Dependabot's own pull requests change only `uv.lock`, so merging one updates nothing (`docs/VERSIONS.md`).
 
 - **The Render guide no longer puts an AI key on the server** (`docs/DEPLOY_RENDER.md`): each workspace brings its own, so
   people who sign up can't spend the operator's quota. A server that already has a key keeps working as before.

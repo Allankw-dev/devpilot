@@ -39,7 +39,7 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 ## API (apps/api)
 | Package | Version |
 |---|---|
-| fastapi | 0.162.2 |
+| fastapi | 0.165.2 |
 | uvicorn | 0.56.0 |
 | pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
 | SQLAlchemy | 2.0.57 |
@@ -48,10 +48,10 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | redis (client) | 6.4.0 |
 | pgvector (client) | 0.5.1 |
 | PyJWT / cryptography (tokens; workspace AI keys) | 2.15.1 / 50.0.2 |
-| httpx (GitHub client) | 0.28.1 |
-| google-genai (Gemini) | 3.0.0 |
-| anthropic (optional provider) | 2.7.0 |
-| httpx2 (dev: starlette TestClient) | 2.16.0 |
+| httpx (GitHub client) | 0.29.0 |
+| google-genai (Gemini) | 3.9.0 |
+| anthropic (optional provider) | 2.19.0 |
+| httpx2 (dev: starlette TestClient) | 2.18.1 |
 | celery[redis] | 5.7.0 |
 | celery-types (dev, type stubs) | 0.26.0 |
 | ruff / mypy / pytest | 0.17.6 / 1.20.2 / 8.4.2 |
@@ -59,8 +59,11 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 Updated in December 2026 within the same major versions: uvicorn, pydantic, pydantic-settings,
 psycopg, ruff, certifi, idna, charset-normalizer, PyYAML, google-auth. Not moved, on purpose:
 SQLAlchemy 2.1, redis 8, cryptography 51, mypy 2, pytest 9 and python-dateutil 4 are new major versions
-(capped in `pyproject.toml`), and fastapi, httpx, google-genai and anthropic change often enough between
-minor versions to deserve their own update with the provider tests.
+(capped in `pyproject.toml`). fastapi, httpx, httpx2, google-genai and anthropic change often between minor versions,
+so they were moved together in their own update on 2026-12-14, with the full test suite.
+
+**Dependabot's Python pull requests change only `uv.lock`, which nothing installs from.** Merging one updates nothing:
+take its version number and regenerate the two `requirements` files as above, with `-P name==version` on the first command.
 
 ## Web (apps/web)
 | Package | Version |
@@ -69,11 +72,13 @@ minor versions to deserve their own update with the provider tests.
 | react / react-dom | 19.x |
 | tailwindcss / @tailwindcss/postcss | 4.3.x |
 | tailwind-merge | 3.x |
-| typescript | 5.9.x (kept below 6.1: eslint-config-next 16.5.1 supports `>=4.8.4 <6.1.0`; 7.0.2 broke `npm ci` in Docker and `npm run lint`, so it was rolled back in December 2026 and Dependabot skips it) |
+| typescript | 6.0.x (kept below 6.1: eslint-config-next 16.5.1 supports `>=4.8.4 <6.1.0`; 7.0.2 broke `npm ci` in Docker and `npm run lint`, so it was rolled back in December 2026 and Dependabot skips it) |
 | @tanstack/react-query | 5.x |
 | zustand | 5.x |
 | @supabase/supabase-js / @supabase/ssr | 2.120.0 / 0.12.7 |
-| eslint / eslint-config-next | 9.x / 16.5.1 |
+| eslint / eslint-config-next | 9.x / 16.5.1 (not 10: the import, jsx-a11y and react plugins that eslint-config-next 16.5.1 brings support up to 9; Dependabot skips it) |
+| lucide-react (icons) | 1.x |
+| @testing-library/jest-dom (dev) | 8.x |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches
 it. Next 16 renamed `middleware.ts` to `proxy.ts` and dropped `next lint`, so `npm run lint` runs

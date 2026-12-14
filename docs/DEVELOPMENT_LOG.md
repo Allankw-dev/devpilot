@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Package updates and a tab icon (2026-12-14)
+
+Nine Dependabot updates for packages were open, and GitHub's checks don't run while the account is locked for billing, so they were
+tested by hand.
+
+- **The five Python pull requests would have updated nothing.** They change `uv.lock`, but the app, CI and the image
+  install from the `requirements` files, which were further behind. Those now have fastapi 0.165.2, httpx 0.29.0,
+  httpx2 2.18.1, google-genai 3.9.0 and anthropic 2.19.0. `docs/VERSIONS.md` and the Dependabot settings explain this.
+- **Web:** TypeScript 6.0 (still below the 6.1 limit), lucide-react 1 and jest-dom 8.
+- **ESLint stays on 9.** Version 10 passed the lint, but three plugins that Next's lint settings bring support only up to
+  9. Dependabot now skips it, as it does TypeScript 6.1 and newer.
+- **The browser tab has an icon**: the mark used in the app, as `icon.svg` and `favicon.ico`. A test compares it with the
+  one in the app.
+
+Checks:
+
+- API on SQLite with the new packages, full suite: 1937 passed, 86 skipped
+- Web with all three updates together, full suite: 493 passed
+- ruff, mypy, ESLint and TypeScript 6 clean; the web app builds.
+- Each web update also passed lint, types, tests and build on its own.
+- Both Docker images build from the new lock files and start.
+- The running web app serves `/favicon.ico` and `/icon.svg` without signing in, and the sign-in page links to them.
+- Not checked: a real request to Gemini or Anthropic with the new client versions. The tests use stand-ins.
+
 ## Advice to add a second AI provider (2026-12-13)
 
 The first reviews through a workspace's own Gemini key failed because the free daily limit was used up. A second

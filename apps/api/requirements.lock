@@ -8,11 +8,12 @@ annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.7.0
+anthropic==2.19.0
     # via devpilot-api (pyproject.toml)
 anyio==4.16.0
     # via
     #   anthropic
+    #   fastapi
     #   google-genai
     #   httpx
     #   httpx2
@@ -57,11 +58,11 @@ distro==1.9.0
     # via google-genai
 docstring-parser==0.18.0
     # via anthropic
-fastapi==0.162.2
+fastapi==0.165.2
     # via devpilot-api (pyproject.toml)
 google-auth==2.63.4
     # via google-genai
-google-genai==3.0.0
+google-genai==3.9.0
     # via devpilot-api (pyproject.toml)
 greenlet==3.5.6 ; platform_machine == 'AMD64' or platform_machine == 'WIN32' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'ppc64le' or platform_machine == 'win32' or platform_machine == 'x86_64'
     # via sqlalchemy
@@ -72,13 +73,13 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpcore2==2.16.0 ; sys_platform != 'emscripten'
+httpcore2==2.18.1 ; sys_platform != 'emscripten'
     # via httpx2
 httptools==0.9.0
     # via uvicorn
-httpx==0.28.1
+httpx==0.29.0
     # via devpilot-api (pyproject.toml)
-httpx2==2.16.0
+httpx2==2.18.1
     # via
     #   devpilot-api (pyproject.toml)
     #   anthropic
