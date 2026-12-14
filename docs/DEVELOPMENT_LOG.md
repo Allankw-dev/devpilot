@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Load and security checks (2026-12-14)
+
+DevPilot had never been load-tested or attacked. `infra/checks/checks.ps1` now does both against a throwaway copy with made-up
+data, and looks for secrets and known vulnerabilities. Guide: `docs/CHECKS.md`. It found:
+
+- **The API froze with 100 people.** A request held a database connection while it waited for a second one (its rate
+  counter) or for a thread. With 15 connections and 40 threads, a crowd ended up waiting for each other for 30 seconds
+  while the processor was idle. Now 15 requests work at a time per process, the others wait without holding anything, and
+  5 connections stay spare.
+- **Uvicorn's access line was still on in the image.** It holds the query string, so search text reached the log.
+- **Old system packages in both images**, and `npm` with its own vulnerable packages in the web image, which never used it.
+- **Each signed-in request deleted old rate counters.** Now only the first one of a minute does.
+
+The secret scan's 107 reports were 13 made-up test values and ordinary code; none matched a real key.
+
+Checks:
+
+- API on SQLite, full suite: 1951 passed, 86 skipped (most need PostgreSQL)
+- Isolation, access and limit tests on PostgreSQL: 298 passed, 1 skipped.
+- ruff and mypy clean. The new tests for the fixes failed before them.
+- `checks.ps1 security`, `load` (30 people) and `attack` all pass on the fixed version.
+- Load, 100 people: before, 53% of the requests failed; after, none, with half of the pages within 3 seconds on one
+  processor.
+- Attack: about 7,900 requests as a signed-in owner, 488 of which did real work; no medium or high risks in the API and no 500s.
+- Not checked: the same on a real server, anything that waits for GitHub or an AI provider, and the rebuilt images in daily
+  use.
+
 ## An honest label when nothing was reviewed (2026-12-14)
 
 The automatic review of a pull request that changed only a lockfile said "low risk" and "No problems found". It had read

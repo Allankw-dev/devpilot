@@ -66,13 +66,14 @@ def try_consume(
         raise NotImplementedError(f"Usage limits need PostgreSQL or SQLite, not {dialect}")
 
     with Session(bind=bind) as session:
-        taken = session.execute(stmt).first() is not None
-        if taken:  # forget this key's finished windows so the table doesn't grow forever
+        count = session.scalar(stmt)
+        # The first slot of a window forgets the key's finished ones, so the table doesn't grow.
+        if count == amount:
             session.execute(
                 delete(RateCounter).where(RateCounter.key == key, RateCounter.window < bucket)
             )
         session.commit()
-    return taken
+    return count is not None
 
 
 def adjust(

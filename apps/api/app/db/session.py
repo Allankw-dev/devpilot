@@ -1,8 +1,11 @@
+import asyncio
 import re
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from typing import Any
+from weakref import WeakKeyDictionary
 
-from sqlalchemy import Engine, MetaData, create_engine, event
+from fastapi.concurrency import contextmanager_in_threadpool
+from sqlalchemy import Engine, MetaData, create_engine, event, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -19,6 +22,17 @@ NAMING_CONVENTION = {
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
+
+# Connections of one process. Only REQUESTS_AT_ONCE requests work at a time; the others wait their
+# turn without holding anything. The rest are spare, for what a request does on a second connection
+# while it holds its own (rate counters, AI usage records): short and never needing a third, so they
+# always finish. Without spares, a crowd of requests waits for each other and the API freezes.
+# PostgreSQL allows 100 connections in all by default (docs/OPERATIONS.md).
+POOL_SIZE = 10
+POOL_OVERFLOW = 10  # opened when needed, closed afterwards
+REQUESTS_AT_ONCE = 15
+
+_turns: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
@@ -41,9 +55,13 @@ def connect_args(settings: Settings) -> dict[str, int | str]:
 def make_engine(settings: Settings) -> Engine:
     """The app's engine. `hide_parameters` keeps bound values (tokens, prompts, chunk text) out
     of database error messages, which end up in logs and in exception reports."""
+    # SQLite in memory (some tests) has one connection and no pool to size.
+    in_memory = make_url(settings.database_url).database in (None, "", ":memory:")
+    pool = {} if in_memory else {"pool_size": POOL_SIZE, "max_overflow": POOL_OVERFLOW}
     return create_engine(
         settings.database_url,
         pool_pre_ping=True,
+        **pool,
         hide_parameters=True,
         connect_args=connect_args(settings),
     )
@@ -94,10 +112,13 @@ def get_session_factory() -> sessionmaker[Session]:
     return _system_factory
 
 
-def get_db() -> Iterator[Session]:
+async def get_db() -> AsyncIterator[Session]:
+    """A request's session. Waiting for a turn is async on purpose: it takes up no thread, and the
+    requests that have a connection need threads to finish and give it back."""
     get_engine()
     assert _session_factory is not None
-    with _session_factory() as session:
+    turns = _turns.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(REQUESTS_AT_ONCE))
+    async with turns, contextmanager_in_threadpool(_session_factory()) as session:
         yield session
 
 

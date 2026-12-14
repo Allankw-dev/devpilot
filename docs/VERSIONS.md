@@ -24,6 +24,14 @@ web pins in `apps/web/package-lock.json`. Bump deliberately, then re-run CI.
 | PostgreSQL with pgvector | `pgvector/pgvector:0.8.7-pg16` |
 | Redis | `redis:7.4.12-alpine` |
 
+## Check tools (pinned by digest in `infra/checks`, checked 2026-12-14)
+| Tool | Tag |
+|---|---|
+| Load | `grafana/k6:2.4.0` |
+| Secrets in git | `zricethezav/gitleaks:v8.30.1` |
+| Known vulnerabilities | `aquasec/trivy:0.77.0` |
+| Attack | `zaproxy/zap-stable:2.17.1` |
+
 ## API image
 The API image installs `apps/api/requirements.runtime.lock`: the same pins as `requirements.lock`
 without the dev tools, with hashes. Regenerate both together after a dependency change:

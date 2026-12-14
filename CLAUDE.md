@@ -58,6 +58,9 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - Every route needs a signed-in user, `/orgs/{org_id}` routes check membership, and changes need at least
   the member role; `tests/test_security_hardening.py` checks every route. A setting that is unsafe on a
   server belongs in `Settings.unsafe_settings()`, which stops a production API from starting.
+- A request holds at most one database connection, plus a second one only for something short that never needs a third
+  (rate counters, usage records). `get_db` lets 15 requests work at a time per process so those always find one free;
+  anything else that takes a second connection can freeze the API (`app/db/session.py`, found by the load test).
 - Take an AI usage slot with `services/limits` (`enforce_user_rate`, `enforce_org_daily`) **before** any
   AI call. Never count finished calls and compare: concurrent requests would all pass.
 - Member, team, GitHub-connection and AI-work actions call `record_audit` in the same transaction as the
@@ -78,6 +81,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - API: `cd apps/api && pytest && ruff check . && mypy .`
 - Review score: `cd apps/api && python -m review_score` (30 AI requests; needed after changing the review prompt).
   Never change an example or a rule to improve the result (`docs/REVIEW_SCORE.md`).
+- Load, security and attack checks: `.\infra\checks\checks.ps1 load|security|attack` (`docs/CHECKS.md`), against a throwaway
+  copy; needed after changing sign-in, `app/db/session.py` or a Dockerfile.
 - Web: `cd apps/web && npm run lint && npm run typecheck && npm run build`
 - Infra: `docker compose up -d`, then `cd apps/api && alembic upgrade head`
 - Worker: `cd apps/api && celery -A app.jobs.celery_app worker --loglevel=info --pool=solo`

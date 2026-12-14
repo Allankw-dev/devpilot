@@ -141,3 +141,24 @@ def test_the_github_key_file_is_mounted_read_only_where_the_api_looks() -> None:
 def test_the_no_key_placeholder_is_an_empty_folder_but_for_its_note() -> None:
     folder = ROOT / "infra" / "docker" / "no-github-key"
     assert sorted(p.name for p in folder.iterdir()) == ["README.md"]
+
+
+@pytest.mark.parametrize("dockerfile", [API / "Dockerfile", WEB / "Dockerfile"])
+def test_the_running_image_gets_debians_security_fixes(dockerfile: Path) -> None:
+    """The pinned base image is as old as its pin; a scan found fixed flaws in its system packages."""
+    runtime = dockerfile.read_text(encoding="utf-8").split(" AS runtime", 1)[1]
+    upgrade = runtime.index("apt-get upgrade")
+    assert upgrade < runtime.index("\nUSER "), "only root can upgrade packages"
+
+
+def test_the_web_image_runs_without_npm() -> None:
+    """The server is `node server.js`. npm only brought its own vulnerable packages along."""
+    runtime = (WEB / "Dockerfile").read_text(encoding="utf-8").split(" AS runtime", 1)[1]
+    assert "rm -rf /usr/local/lib/node_modules" in runtime
+    assert 'CMD ["node"' in runtime
+
+
+def test_the_api_image_does_not_log_what_people_type() -> None:
+    """Uvicorn's own access line holds the query string (search text, filters). Ours doesn't."""
+    command = (API / "Dockerfile").read_text(encoding="utf-8").rsplit("\nCMD ", 1)[1]
+    assert "--no-access-log" in command

@@ -1,0 +1,31 @@
+# Used by checks.ps1. The usual rules, minus the made-up values our own tests use.
+# Add an exact value here, never a whole folder: a real key pasted into a test must still be found.
+title = "DevPilot"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up keys that tests hide from the AI"
+regexes = [
+  '''^AIzaSyA-1234567890[a-u]{21}$''', # a pattern, or our own test would take this file for a leak
+  '''^correct-horse-battery-staple-99$''',
+  '''^abcdefghijklmnopqrstuvwxyz123456$''',
+  '''^9f2c7d51b8e04a36$''',
+  '''MIIEowIBAAKCAQEAtotallyharmlookingbase64text''',
+  '''^wJalrXUtnFEMI/K7MDENG/$''', # the first half of the example in Amazon's own documentation
+  '''PRIVATE KEY-----", \*BODY''', # these three: private keys with "BODY", "abc" or "abcdefghij" inside
+  '''PRIVATE KEY-----\\nabc\\n''',
+  '''\+abcdefghij\\n''',
+]
+
+[[allowlists]]
+description = "Ordinary code that assigns a variable called key"
+regexes = ['''^self\._hs256_secret$''', '''^new=body\.api_key$''']
+
+[[allowlists]]
+description = "The review score's fingerprints of its own questions"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^apps/api/review_score/results\.json$''']
+regexes = ['''"key": "[0-9a-f]{16}"''']

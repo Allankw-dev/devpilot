@@ -18,7 +18,8 @@ development log maps one to the other.
 | Web (Vitest) | 419 passed in 51 files (run 2026-12-12 after automatic reviews). Before that: 405 passed in 50 files (run 2026-12-11 after email invitations); `npm run lint`, typecheck and `npm run build` pass with TypeScript 5.9.3 (back from 7.0.2, which typescript-eslint and eslint-config-next do not support). Before that: 386 passed in 48 files after plans and billing. Before that: 317 passed in 39 files (2026-12-08) |
 | Lint, types, build | ruff, mypy, ESLint 9, `tsc` and the production build (Next 16) clean (re-run 2026-12-03); `npm audit --omit=dev` 0 |
 | End-to-end (Playwright) | **not set up** |
-| Load tests | **not run** |
+| Load tests | run 2026-12-14 on one Windows computer, not on a server: 30 people at once, 95% of pages within 0.17 s, no failures; 100 people, slow (5.4 s) but no failures ([`CHECKS.md`](CHECKS.md)) |
+| Attack (OWASP ZAP) | run 2026-12-14 against the API as a signed-in owner: no medium or high risks, no 500s. An automatic scan, not a person |
 
 The new web shell has been opened in a browser (2026-11-22) but **not on a phone-sized screen**, and there
 are no end-to-end tests. Check the layout by eye before relying on it.
@@ -178,7 +179,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       off the server, restore, updates. Run end to end on a throwaway Ubuntu system, **not yet on a real server**
 - [ ] Sentry, OpenTelemetry (uptime and missed-backup alerts: outside services, set up by hand from the guide)
 - [x] A tried restore from backup (the one-server setup)
-- [ ] Load testing, security review
+- [x] Load test and automatic attack scan ([`CHECKS.md`](CHECKS.md))
+- [ ] Security review by a person
 - [ ] Final production-readiness assessment
 
 ## Security and operations foundations (brief sections 6 and 15): started
