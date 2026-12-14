@@ -233,7 +233,8 @@ Milestones A and B, with tests:
       settings (`SECURITY.md` and the issue chooser link to them; this cannot be done from the code)
 - [ ] Docs the brief names that don't exist yet: `DATABASE.md`, a threat model in `docs/SECURITY.md`,
       `SCALABILITY.md`, `AI_SYSTEM.md` (`OPERATIONS.md` exists)
-- [ ] Dependabot for the Python dependencies (they are pinned in `requirements.lock`, which it doesn't read)
+- [ ] Dependabot for the Python dependencies: it announces new versions in `uv.lock`, but they are installed from
+      `requirements.lock`, which it doesn't read, so they are applied by hand (`docs/VERSIONS.md`)
 - [x] Plugin manifest v1 (strict, closed permission list, no command line), validator
       (`python -m app.plugins validate`), Python helper, `word-count` example and spec (`docs/PLUGINS.md`)
 - [x] Plugin host library (`app/plugins/host`): protocol client with deadlines and size caps that kills a
