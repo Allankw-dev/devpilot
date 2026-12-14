@@ -26,7 +26,7 @@ vi.mock("@/lib/api", async (orig) => {
 
 const URL = "https://github.com/acme/web/pull/7#issuecomment-1";
 const data = (over: Partial<MergeBrief> = {}): MergeBrief => ({
-  review_status: "none", review_stale: false, reviewed_commit: null, index_status: "ready", indexed_commit: "4f2a91c0aa",
+  review_status: "none", review_stale: false, review_read_nothing: false, reviewed_commit: null, index_status: "ready", indexed_commit: "4f2a91c0aa",
   complete: true, findings: 0, unplaced_findings: 0, can_comment: true, comment_url: null, commented_at: null,
   files: [{ path: "a.py", status: "modified", look_first: true, findings: 0, serious: 0, worst: null, state: "known", is_test: false, total: 6, tests: 0 }],
   ...over,

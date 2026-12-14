@@ -146,6 +146,16 @@ def is_active(review: PullRequestReview, now: datetime) -> bool:
     return False
 
 
+def read_nothing(review: PullRequestReview) -> bool:
+    """A finished review that had no file it could read: lockfiles, generated or binary only."""
+    return review.status == "ready" and not review.files_reviewed
+
+
+def shown_risk(review: PullRequestReview) -> str | None:
+    """What people are shown. Reviews that read nothing used to be stored as "low"."""
+    return None if read_nothing(review) and review.risk == "low" else review.risk
+
+
 def is_current(review: PullRequestReview, pr: PullRequest) -> bool:
     """The review is about the pull request as it is now. A new timestamp on the same commit is a
     comment (ours included) or a label, not new code. Times are compared as UTC, since a value

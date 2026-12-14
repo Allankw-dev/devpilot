@@ -51,7 +51,7 @@ function data(over: Partial<DashboardData> = {}): DashboardData {
     ],
     recent_reviews: [
       { id: "r1", pull_request_id: "p1", repository: "acme/web", number: 7, title: "Fix login redirect",
-        status: "ready", open_findings: 3, serious_findings: 1, finished_at: new Date().toISOString() },
+        status: "ready", read_nothing: false, open_findings: 3, serious_findings: 1, finished_at: new Date().toISOString() },
     ],
     recent_failed_runs: [],
     open_issues: [],
@@ -126,13 +126,26 @@ describe("<DashboardHome>", () => {
       data({
         recent_reviews: [
           { id: "r2", pull_request_id: "p2", repository: "acme/web", number: 9, title: "Add dark mode",
-            status: "cancelled", open_findings: 0, serious_findings: 0, finished_at: new Date().toISOString() },
+            status: "cancelled", read_nothing: false, open_findings: 0, serious_findings: 0, finished_at: new Date().toISOString() },
         ],
       }),
     );
     renderWithQuery(<DashboardHome />);
     expect(await screen.findByText(/acme\/web #9 ·\s*cancelled/)).toBeInTheDocument();
     expect(screen.queryByText(/in progress/)).not.toBeInTheDocument();
+  });
+
+  it("says a review that had nothing to read is not a review", async () => {
+    dashboardGet.mockResolvedValue(
+      data({
+        recent_reviews: [
+          { id: "r3", pull_request_id: "p3", repository: "acme/web", number: 12, title: "Bump a package",
+            status: "ready", read_nothing: true, open_findings: 0, serious_findings: 0, finished_at: new Date().toISOString() },
+        ],
+      }),
+    );
+    renderWithQuery(<DashboardHome />);
+    expect(await screen.findByText(/acme\/web #12 ·\s*not reviewed/)).toBeInTheDocument();
   });
 
   it("explains empty lists instead of leaving blanks", async () => {

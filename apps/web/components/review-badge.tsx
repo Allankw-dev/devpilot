@@ -14,10 +14,20 @@ export function ReviewBadge({ row }: { row: PullRequestRow }) {
     );
   if (r.status === "failed") return <span className="text-xs text-danger">Review failed</span>;
   if (r.status === "cancelled") return <span className="text-xs text-muted-foreground">Review cancelled</span>;
+  // Nothing was read, so nothing can be said about the risk.
+  if (r.risk === null)
+    return (
+      <span className="text-xs text-muted-foreground">
+        Not reviewed · no file it could read
+        {r.open_findings > 0 && ` · ${r.open_findings} ${r.open_findings === 1 ? "finding" : "findings"}`}
+        {r.automatic && " · automatic"}
+        {r.stale && " · changed since"}
+      </span>
+    );
   return (
     <span className="text-xs">
       <span className={cn("font-semibold", r.risk === "high" && "text-danger", r.risk === "low" && "text-success")}>
-        {r.risk ?? "?"} risk
+        {r.risk} risk
       </span>
       <span className="text-muted-foreground">
         {" "}

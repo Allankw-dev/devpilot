@@ -25,6 +25,13 @@ describe("<ReviewBadge>", () => {
     expect(badge({})).not.toContain("automatic");
   });
 
+  it("says not reviewed, and no risk, when the review had nothing to read", () => {
+    expect(badge({ risk: null, open_findings: 0 })).toBe("Not reviewed · no file it could read");
+    expect(badge({ risk: null, open_findings: 0, automatic: true, stale: true })).toBe(
+      "Not reviewed · no file it could read · automatic · changed since",
+    );
+  });
+
   it("says when a review failed or was cancelled, however it started", () => {
     expect(badge({ status: "failed", automatic: true })).toBe("Review failed");
     expect(badge({ status: "cancelled", automatic: true })).toBe("Review cancelled");

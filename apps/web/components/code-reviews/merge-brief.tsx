@@ -151,7 +151,11 @@ function notes(data: MergeBrief): string[] {
   if (pending) out.push(pending);
   else {
     const at = data.reviewed_commit ? ` of commit ${data.reviewed_commit.slice(0, 7)}` : "";
-    out.push(`AI review${at}: ${count(data.findings, "open finding")}, each checked against the changed lines.`);
+    out.push(
+      data.review_read_nothing
+        ? `The AI review${at} had no file it could read.`
+        : `AI review${at}: ${count(data.findings, "open finding")}, each checked against the changed lines.`,
+    );
   }
   if (data.review_stale) out.push("The pull request changed after that review, so newer changes may have no findings yet.");
   if (data.unplaced_findings > 0)

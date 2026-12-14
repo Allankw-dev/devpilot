@@ -164,10 +164,13 @@ export function ReviewPanel({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          Risk:{" "}
-          <span className={cn("font-semibold", data.risk && RISK_STYLE[data.risk])}>{data.risk ?? "unknown"}</span>
-        </span>
+        {data.risk ? (
+          <span>
+            Risk: <span className={cn("font-semibold", RISK_STYLE[data.risk])}>{data.risk}</span>
+          </span>
+        ) : (
+          <span className="font-semibold">Not reviewed</span>
+        )}
         <span className="text-muted-foreground">
           {open.length} open {open.length === 1 ? "finding" : "findings"}
         </span>
@@ -188,9 +191,11 @@ export function ReviewPanel({
 
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {open.length === 0 && dismissed.length === 0
-            ? "No problems found in the code that was reviewed."
-            : "No open findings."}
+          {open.length > 0 || dismissed.length > 0
+            ? "No open findings."
+            : data.files_reviewed === 0
+              ? "No file here could be reviewed, so this says nothing about whether the change is safe."
+              : "No problems found in the code that was reviewed."}
         </p>
       ) : (
         <ul className="space-y-3">

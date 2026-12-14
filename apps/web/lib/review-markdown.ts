@@ -21,7 +21,7 @@ export function reviewToMarkdown(row: PullRequestRow, review: Review): string {
   const lines: string[] = [
     `## Review of ${row.repository}#${row.number}: ${row.title}`,
     "",
-    `**Risk:** ${review.risk ?? "unknown"} · **Findings:** ${open.length}`,
+    `${review.risk ? `**Risk:** ${review.risk}` : "**Not reviewed**"} · **Findings:** ${open.length}`,
     "",
     review.summary ?? "",
   ];

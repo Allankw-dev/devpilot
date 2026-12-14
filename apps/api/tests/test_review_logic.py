@@ -224,7 +224,7 @@ def test_when_nothing_is_reviewable_the_model_is_not_called() -> None:
     provider = FakeProvider([])
     result = run(provider, selection(make_pr_file("package-lock.json", "@@ -1 +1 @@\n-a\n+b")))
     assert provider.requests == []  # no tokens spent
-    assert "nothing to review" in result.summary and result.risk == "low"
+    assert "nothing to review" in result.summary and result.risk is None  # unread is not "low"
 
 
 def test_findings_from_the_scanner_survive_even_when_nothing_else_is_reviewable() -> None:
@@ -232,6 +232,7 @@ def test_findings_from_the_scanner_survive_even_when_nothing_else_is_reviewable(
     provider = FakeProvider([])
     result = run(provider, sel)
     assert provider.requests == [] and [f.file for f in result.findings] == ["certs/server.pem"]
+    assert result.risk == "medium"  # a possible credential is never low risk
 
 
 def test_a_review_the_model_cannot_format_is_an_error_after_one_repair() -> None:

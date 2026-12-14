@@ -21,7 +21,7 @@ const file = (over: Partial<BriefFile> = {}): BriefFile => ({
 const quiet = (path: string, over: Partial<BriefFile> = {}) =>
   file({ path, look_first: false, findings: 0, serious: 0, worst: null, total: 0, ...over });
 const data = (over: Partial<MergeBrief> = {}): MergeBrief => ({
-  review_status: "ready", review_stale: false, reviewed_commit: "c1c2c3c4d5", index_status: "ready",
+  review_status: "ready", review_stale: false, review_read_nothing: false, reviewed_commit: "c1c2c3c4d5", index_status: "ready",
   indexed_commit: "4f2a91c0aa", complete: true, findings: 1, unplaced_findings: 0, files: [file()],
   can_comment: false, comment_url: null, commented_at: null, ...over,
 });
@@ -51,6 +51,12 @@ describe("<MergeBriefCard>", () => {
   it("never reads as a go-ahead when nothing stands out", async () => {
     const card = show(data({ findings: 0, files: [quiet("a.py")] }));
     expect(await card.findByText(/That isn’t a sign the change is safe/)).toBeInTheDocument();
+  });
+
+  it("doesn't claim checked findings when the review had nothing to read", async () => {
+    const card = show(data({ review_read_nothing: true, findings: 0, files: [quiet("package-lock.json")] }));
+    expect(await card.findByText(/AI review of commit c1c2c3c had no file it could read/)).toBeInTheDocument();
+    expect(card.queryByText(/each checked against/)).not.toBeInTheDocument();
   });
 
   it("separates files whose reach is unknown", async () => {

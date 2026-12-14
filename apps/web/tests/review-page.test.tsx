@@ -42,7 +42,7 @@ beforeEach(() => {
   getPull.mockReset();
   start.mockReset().mockResolvedValue({});
   getBrief.mockReset().mockResolvedValue({
-    review_status: "none", review_stale: false, reviewed_commit: null, index_status: "none", indexed_commit: null,
+    review_status: "none", review_stale: false, review_read_nothing: false, reviewed_commit: null, index_status: "none", indexed_commit: null,
     complete: true, findings: 0, unplaced_findings: 0, files: [],
   });
 });

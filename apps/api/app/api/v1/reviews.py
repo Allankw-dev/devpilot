@@ -73,7 +73,9 @@ from app.services.review.pipeline import (
     abort_review,
     is_current,
     latest_review,
+    read_nothing,
     request_review,
+    shown_risk,
 )
 from app.services.review.review import SEVERITY_RANK
 
@@ -128,7 +130,7 @@ def _review_out(db: Session, review: PullRequestReview, pr: PullRequest) -> Revi
         id=review.id,
         pull_request_id=pr.id,
         status=review.status,
-        risk=review.risk,
+        risk=shown_risk(review),
         summary=review.summary,
         notes=review.notes,
         head_sha=review.head_sha,
@@ -181,7 +183,7 @@ def _pull_request_rows(db: Session, rows: list[tuple[PullRequest, str]]) -> list
             brief = ReviewBriefOut(
                 id=found.id,
                 status=found.status,
-                risk=found.risk,
+                risk=shown_risk(found),
                 open_findings=total,
                 serious_findings=serious,
                 finished_at=found.finished_at,
@@ -397,6 +399,7 @@ def _work_out_brief(
     facts = BriefFacts(
         review_status=review.status if review else "none",
         review_stale=_stale(review, pr) if review else False,
+        review_read_nothing=read_nothing(review) if review else False,
         reviewed_commit=review.head_sha if review else None,
         indexed_commit=map_facts(index)[1],
         complete=complete,
@@ -420,6 +423,7 @@ def get_brief(
     return MergeBriefOut(
         review_status=facts.review_status,
         review_stale=facts.review_stale,
+        review_read_nothing=facts.review_read_nothing,
         reviewed_commit=facts.reviewed_commit,
         index_status=map_facts(index)[0],
         indexed_commit=facts.indexed_commit,

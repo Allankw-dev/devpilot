@@ -211,6 +211,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Fixed
 
+- **A change nobody read is no longer called "low risk"**: a pull request with only lockfiles, generated or binary
+  files has nothing the review can read. It now says "Not reviewed" everywhere instead of "low risk, no problems
+  found", including for reviews that are already stored. One that adds only
+  a file that usually holds credentials, such as a `.pem` key, is now rated "medium", as the guide always said.
 - **Automatic reviews and late events**: GitHub doesn't always deliver events in order. One that arrived late could
   review the same code again and spend another AI request. It now starts a review only for a pull request that has
   none yet, or for a commit that hasn't been reviewed.
