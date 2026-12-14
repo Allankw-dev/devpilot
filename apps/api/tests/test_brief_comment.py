@@ -40,7 +40,7 @@ def impact(path: str, total: int = 0, tests: int = 0, **kw: Any) -> FileImpact:
 
 def text(files: list[FileImpact], *found: tuple[str, str], **facts: Any) -> str:
     known: dict[str, Any] = {
-        "review_status": "ready", "review_stale": False, "reviewed_commit": "c" * 40,
+        "review_status": "ready", "review_stale": False, "review_read_nothing": False, "reviewed_commit": "c" * 40,
         "indexed_commit": "a" * 40, "complete": True,
     }  # fmt: skip
     brief = merge_brief(ImpactReport(files, 0, 0, 0), [BriefFinding(p, s) for p, s in found])
@@ -74,6 +74,12 @@ def test_it_says_what_is_missing() -> None:
     assert "No finished AI review" in body and "no finished index" in body
     assert "1 file isn't in the import map, so what depends on it is unknown" in body and "more files than could be read" in body
     assert "changed after that review" in text([impact("a.py")], review_stale=True)
+
+
+def test_a_review_that_read_nothing_is_not_called_the_source_of_the_findings() -> None:
+    body = text([impact("a.py")], review_read_nothing=True)
+    assert "Findings come from the AI review" not in body
+    assert "The AI review of commit ccccccc had no file it could read" in body
 
 
 @pytest.mark.parametrize(

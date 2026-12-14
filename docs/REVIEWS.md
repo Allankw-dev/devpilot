@@ -55,6 +55,8 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
   all. If a pull request adds or changes one, that is flagged too.
 - The scan covers every changed file, even ones the review budget leaves out.
 - A pull request with a possible credential is never rated "low risk".
+- A pull request with no file the review can read (only lockfiles, generated or binary files) gets no risk level.
+  It says **Not reviewed**, because nothing is known about whether it is safe.
 
 ## Limits
 

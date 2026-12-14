@@ -102,7 +102,7 @@ class Finding:
 @dataclass
 class ReviewResult:
     summary: str
-    risk: str
+    risk: str | None  # None when there was no file to read: unread is not low risk
     findings: list[Finding]
     notes: str
     model: str
@@ -297,7 +297,7 @@ def review_diff(
         return ReviewResult(
             summary="There was nothing to review: the changes are only generated, binary or "
             "excluded files.",
-            risk="low",
+            risk="medium" if findings else None,
             findings=sort_findings(findings),
             notes=notes,
             model="",

@@ -330,7 +330,9 @@ export function DashboardHome() {
                   <span className="font-medium">{r.title}</span>
                   <p className="text-xs text-muted-foreground">
                     {r.repository} #{r.number} ·{" "}
-                    {r.status === "ready" ? (
+                    {r.status === "ready" && r.read_nothing && r.open_findings === 0 ? (
+                      "not reviewed (no file it could read)"
+                    ) : r.status === "ready" ? (
                       <>
                         {r.open_findings} open {r.open_findings === 1 ? "finding" : "findings"}
                         {r.serious_findings > 0 && (

@@ -37,6 +37,7 @@ class BriefFacts:
 
     review_status: str  # "none" when never reviewed
     review_stale: bool
+    review_read_nothing: bool  # finished, but there was no file it could read
     reviewed_commit: str | None
     indexed_commit: str | None
     complete: bool  # False when the pull request has more files than were read
@@ -107,7 +108,10 @@ def render(brief: MergeBrief, facts: BriefFacts, *, product: str) -> str:
         notes.append("This pull request has more files than could be read; some are missing here.")
     if facts.review_status == "ready":
         at = f" of commit {facts.reviewed_commit[:7]}" if facts.reviewed_commit else ""
-        notes.append(f"Findings come from the AI review{at}.")
+        if facts.review_read_nothing:
+            notes.append(f"The AI review{at} had no file it could read.")
+        else:
+            notes.append(f"Findings come from the AI review{at}.")
         if facts.review_stale:
             notes.append("The pull request changed after that review.")
     else:

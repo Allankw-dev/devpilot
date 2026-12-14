@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## An honest label when nothing was reviewed (2026-12-14)
+
+The automatic review of a pull request that changed only a lockfile said "low risk" and "No problems found". It had read
+no file at all.
+
+- **One rule in the API:** a finished review that read no file has no risk level. It also applies to reviews stored
+  earlier, so there is no migration.
+- **Every place says so:** the list, the review, its Markdown copy, the merge brief, the comment posted on GitHub and the
+  dashboard.
+- **Found on the way:** a pull request that only added a file that usually holds credentials, such as a `.pem` key,
+  was rated "low" too, next to a high-severity finding. It is now "medium", as `docs/REVIEWS.md` says.
+
+Checks:
+
+- API on SQLite, full suite: 1940 passed, 86 skipped (they need PostgreSQL)
+- Web, full suite: 499 passed
+- ruff, mypy, ESLint and TypeScript clean; the web app builds.
+- The new tests failed before the change, for the reason they test.
+- Not checked: the new wording in a browser.
+
 ## Package updates and a tab icon (2026-12-14)
 
 Nine Dependabot updates for packages were open, and GitHub's checks don't run while the account is locked for billing, so they were

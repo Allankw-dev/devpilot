@@ -27,6 +27,7 @@ from app.schemas import (
     DashboardRunOut,
     DashboardStatsOut,
 )
+from app.services.review.pipeline import read_nothing
 
 router = APIRouter(tags=["dashboard"])
 
@@ -233,6 +234,7 @@ def dashboard(
             number=pr.number,
             title=pr.title,
             status=r.status,
+            read_nothing=read_nothing(r),
             open_findings=counts.get(r.id, (0, 0))[0],
             serious_findings=counts.get(r.id, (0, 0))[1],
             finished_at=_aware(r.finished_at),

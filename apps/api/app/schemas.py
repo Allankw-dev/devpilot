@@ -864,6 +864,7 @@ class MergeBriefOut(BaseModel):
 
     review_status: str  # none, queued, running, ready, failed or cancelled
     review_stale: bool  # the pull request changed after the review
+    review_read_nothing: bool  # the review finished, but there was no file it could read
     reviewed_commit: str | None
     index_status: str
     indexed_commit: str | None
@@ -1027,6 +1028,7 @@ class DashboardReviewOut(BaseModel):
     number: int
     title: str
     status: str  # queued | running | ready | failed | cancelled
+    read_nothing: bool  # ready, but there was no file it could read
     open_findings: int
     serious_findings: int  # critical or high
     finished_at: datetime | None

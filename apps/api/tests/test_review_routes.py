@@ -5,9 +5,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
+from app.db.models import PullRequestReview
 from app.jobs import tasks
 from app.jobs.celery_app import celery_app
 from app.jobs.context import JobResources, set_resources
@@ -15,7 +17,7 @@ from app.main import app
 from app.services.github.client import GitHubClient
 from app.services.llm.errors import LLMAuthError, LLMRateLimited
 from tests.conftest import Person, World
-from tests.github_helpers import FakeGitHub
+from tests.github_helpers import FakeGitHub, make_pr_file
 from tests.member_helpers import join
 from tests.review_helpers import ReviewEnv, finding, make_review_env, review_json
 from tests.test_audit_log import entries as audit_entries
@@ -95,6 +97,34 @@ def test_the_list_summarises_each_latest_review(env: ReviewEnv) -> None:
         "ready", "high", 3, 1,
     )  # fmt: skip
     assert brief["stale"] is False and brief["finished_at"] is not None
+
+
+def test_a_review_that_read_nothing_never_says_low_risk(env: ReviewEnv) -> None:
+    """A pull request with only a lockfile was once shown as "low risk, no problems found"."""
+    env.set_pr(1, files=[make_pr_file("package-lock.json", "@@ -1 +1 @@\n-a\n+b")])
+    assert start(env).status_code == 202
+    with env.factory() as db:  # as reviews from before this rule were stored
+        db.execute(update(PullRequestReview).values(risk="low"))
+        db.commit()
+
+    headers = env.world.owner.headers
+    row = next(r for r in listing(env) if r["number"] == 1)["review"]
+    assert (row["status"], row["risk"]) == ("ready", None)
+    review = env.client.get(pr_url(env), headers=headers).json()
+    assert (review["status"], review["risk"], review["files_reviewed"]) == ("ready", None, 0)
+    assert env.client.get(pr_url(env, suffix="brief"), headers=headers).json()["review_read_nothing"] is True
+    dashboard = env.client.get(f"{API}/orgs/{env.world.org_id}/dashboard", headers=headers).json()
+    assert [r["read_nothing"] for r in dashboard["recent_reviews"]] == [True]
+
+
+def test_a_real_review_is_not_marked_as_having_read_nothing(env: ReviewEnv) -> None:
+    env.script(review_json([], risk="low"))
+    assert start(env).status_code == 202
+    headers = env.world.owner.headers
+    assert next(r for r in listing(env) if r["number"] == 1)["review"]["risk"] == "low"
+    assert env.client.get(pr_url(env, suffix="brief"), headers=headers).json()["review_read_nothing"] is False
+    dashboard = env.client.get(f"{API}/orgs/{env.world.org_id}/dashboard", headers=headers).json()
+    assert [r["read_nothing"] for r in dashboard["recent_reviews"]] == [False]
 
 
 def test_listing_is_scoped_to_the_organization(env: ReviewEnv, person: PersonFactory) -> None:

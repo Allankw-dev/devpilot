@@ -344,7 +344,7 @@ export interface Finding {
 export interface ReviewBrief {
   id: string;
   status: JobStatus;
-  risk: "low" | "medium" | "high" | null;
+  risk: "low" | "medium" | "high" | null; // null on a finished review: no file it could read
   open_findings: number;
   serious_findings: number; // open critical or high
   finished_at: string | null;
@@ -474,6 +474,7 @@ export interface BriefFile {
 export interface MergeBrief {
   review_status: "none" | "queued" | "running" | "ready" | "failed" | "cancelled";
   review_stale: boolean;
+  review_read_nothing: boolean; // finished, but there was no file it could read
   reviewed_commit: string | null;
   index_status: string;
   indexed_commit: string | null;
@@ -644,6 +645,7 @@ export interface DashboardData {
     number: number;
     title: string;
     status: JobStatus;
+    read_nothing: boolean; // ready, but there was no file it could read
     open_findings: number;
     serious_findings: number;
     finished_at: string | null;
