@@ -7,6 +7,9 @@ ask questions about your code with checked citations, review pull requests and u
 See [`ROADMAP.md`](ROADMAP.md) for what is planned and [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
 for what works today. Project rules are in `CLAUDE.md`; versions are in `docs/VERSIONS.md`.
 
+**Were you given the address of a DevPilot server?** Start with [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
+The rest of this page is for running your own.
+
 ## Local setup
 
 Prerequisites: Docker, Python 3.12+, Node 22+. The full walkthrough (Supabase, GitHub App, AI key,

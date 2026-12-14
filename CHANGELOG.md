@@ -9,6 +9,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ### Added
 
+- **A getting-started page** (`docs/GETTING_STARTED.md`) for developers invited to a server: from signing in to a first
+  review, and where their code goes.
+
 - **A browser tab icon**: the same mark as in the app. Tabs and bookmarks showed a blank page symbol.
 
 - **Advice to add a second AI provider.** A free key can be used up after a few reviews. The AI keys section, the
