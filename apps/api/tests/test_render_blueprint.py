@@ -182,3 +182,143 @@ def test_the_guide_makes_each_workspace_bring_its_own_ai_key() -> None:
     assert in_blueprint & provider_keys == set()
     # Keys can be stored, and Gemini's models are offered (code search needs the embedding one).
     assert {"SECRETS_ENCRYPTION_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL"} <= set(required)
+
+
+# --- render.free.yaml: the free setup (docs/DEPLOY_RENDER_FREE.md) ---------------------------------
+
+FREE = yaml.safe_load((REPO / "render.free.yaml").read_text(encoding="utf-8"))
+FREE_ENV = FREE["projects"][0]["environments"][0]
+FREE_SERVICES = {s["name"]: s for s in FREE_ENV["services"]}
+FREE_GROUPS = {g["name"]: g for g in FREE_ENV["envVarGroups"]}
+
+
+def free_env_of(service: str) -> list[dict[str, Any]]:
+    return list(FREE_SERVICES[service]["envVars"])
+
+
+def test_the_free_blueprint_has_no_worker_and_no_render_database() -> None:
+    """Free plans have no worker, and a free Render database is deleted after 30 days."""
+    assert {(s["type"], s["name"]) for s in FREE_ENV["services"]} == {
+        ("web", "devpilot-web"),
+        ("web", "devpilot-api"),
+        ("keyvalue", "devpilot-redis"),
+    }
+    assert "databases" not in FREE_ENV
+
+
+def test_everything_in_the_free_blueprint_is_free_and_in_one_region() -> None:
+    assert {s["plan"] for s in FREE_ENV["services"]} == {"free"}
+    assert {s["region"] for s in FREE_ENV["services"]} == {"frankfurt"}
+
+
+def test_the_free_api_runs_jobs_itself_and_takes_the_database_from_the_dashboard() -> None:
+    config = {e["key"]: e["value"] for e in FREE_GROUPS["devpilot-config"]["envVars"]}
+    assert config["JOB_BACKEND"] == "inline"
+    by_key = {e["key"]: e for e in free_env_of("devpilot-api") if "key" in e}
+    assert by_key["DATABASE_URL"] == {"key": "DATABASE_URL", "sync": False}
+    assert by_key["REDIS_URL"]["fromService"] == {
+        "type": "keyvalue",
+        "name": "devpilot-redis",
+        "property": "connectionString",
+    }
+
+
+def test_both_blueprints_set_the_same_config_but_the_job_backend() -> None:
+    """The free setup must not quietly drift from the paid one (DATABASE_ROLE above all)."""
+    free = {e["key"]: e["value"] for e in FREE_GROUPS["devpilot-config"]["envVars"]}
+    paid = {e["key"]: e["value"] for e in GROUPS["devpilot-config"]["envVars"]}
+    assert free.keys() == paid.keys()
+    assert {k: v for k, v in free.items() if k != "JOB_BACKEND"} == {
+        k: v for k, v in paid.items() if k != "JOB_BACKEND"
+    }
+    assert free_env_of("devpilot-web") == env_of("devpilot-web")
+
+
+def test_every_free_api_setting_named_is_a_real_setting() -> None:
+    named = keys(free_env_of("devpilot-api")) + keys(FREE_GROUPS["devpilot-config"]["envVars"])
+    assert sorted(set(named) - SETTING_NAMES - PLATFORM) == []
+
+
+def test_no_secret_is_written_in_the_free_blueprint() -> None:
+    secret_settings = {
+        name.upper()
+        for name, field in Settings.model_fields.items()
+        if field.annotation in (SecretStr, SecretStr | None)
+    }
+    entries = [e for s in FREE_ENV["services"] for e in s.get("envVars", [])]
+    entries += [e for g in FREE_ENV["envVarGroups"] for e in g["envVars"]]
+    written = {e["key"] for e in entries if "key" in e and "value" in e}
+    assert "DATABASE_URL" not in written
+    assert written & secret_settings == set()
+    assert "devpilot-settings" not in FREE_GROUPS
+    groups = [e["fromGroup"] for e in free_env_of("devpilot-api") if "fromGroup" in e]
+    assert groups == ["devpilot-config", "devpilot-settings"]
+
+
+def test_production_settings_with_a_neon_database_pass_the_startup_check() -> None:
+    config = {e["key"]: e["value"] for e in FREE_GROUPS["devpilot-config"]["envVars"]}
+    settings = Settings(
+        _env_file=None,
+        environment=config["ENVIRONMENT"],
+        log_level=config["LOG_LEVEL"],
+        database_role=config["DATABASE_ROLE"],
+        job_backend=config["JOB_BACKEND"],
+        # the shape of Neon's direct connection string
+        database_url=(
+            "postgresql://neondb_owner:npg_Zq81kLm2vR7x@ep-quiet-sun-a1b2c3d4.eu-central-1"
+            ".aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+        ),
+        cors_origins=["https://devpilot-web.onrender.com"],
+        web_app_url="https://devpilot-web.onrender.com",
+        supabase_url="https://abcd.supabase.co",
+    )
+    assert settings.database_url.startswith("postgresql+psycopg://")
+    assert "sslmode=require" in settings.database_url
+    assert settings.unsafe_settings() == []
+
+
+def test_the_free_api_prepares_the_database_then_starts_like_the_dockerfile() -> None:
+    """Free services have no pre-deploy step, so the API's start command prepares the database
+    first, then runs exactly the Dockerfile's CMD."""
+    import json
+
+    from app import serve
+
+    api = FREE_SERVICES["devpilot-api"]
+    assert "preDeployCommand" not in api
+    assert api["dockerCommand"] == "python -m app.serve"
+    dockerfile = (REPO / "apps/api/Dockerfile").read_text(encoding="utf-8")
+    cmd = re.findall(r"^CMD (\[.*\])$", dockerfile, re.M)
+    assert len(cmd) == 1
+    assert json.loads(cmd[0]) == serve.UVICORN
+    assert api["healthCheckPath"] == SERVICES["devpilot-api"]["healthCheckPath"]
+
+
+def test_the_free_services_build_only_from_their_own_folder() -> None:
+    for name, folder in [("devpilot-web", "apps/web"), ("devpilot-api", "apps/api")]:
+        service = FREE_SERVICES[name]
+        assert service["dockerContext"] == f"./{folder}"
+        assert service["dockerfilePath"] == f"./{folder}/Dockerfile"
+        assert service["buildFilter"]["paths"] == [f"{folder}/**"]
+        assert service["branch"] == "main"
+
+
+def test_the_free_redis_is_private() -> None:
+    assert FREE_SERVICES["devpilot-redis"]["ipAllowList"] == []
+
+
+def test_serve_starts_the_api_only_after_the_database_is_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import serve
+
+    started: list[list[str]] = []
+    monkeypatch.setattr("app.serve.os.execvp", lambda _file, args: started.append(list(args)))
+
+    monkeypatch.setattr("app.db.prepare.main", lambda: 1)
+    assert serve.main() == 1
+    assert started == []  # a database that couldn't be prepared never gets an API in front of it
+
+    monkeypatch.setattr("app.db.prepare.main", lambda: 0)
+    serve.main()
+    assert started == [serve.UVICORN]

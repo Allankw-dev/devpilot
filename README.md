@@ -3,7 +3,7 @@
 Your AI engineering partner. Open-source AI developer productivity platform: index your repositories,
 ask questions about your code with checked citations, review pull requests and understand failed CI runs.
 
-**Status: early development.** GitHub access is read-only, except for a merge brief a person chooses to post. To run it on the internet, see [`docs/DEPLOY_SERVER.md`](docs/DEPLOY_SERVER.md) (one server, free on Oracle Cloud) or [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, paid); neither has been checked end to end on the real service yet.
+**Status: early development.** GitHub access is read-only, except for a merge brief a person chooses to post. To run it on the internet, see [`docs/DEPLOY_SERVER.md`](docs/DEPLOY_SERVER.md) (one server, free on Oracle Cloud), [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, paid) or [`docs/DEPLOY_RENDER_FREE.md`](docs/DEPLOY_RENDER_FREE.md) (Render and Neon, free, with limits); none has been checked end to end on the real service yet.
 See [`ROADMAP.md`](ROADMAP.md) for what is planned and [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
 for what works today. Project rules are in `CLAUDE.md`; versions are in `docs/VERSIONS.md`.
 
