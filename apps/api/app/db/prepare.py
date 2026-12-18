@@ -1,7 +1,8 @@
 """Get the database ready for a new release: `python -m app.db.prepare`.
 
-Render runs this before each deploy (`preDeployCommand` in render.yaml); it is safe to run any
-number of times. It does two things, in this order:
+Render runs this before each deploy (`preDeployCommand` in render.yaml), or `python -m app.serve`
+runs it each time the API starts (render.free.yaml); it is safe to run any number of times.
+It does two things, in this order:
 
 1. Creates the unprivileged role that DATABASE_ROLE names, if it is missing, and grants it the
    tables. The API switches to that role on every connection so PostgreSQL's row-level security

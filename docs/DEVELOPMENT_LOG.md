@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## A free way to put DevPilot online (2026-12-18)
+
+Oracle refused the cards available, so the Oracle server has to wait. `render.free.yaml` runs the web app and the API on
+Render's free plan and keeps the database at Neon, whose free plan doesn't delete it after 30 days the way Render's does.
+
+- **No worker**: Render has no free one. `JOB_BACKEND=inline` runs the jobs inside the API; a job running when the API
+  restarts or sleeps is lost and is started again from its page.
+- **No pre-deploy step** on free services: `python -m app.serve` prepares the database (role, migrations) and only then
+  replaces itself with uvicorn, started exactly as the Dockerfile's CMD (a test compares them). A `sh -c "..."` command
+  was avoided because Render's docs and forum disagree on how it splits a quoted command.
+- Tests keep the free Blueprint in step with the paid one: the same `devpilot-config` but the job backend, the same web
+  values, no secrets, every setting real.
+
+Checks:
+
+- API, full suite: 1962 passed, 86 skipped; the doc-reading tests again after the last edit, 830 passed, with one unrelated, timing-dependent failure (test drafts' rate limit) that passed 3 of 3 times alone. ruff and mypy clean.
+- 11 new tests. Breaking the free setup on purpose (a paid plan, the worker backend, a different start command,
+  starting without a prepared database) made 4 of them fail, one for each break.
+- `render.free.yaml` and `render.yaml` pass Render's published Blueprint schema.
+- The API image, started with `python -m app.serve` under the free plan's limits (512 MB, 0.1 CPU), against PostgreSQL 16
+  whose login user has Neon's kind of rights: first start 145 s, restart 79 s, at most 104 MB; row-level security
+  enforced; a failed preparation stops the start. The web image answered its sign-in page after 21 s with 49 MB.
+- Not checked: a real deploy on Render and Neon.
+
 ## Load and security checks (2026-12-14)
 
 DevPilot had never been load-tested or attacked. `infra/checks/checks.ps1` now does both against a throwaway copy with made-up

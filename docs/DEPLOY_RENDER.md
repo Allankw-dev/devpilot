@@ -5,6 +5,9 @@ using the Blueprint in `render.yaml`. It takes about an hour the first time. You
 Render, Supabase (already set up for sign-in, `docs/AUTH.md`) and GitHub (the GitHub App,
 `docs/GITHUB.md`). The server needs no AI key: each workspace adds its own.
 
+This setup uses paid plans. To try DevPilot online for free, with limits, see
+[`DEPLOY_RENDER_FREE.md`](DEPLOY_RENDER_FREE.md).
+
 What Render runs:
 
 | Name | What | Plan in `render.yaml` |

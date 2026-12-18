@@ -1,0 +1,106 @@
+# DevPilot on Render's free plan (docs/DEPLOY_RENDER_FREE.md walks through it step by step).
+#
+#   devpilot-web    the Next.js app people open                     (Docker, apps/web, free)
+#   devpilot-api    the FastAPI API; also runs the background jobs  (Docker, apps/api, free)
+#   devpilot-redis  rate limits                                     (Key Value, private, free)
+#   the database    PostgreSQL with pgvector at Neon, free          (not on Render)
+#
+# What the free plan changes, compared with render.yaml (the paid setup):
+# - No worker: free plans have none. JOB_BACKEND=inline runs indexing, reviews, CI analyses and
+#   GitHub syncs inside the API. A job that is running when the API restarts or goes to sleep is
+#   lost and has to be started again.
+# - No Render database: a free one is deleted after 30 days. DATABASE_URL is Neon's.
+# - No pre-deploy step: free services can't have one. The API prepares the database itself each
+#   time it starts (python -m app.db.prepare, safe to repeat); if that fails it doesn't start, and
+#   during a deploy the previous release keeps running.
+# - Services sleep after 15 minutes without visitors; the first visit after that takes about a
+#   minute.
+#
+# Secrets are NOT in this file: they live in the devpilot-settings environment group you create in
+# the dashboard first, the same group as docs/DEPLOY_RENDER.md. tests/test_render_blueprint.py
+# checks this file too.
+
+projects:
+  - name: devpilot
+    environments:
+      - name: production
+        services:
+          - type: web
+            name: devpilot-web
+            runtime: docker
+            region: frankfurt
+            plan: free
+            branch: main
+            autoDeployTrigger: commit
+            dockerContext: ./apps/web
+            dockerfilePath: ./apps/web/Dockerfile
+            buildFilter:
+              paths:
+                - apps/web/**
+            healthCheckPath: /login
+            envVars:
+              - key: PORT
+                value: "3000"
+              # NEXT_PUBLIC_* values are compiled into the browser code (public by design), so
+              # changing one needs a rebuild: "Manual Deploy" > "Clear build cache & deploy".
+              - key: NEXT_PUBLIC_API_URL # the API's https://….onrender.com address, no path
+                sync: false
+              - key: NEXT_PUBLIC_SUPABASE_URL
+                sync: false
+              - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+                sync: false
+
+          - type: web
+            name: devpilot-api
+            runtime: docker
+            region: frankfurt
+            plan: free
+            branch: main
+            autoDeployTrigger: commit
+            dockerContext: ./apps/api
+            dockerfilePath: ./apps/api/Dockerfile
+            buildFilter:
+              paths:
+                - apps/api/**
+            # Prepares the database (role, then migrations), then starts the API exactly as the
+            # Dockerfile's CMD does (apps/api/app/serve.py).
+            dockerCommand: python -m app.serve
+            # Checks PostgreSQL and Redis, so a release that can't reach them never goes live.
+            healthCheckPath: /api/v1/health/ready
+            envVars:
+              - key: PORT
+                value: "8000"
+              - key: DATABASE_URL # Neon's connection string, the direct one (not "pooled")
+                sync: false
+              - key: REDIS_URL
+                fromService:
+                  type: keyvalue
+                  name: devpilot-redis
+                  property: connectionString
+              - key: CORS_ORIGINS # the web app's https://….onrender.com address
+                sync: false
+              - key: WEB_APP_URL # the same address; invitation links point here
+                sync: false
+              - fromGroup: devpilot-config
+              - fromGroup: devpilot-settings
+
+          - type: keyvalue
+            name: devpilot-redis
+            region: frankfurt
+            plan: free
+            maxmemoryPolicy: noeviction
+            # Reachable only from these services, over Render's private network.
+            ipAllowList: []
+
+        envVarGroups:
+          # Settings that are the same for every free Render install and hold no secret.
+          - name: devpilot-config
+            envVars:
+              - key: ENVIRONMENT
+                value: production
+              - key: LOG_LEVEL
+                value: INFO
+              - key: DATABASE_ROLE
+                value: devpilot_app
+              - key: JOB_BACKEND
+                value: inline

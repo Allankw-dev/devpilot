@@ -7,6 +7,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **A free way to put DevPilot online** (`docs/DEPLOY_RENDER_FREE.md`): `render.free.yaml` runs the web app and the
+  API on Render's free plan, with the database at Neon's free plan. There is no free worker, so the API runs the
+  background jobs itself, and it prepares the database each time it starts (`python -m app.serve`), because free
+  services have no pre-deploy step. Meant for showing DevPilot to a few developers: services sleep when unused.
 - **Load and security checks** (`docs/CHECKS.md`): one script runs many signed-in people at once, looks for secrets and known
   vulnerabilities, tests workspace isolation on PostgreSQL and attacks the API with OWASP ZAP. It uses a throwaway copy
   with made-up data.

@@ -73,6 +73,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
   goes in `render.yaml` (never a secret) or the guide's `devpilot-settings` list, and a `NEXT_PUBLIC_`
   value needs an `ARG` in `apps/web/Dockerfile`; `tests/test_render_blueprint.py` checks the names.
   Database changes a deploy needs belong in migrations or `app/db/prepare.py`, which run before the API goes live.
+  `render.free.yaml` (`docs/DEPLOY_RENDER_FREE.md`) is the free variant: no worker (`JOB_BACKEND=inline`), Neon's
+  database, and `python -m app.serve` prepares the database at each start; the same test keeps it in step with `render.yaml`.
 - It also runs on one Linux server from `infra/server` (`docs/DEPLOY_SERVER.md`), where only Caddy publishes ports and no
   AI provider key is set. A setting people must fill in goes in `settings.example` and `REQUIRED` in `devpilot.sh`;
   a secret only the scripts use is blanked in `compose.yml`. `tests/test_server_hosting.py` checks both.
