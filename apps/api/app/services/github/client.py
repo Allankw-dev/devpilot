@@ -8,6 +8,7 @@
 
 import io
 import logging
+import random
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -65,12 +66,14 @@ class GitHubClient:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.time,
+        jitter: Callable[[], float] = random.random,
         max_attempts: int = 3,
     ) -> None:
         self._s = settings
         self._http = httpx.Client(transport=transport, timeout=15.0)
         self._sleep = sleep
         self._clock = clock
+        self._jitter = jitter
         self._max_attempts = max_attempts
         self._tokens: dict[int, tuple[str, float]] = {}
         self._lock = threading.Lock()
@@ -153,8 +156,14 @@ class GitHubClient:
                     return resp
                 last = GitHubError(f"GitHub returned {resp.status_code}", resp.status_code)
             if attempt < attempts - 1:
-                self._sleep(0.5 * (2**attempt))
+                self._pause(attempt)
         raise GitHubError(f"GitHub is unreachable or failing: {last}") from last
+
+    def _pause(self, attempt: int) -> None:
+        """Half a second, then a second..., each up to half as long again, so that requests which
+        failed together don't all come back together."""
+        base = 0.5 * (2**attempt)
+        self._sleep(base + base * 0.5 * self._jitter())
 
     @staticmethod
     def _check_rate_limit(resp: httpx.Response) -> None:
@@ -382,31 +391,41 @@ class GitHubClient:
         """
         base = self._s.github_api_url.rstrip("/")
         url = f"{base}/repos/{full_name}/tarball/{quote(ref, safe='')}"
-        for refreshed in (False, True):
+        resp = self._open_download(installation_id, url, "the repository archive")
+        try:
+            yield io.BufferedReader(_ByteStream(resp.iter_raw(), max_bytes), 64 * 1024)
+        finally:
+            resp.close()
+
+    def _open_download(self, installation_id: int, url: str, what: str) -> httpx.Response:
+        """An open 200 answer whose body has not been read yet; the caller closes it. A lost
+        connection or an error on GitHub's side is tried again, a refusal is not."""
+        attempt = 0
+        renewed = False
+        while True:
             headers = self._headers(self.installation_token(installation_id))
+            request = self._http.build_request("GET", url, headers=headers, timeout=60.0)
             try:
-                stream_ctx = self._http.stream(
-                    "GET", url, headers=headers, follow_redirects=True, timeout=60.0
-                )
-                resp = stream_ctx.__enter__()
+                resp = self._http.send(request, stream=True, follow_redirects=True)
+                if resp.status_code == 200:
+                    return resp
+                resp.read()  # also gives the connection back
             except httpx.TransportError as exc:
-                raise GitHubError(f"Could not download the repository: {exc}") from exc
-            try:
-                if resp.status_code == 401 and not refreshed:
-                    resp.read()
+                problem = GitHubError(f"Could not download {what}: {exc}")
+                problem.__cause__ = exc
+            else:
+                if resp.status_code == 401 and not renewed:  # revoked early: mint a new one once
+                    renewed = True
                     self.forget_installation(installation_id)
                     continue
-                if resp.status_code != 200:
-                    resp.read()
-                    self._check_rate_limit(resp)
-                    raise GitHubError(
-                        "GitHub did not provide the repository archive", resp.status_code
-                    )
-                yield io.BufferedReader(_ByteStream(resp.iter_raw(), max_bytes), 64 * 1024)
-                return
-            finally:
-                stream_ctx.__exit__(None, None, None)
-        raise GitHubError("GitHub rejected the installation token", 401)  # pragma: no cover
+                self._check_rate_limit(resp)
+                problem = GitHubError(f"GitHub did not provide {what}", resp.status_code)
+                if resp.status_code < 500:
+                    raise problem
+            attempt += 1
+            if attempt >= self._max_attempts:
+                raise problem
+            self._pause(attempt - 1)
 
     def installation_job_log(
         self, installation_id: int, full_name: str, job_id: int, *, max_bytes: int
@@ -421,48 +440,39 @@ class GitHubClient:
         base = self._s.github_api_url.rstrip("/")
         url = f"{base}/repos/{full_name}/actions/jobs/{int(job_id)}/logs"
         hard_cap = max(max_bytes * 20, 20_000_000)
-        for refreshed in (False, True):
-            headers = self._headers(self.installation_token(installation_id))
+        for last in (False, True):  # opening it has tries of its own
+            resp = self._open_download(installation_id, url, "the job log")
             try:
-                stream_ctx = self._http.stream(
-                    "GET", url, headers=headers, follow_redirects=True, timeout=60.0
-                )
-                resp = stream_ctx.__enter__()
-            except httpx.TransportError as exc:
-                raise GitHubError(f"Could not download the job log: {exc}") from exc
-            try:
-                if resp.status_code == 401 and not refreshed:
-                    resp.read()
-                    self.forget_installation(installation_id)
-                    continue
-                if resp.status_code != 200:
-                    resp.read()
-                    self._check_rate_limit(resp)
-                    raise GitHubError("GitHub did not provide the job log", resp.status_code)
-                tail = b""
-                seen = 0
-                cut = False
-                try:
-                    for chunk in resp.iter_raw():
-                        seen += len(chunk)
-                        tail += chunk
-                        if len(tail) > max_bytes * 2:
-                            tail = tail[-max_bytes:]
-                            cut = True
-                        if seen > hard_cap:
-                            raise GitHubError("The job log is larger than the allowed size", 413)
-                except httpx.TransportError as exc:
+                return _end_of(resp, max_bytes, hard_cap)
+            except httpx.TransportError as exc:  # it stopped halfway: read it once more
+                if last:
                     raise GitHubError(f"The log download was interrupted: {exc}") from exc
-                if len(tail) > max_bytes:
-                    tail = tail[-max_bytes:]
-                    cut = True
-                text = tail.decode("utf-8", errors="replace")
-                if cut:
-                    text = text.split("\n", 1)[1] if "\n" in text else text  # drop a torn line
-                return text, cut
             finally:
-                stream_ctx.__exit__(None, None, None)
-        raise GitHubError("GitHub rejected the installation token", 401)  # pragma: no cover
+                resp.close()
+            self._pause(0)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _end_of(resp: httpx.Response, max_bytes: int, hard_cap: int) -> tuple[str, bool]:
+    """The last `max_bytes` of a body as text, and whether anything before them was cut off."""
+    tail = b""
+    seen = 0
+    cut = False
+    for chunk in resp.iter_raw():
+        seen += len(chunk)
+        tail += chunk
+        if len(tail) > max_bytes * 2:
+            tail = tail[-max_bytes:]
+            cut = True
+        if seen > hard_cap:
+            raise GitHubError("The job log is larger than the allowed size", 413)
+    if len(tail) > max_bytes:
+        tail = tail[-max_bytes:]
+        cut = True
+    text = tail.decode("utf-8", errors="replace")
+    if cut:
+        text = text.split("\n", 1)[1] if "\n" in text else text  # drop a torn line
+    return text, cut
 
 
 class _ByteStream(io.RawIOBase):

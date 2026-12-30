@@ -9,6 +9,7 @@ from celery import Task
 
 from app.jobs.celery_app import celery_app
 from app.jobs.context import resources
+from app.jobs.retry import retry_delay
 from app.services.ci.pipeline import TransientCiError, run_analysis
 from app.services.github.sync import run_sync
 from app.services.indexing.pipeline import STALE_RUNNING, TransientIndexError, run_index
@@ -22,11 +23,6 @@ REVIEW_MAX_RETRIES = 4
 REVIEW_HARD_TIME_LIMIT = 15 * 60  # one fetch and one model call: this is generous
 CI_MAX_RETRIES = 4
 CI_HARD_TIME_LIMIT = 15 * 60  # a few log downloads and one model call
-
-
-def retry_delay(retries: int) -> int:
-    """1 min, 2, 4, 8, 10, 10... seconds to wait before the next automatic attempt."""
-    return min(60 * (1 << retries), 600)
 
 
 @celery_app.task(name="devpilot.sync_installation")

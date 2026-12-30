@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.jobs import tasks
 from app.jobs.celery_app import celery_app
 from app.jobs.context import JobResources, set_resources
+from app.jobs.retry import retry_delay
 from app.main import app
 from app.services.github.client import GitHubClient
 from app.services.llm.errors import LLMRateLimited
@@ -336,7 +337,7 @@ def test_the_ci_task_asks_for_a_delayed_retry_on_a_rate_limit(
     finally:
         celery_app.conf.task_always_eager = False
         set_resources(None)
-    assert asked == [tasks.retry_delay(0)]
+    assert asked == [retry_delay(0)]
     assert env.analysis().status == "queued"  # waiting for the retry, not failed
 
 

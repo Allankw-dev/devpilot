@@ -59,8 +59,17 @@ def test_rate_limit_waits_as_long_as_the_provider_asks() -> None:
     assert h.sleeps == [7.0]
 
 
-def test_rate_limit_wait_is_capped() -> None:
-    h = Harness(FakeProvider([LLMRateLimited("slow down", retry_after=9999), reply()]))
+def test_a_longer_wait_than_a_call_can_take_is_left_to_the_caller() -> None:
+    """Asking again too early is refused again, and on a free key each try uses up the daily limit."""
+    h = Harness(FakeProvider([LLMRateLimited("slow down", retry_after=45), reply("never reached")]))
+    with pytest.raises(LLMRateLimited) as info:
+        h.service.generate(user_request(), CTX)
+    assert info.value.retry_after == 45  # a job waits that long; a page tells the person
+    assert h.sleeps == [] and len(h.provider.requests) == 1
+
+
+def test_the_longest_wait_inside_a_call_is_still_waited_for() -> None:
+    h = Harness(FakeProvider([LLMRateLimited("slow down", retry_after=20), reply()]))
     h.service.generate(user_request(), CTX)
     assert h.sleeps == [20.0]
 

@@ -7,6 +7,10 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **Short problems no longer fail a job.** Without a worker (`JOB_BACKEND=inline`, the free hosting setup) a rate limit or an outage
+  failed a review, CI analysis or index at once; the API now tries again after 1, 2 and 4 minutes, as a worker already did.
+  Downloads from GitHub (repository snapshots, CI logs) are tried three times instead of once. When an AI provider asks for a
+  wait of more than 20 seconds, DevPilot no longer asks again too early, which could use up a free key's daily limit.
 - **Every list comes in pages.** Repositories, members, invitations, teams and team members were returned whole; the API now
   gives at most 100 at a time (`limit`, `offset`), in a fixed order. The web app fetches further pages itself, so its search,
   filters and menus still cover everything. A test fails if a new list has no limit.

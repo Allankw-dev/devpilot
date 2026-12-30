@@ -84,6 +84,13 @@ class ToolRunResult:
     usage: Usage  # summed over all steps
 
 
+def _asks_for_longer(exc: LLMError) -> bool:
+    """The provider named a wait that is too long to sit through here. Asking sooner would be
+    refused again, and each refused request can still count towards a free key's daily limit."""
+    wait = exc.retry_after if isinstance(exc, LLMRateLimited) else None
+    return wait is not None and wait > MAX_BACKOFF_SECONDS
+
+
 class _Tally:
     """Counts what one logical operation cost, across retries and follow-up calls."""
 
@@ -288,7 +295,7 @@ class LLMService:
             except LLMBusy:  # it already waited for a slot; the caller decides what's next
                 raise
             except RETRYABLE as exc:
-                if attempt == self._max_attempts - 1:
+                if attempt == self._max_attempts - 1 or _asks_for_longer(exc):
                     raise
                 delay = self._backoff(attempt, exc)
                 logger.warning(
@@ -313,7 +320,7 @@ class LLMService:
 
     def _backoff(self, attempt: int, exc: LLMError) -> float:
         if isinstance(exc, LLMRateLimited) and exc.retry_after is not None:
-            return min(MAX_BACKOFF_SECONDS, max(0.0, exc.retry_after))
+            return max(0.0, exc.retry_after)  # never more than the maximum: _asks_for_longer
         base = min(MAX_BACKOFF_SECONDS, float(2**attempt))
         return base + base * 0.25 * self._jitter()
 

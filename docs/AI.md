@@ -154,7 +154,7 @@ Each embedding batch is recorded in `llm_usage` (feature `indexing`, `code_searc
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | empty | OpenRouter, as the main provider or a fallback |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter's OpenAI-compatible endpoint |
 | `LLM_TIMEOUT_SECONDS` | 60 | per provider call |
-| `LLM_MAX_ATTEMPTS` | 3 | calls per operation, retries included |
+| `LLM_MAX_ATTEMPTS` | 3 | calls per operation, retries included. A provider that asks for more than 20 seconds isn't asked again within the operation: a job waits longer, a page says when to try again |
 | `LLM_MAX_OUTPUT_TOKENS` | 4096 | default cap when a caller doesn't set one |
 | `AI_ORG_DAILY_TOKEN_LIMIT` | 0 | tokens per workspace per UTC day; 0 is no budget |
 | `AI_MAX_CONCURRENT_CALLS` | 0 | provider calls at once across all processes; 0 is no cap |

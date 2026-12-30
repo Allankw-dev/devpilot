@@ -28,6 +28,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - Every feature ships with tests. Run ruff, mypy, pytest and web lint/typecheck/build before finishing.
 - Work in small phases. Don't build features outside the current phase.
 - Pin dependencies and record them in `docs/VERSIONS.md`.
+- Retries live in one place per kind of call: `LLMService` for AI, `GitHubClient` for GitHub, the job queue (`app/jobs`) for whole jobs.
+  Don't add another layer. Never repeat a write that may have worked (a new comment), a refusal, or a rate limit before its time.
 - Jobs must be safe to run twice (Celery re-delivers after a crash). Claim work atomically, save
   progress in small commits, and never assume a job runs only once.
 - Answers about code must come from numbered sources and be citation-checked server-side; render model text
