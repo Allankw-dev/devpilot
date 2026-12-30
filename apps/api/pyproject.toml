@@ -25,7 +25,7 @@ dependencies = [
 dev = [
   "celery-types>=0.26,<1.0",
   "httpx2>=2.16,<3.0",  # what starlette.testclient uses
-  "pytest>=8.0,<10.0",
+  "pytest>=9.0.3,<10.0",  # 8.x has PYSEC-2026-1845
   "ruff>=0.6,<1.0",
   "mypy>=1.11,<2.0",
 ]

@@ -1,6 +1,6 @@
 # Versions
 
-Resolved and verified on 2026-11-08. Exact API pins live in `apps/api/requirements.lock`,
+Last updated on 2026-12-30. Exact API pins live in `apps/api/requirements.lock`,
 web pins in `apps/web/package-lock.json`. Bump deliberately, then re-run CI.
 
 ## Runtime
@@ -47,28 +47,29 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 ## API (apps/api)
 | Package | Version |
 |---|---|
-| fastapi | 0.165.2 |
+| fastapi | 0.168.0 |
 | uvicorn | 0.56.0 |
 | pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
-| SQLAlchemy | 2.0.57 |
+| SQLAlchemy | 2.0.58 |
 | alembic | 1.20.1 |
 | psycopg | 3.3.10 |
 | redis (client) | 6.4.0 |
 | pgvector (client) | 0.5.1 |
 | PyJWT / cryptography (tokens; workspace AI keys) | 2.15.1 / 50.0.2 |
 | httpx (GitHub client) | 0.29.0 |
-| google-genai (Gemini) | 3.9.0 |
-| anthropic (optional provider) | 2.19.0 |
+| google-genai (Gemini) | 3.12.0 |
+| anthropic (optional provider) | 2.23.0 |
 | httpx2 (dev: starlette TestClient) | 2.18.1 |
 | celery[redis] | 5.7.0 |
 | celery-types (dev, type stubs) | 0.26.0 |
-| ruff / mypy / pytest | 0.17.6 / 1.20.2 / 8.4.2 |
+| ruff / mypy / pytest | 0.17.8 / 1.20.2 / 9.2.0 |
 
 Updated in December 2026 within the same major versions: uvicorn, pydantic, pydantic-settings,
 psycopg, ruff, certifi, idna, charset-normalizer, PyYAML, google-auth. Not moved, on purpose:
-SQLAlchemy 2.1, redis 8, cryptography 51, mypy 2, pytest 9 and python-dateutil 4 are new major versions
+SQLAlchemy 2.1, redis 8, cryptography 51, mypy 2 and python-dateutil 4 are new major versions
 (capped in `pyproject.toml`). fastapi, httpx, httpx2, google-genai and anthropic change often between minor versions,
-so they were moved together in their own update on 2026-12-14, with the full test suite.
+so they were moved together in their own update on 2026-12-14, with the full test suite, and again on 2026-12-30.
+pytest moved to 9 on 2026-12-30: 8.4.2 has a known vulnerability (PYSEC-2026-1845), fixed in 9.0.3.
 
 **Dependabot's Python pull requests change only `uv.lock`, which nothing installs from.** Merging one updates nothing:
 take its version number and regenerate the two `requirements` files as above, with `-P name==version` on the first command.
@@ -76,15 +77,15 @@ take its version number and regenerate the two `requirements` files as above, wi
 ## Web (apps/web)
 | Package | Version |
 |---|---|
-| next | 16.5.1 |
+| next | 16.5.3 |
 | react / react-dom | 19.x |
 | tailwindcss / @tailwindcss/postcss | 4.3.x |
 | tailwind-merge | 3.x |
-| typescript | 6.0.x (kept below 6.1: eslint-config-next 16.5.1 supports `>=4.8.4 <6.1.0`; 7.0.2 broke `npm ci` in Docker and `npm run lint`, so it was rolled back in December 2026 and Dependabot skips it) |
+| typescript | 6.0.x (kept below 6.1: eslint-config-next 16.5.3 supports `>=4.8.4 <6.1.0`; 7.0.2 broke `npm ci` in Docker and `npm run lint`, so it was rolled back in December 2026 and Dependabot skips it) |
 | @tanstack/react-query | 5.x |
 | zustand | 5.x |
-| @supabase/supabase-js / @supabase/ssr | 2.120.0 / 0.12.7 |
-| eslint / eslint-config-next | 9.x / 16.5.1 (not 10: the import, jsx-a11y and react plugins that eslint-config-next 16.5.1 brings support up to 9; Dependabot skips it) |
+| @supabase/supabase-js / @supabase/ssr | 2.121.0 / 0.12.7 |
+| eslint / eslint-config-next | 9.x / 16.5.3 (not 10: the import, jsx-a11y and react plugins that eslint-config-next 16.5.3 brings support up to 9; Dependabot skips it) |
 | lucide-react (icons) | 1.x |
 | @testing-library/jest-dom (dev) | 8.x |
 
