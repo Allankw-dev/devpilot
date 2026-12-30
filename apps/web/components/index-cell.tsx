@@ -31,6 +31,7 @@ export function IndexCell({
   const active = index.status === "queued" || index.status === "running";
   const waitingTooLong =
     index.status === "queued" &&
+    !index.error && // with a reason, it is waiting for its next automatic try
     index.queued_at !== null &&
     now - new Date(index.queued_at).getTime() > WAITING_FOR_WORKER_MS;
 
@@ -95,7 +96,8 @@ export function IndexCell({
       )}
       {waitingTooLong && (
         <p className="text-xs text-muted-foreground">
-          Still waiting to start. Is the worker running? See docs/INDEXING.md.
+          Still waiting to start. If it stays like this, cancel it and start it again. On your own server, check that the
+          worker is running.
         </p>
       )}
       {index.status === "ready" && index.skipped_chunks > 0 && (

@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The first visit to a server someone else runs (2026-12-30)
+
+`GETTING_STARTED.md` was written before the free online setup, and some texts in the app spoke to the person who runs the server.
+
+- **The guide** now covers a server that sleeps: a slow first load, keeping the page open while a job runs, automatic retries, a job that was
+  lost, and what a crash report holds. The home page, the welcome page and "Connect GitHub" link to it. A test fails when the guide quotes a text the app no longer has.
+- **A long first wait is explained.** After five seconds, "Loading your workspace…" and "Accepting the invitation…" add that the server may still be starting.
+- **"Failed to fetch" became words people understand**: no answer from the server, wait a minute, reload. It stays apart from the API's own errors,
+  so an invitation can still be tried again, and it is not reported as a crash.
+- **A queued index** no longer asks a guest whether the worker is running; it says to cancel and start again, and says nothing while an automatic retry is waiting.
+- On a phone, the home page's top bar no longer breaks "Sign in" over two lines.
+
+Checks:
+
+- Web: lint, types, 557 tests (19 new) and the production build pass.
+- A real browser against the production build, with a stand-in server that took 9 seconds to answer, then one that didn't answer: the home
+  page, the wait, the welcome page and the connect page, on a desktop and at 360 px, light and dark.
+- API, unchanged: 2038 tests pass, 86 skipped; ruff and mypy clean. PostgreSQL: the files with tests that need it, 628 passed; migrations apply, no drift.
+- Not checked: the real online server, which doesn't exist until January 2027, and a real person following the guide.
+
 ## Short problems are tried again (2026-12-30)
 
 Most of this existed: AI calls and ordinary GitHub calls were already repeated with growing waits, and a worker already repeated whole jobs.

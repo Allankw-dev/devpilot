@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { SlowStartNote } from "@/components/slow-start-note";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, authedApi, invitationsApi } from "@/lib/api";
 import { clearInviteToken, loadInviteToken, saveInviteToken, tokenFromHash } from "@/lib/invite-token";
@@ -77,7 +78,12 @@ export function InviteAccept() {
   return (
     <main className="mx-auto max-w-md px-6 py-16">
       <h1 className="font-display text-4xl font-normal tracking-tight">Join a workspace</h1>
-      {state.kind === "working" && <p className="mt-4 text-muted-foreground">Accepting the invitation…</p>}
+      {state.kind === "working" && (
+        <div role="status" className="mt-4 text-muted-foreground">
+          Accepting the invitation…
+          <SlowStartNote />
+        </div>
+      )}
       {state.kind === "no-link" && (
         <p role="alert" className="mt-4 text-danger">
           This page needs the full invitation link. Open the link from your invitation again, or ask for a new one.

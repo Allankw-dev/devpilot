@@ -3,7 +3,7 @@
  * (docs/ERROR_TRACKING.md). Sentry's code is downloaded only when something has actually crashed,
  * and `sentry-client.ts` decides what is sent.
  */
-import { ApiError } from "@/lib/api";
+import { ApiError, NoAnswerError } from "@/lib/api";
 
 /** One broken page can fail on every render; a few reports say as much as hundreds. */
 const MAX_REPORTS = 5;
@@ -41,7 +41,8 @@ export function watchForCrashes(): () => void {
 
 /** Not a browser extension, a request that was cancelled or lost its connection, or an answer the API gave. */
 function isOurCrash(error: unknown): boolean {
-  if (!(error instanceof Error) || error instanceof ApiError || error.name === "AbortError") return false;
+  if (!(error instanceof Error) || error instanceof ApiError || error instanceof NoAnswerError) return false;
+  if (error.name === "AbortError") return false;
   if (/failed to fetch|networkerror when|load failed/i.test(error.message)) return false;
   return error.stack?.includes(`${window.location.origin}/_next/`) ?? false;
 }

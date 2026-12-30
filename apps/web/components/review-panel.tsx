@@ -138,7 +138,7 @@ export function ReviewPanel({
   if (data.status === "queued" || data.status === "running") {
     return (
       <p className="px-4 py-3 text-sm text-muted-foreground">
-        {data.status === "queued" ? "Queued… waiting for the worker." : "Reviewing the changes…"}
+        {data.status === "queued" ? "Queued… waiting to start." : "Reviewing the changes…"}
         {data.error && <span className="block text-xs">{data.error}</span>}
       </p>
     );
