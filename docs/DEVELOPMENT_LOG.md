@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## SQLAlchemy 2.1 (2026-12-30)
+
+SQLAlchemy 2.0.58 to 2.1.10, IBM Plex Mono 5.3.2 to 6.0.1 and anthropic 2.23.0 to 2.25.0.
+
+- None of the features 2.1 changes in behavior that we looked for (enums, computed columns, composites, loader options, `filter_by`)
+  are used here. `greenlet` is no longer installed: only the asyncio part of SQLAlchemy needs it, which we don't use.
+- mypy found 25 errors, all from columns whose type 2.1 can't work out (`case` sums, subquery columns, the pgvector distance). They now
+  state their type. The queries are the same.
+- The font drops the old WOFF files, which only browsers without WOFF2 needed. Every special character the web app's code uses is still in it.
+
+Checks:
+
+- API: 1962 passed, 86 skipped, the same as on SQLAlchemy 2.0, without SQLAlchemy deprecation warnings. ruff and mypy clean.
+- PostgreSQL: every file with tests that need it, 591 passed; migrations apply, no drift.
+- Load, throwaway copy: alternating with the current version on the same computer. 30 people: 95% of answers within 0.21 to 0.22 s, against 0.31 and 0.60 s. 100 people on one process: 3.5 s, against 4.6 s; both miss the check's 1 s limit, as documented in `docs/CHECKS.md`. No failed requests and no data from another workspace in any run.
+- Web: lint, types, 499 tests and the production build pass. Both Docker images build and start.
+- `pip-audit` and `npm audit`: no known vulnerabilities.
+- Not checked: a real Anthropic answer with the new library, and Neon's or Render's own database.
+
 ## Dependency updates (2026-12-30)
 
 The API installs from `requirements.lock`, but Dependabot's Python pull requests change only `uv.lock`. Merging its FastAPI

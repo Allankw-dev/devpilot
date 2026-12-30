@@ -50,7 +50,7 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | fastapi | 0.168.0 |
 | uvicorn | 0.56.0 |
 | pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
-| SQLAlchemy | 2.0.58 |
+| SQLAlchemy | 2.1.10 |
 | alembic | 1.20.1 |
 | psycopg | 3.3.10 |
 | redis (client) | 6.4.0 |
@@ -58,7 +58,7 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | PyJWT / cryptography (tokens; workspace AI keys) | 2.15.1 / 50.0.2 |
 | httpx (GitHub client) | 0.29.0 |
 | google-genai (Gemini) | 3.12.0 |
-| anthropic (optional provider) | 2.23.0 |
+| anthropic (optional provider) | 2.25.0 |
 | httpx2 (dev: starlette TestClient) | 2.18.1 |
 | celery[redis] | 5.7.0 |
 | celery-types (dev, type stubs) | 0.26.0 |
@@ -66,9 +66,11 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 
 Updated in December 2026 within the same major versions: uvicorn, pydantic, pydantic-settings,
 psycopg, ruff, certifi, idna, charset-normalizer, PyYAML, google-auth. Not moved, on purpose:
-SQLAlchemy 2.1, redis 8, cryptography 51, mypy 2 and python-dateutil 4 are new major versions
+redis 8, cryptography 51, mypy 2 and python-dateutil 4 are new major versions
 (capped in `pyproject.toml`). fastapi, httpx, httpx2, google-genai and anthropic change often between minor versions,
 so they were moved together in their own update on 2026-12-14, with the full test suite, and again on 2026-12-30.
+SQLAlchemy moved to 2.1 on 2026-12-30 (capped below 2.2). Its types can't see through `case`, subquery columns
+or pgvector distances, so a query that selects one says its type (`total: ColumnElement[int] = ...`).
 pytest moved to 9 on 2026-12-30: 8.4.2 has a known vulnerability (PYSEC-2026-1845), fixed in 9.0.3.
 
 **Dependabot's Python pull requests change only `uv.lock`, which nothing installs from.** Merging one updates nothing:

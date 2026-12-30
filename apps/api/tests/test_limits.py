@@ -31,7 +31,8 @@ def rows(engine: Engine, key: str | None = None) -> list[tuple[str, int, int]]:
         query = select(RateCounter.key, RateCounter.window, RateCounter.count)
         if key:
             query = query.where(RateCounter.key == key)
-        return [tuple(r) for r in s.execute(query.order_by(RateCounter.window))]
+        found = s.execute(query.order_by(RateCounter.window))
+        return [(name, window, count) for name, window, count in found]
 
 
 def test_slots_run_out_and_a_refusal_is_not_counted(engine: Engine) -> None:

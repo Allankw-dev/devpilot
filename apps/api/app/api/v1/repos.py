@@ -3,7 +3,7 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case, func, select
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AnyMember, DbSession, MemberCtx, get_github_client
@@ -92,9 +92,10 @@ def _latest_ci(db: Session, ids: list[uuid.UUID]) -> dict[Any, str]:
         .where(WorkflowRun.repo_id.in_(ids))
         .subquery()
     )
-    rows = db.execute(
-        select(ranked.c.repo_id, ranked.c.status, ranked.c.conclusion).where(ranked.c.rn == 1)
-    ).all()
+    repo: ColumnElement[uuid.UUID] = ranked.c.repo_id
+    status: ColumnElement[str] = ranked.c.status
+    conclusion: ColumnElement[str | None] = ranked.c.conclusion
+    rows = db.execute(select(repo, status, conclusion).where(ranked.c.rn == 1)).all()
     return {repo_id: _ci_state(st, concl) for repo_id, st, concl in rows}
 
 

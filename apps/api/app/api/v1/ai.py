@@ -42,10 +42,11 @@ def ai_status(ctx: AnyMember, db: DbSession, settings: Config) -> AiStatusOut:
     setup = ai_setup(db, settings, ctx.org.id)
 
     since = datetime.now(UTC) - timedelta(days=USAGE_WINDOW_DAYS)
+    failed: ColumnElement[int] = func.sum(case((LlmUsage.status == "error", 1), else_=0))
     requests, errors, tokens_in, tokens_out = db.execute(
         select(
             func.count(),
-            func.coalesce(func.sum(case((LlmUsage.status == "error", 1), else_=0)), 0),
+            func.coalesce(failed, 0),
             func.coalesce(func.sum(LlmUsage.input_tokens), 0),
             func.coalesce(func.sum(LlmUsage.output_tokens), 0),
         ).where(LlmUsage.org_id == ctx.org.id, LlmUsage.created_at >= since)

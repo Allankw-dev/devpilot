@@ -216,7 +216,9 @@ def dashboard(
     ).all()
     counts: dict[uuid.UUID, tuple[int, int]] = {}
     if review_rows:
-        serious = func.sum(case((ReviewFinding.severity.in_(SERIOUS), 1), else_=0))
+        serious: ColumnElement[int] = func.sum(
+            case((ReviewFinding.severity.in_(SERIOUS), 1), else_=0)
+        )
         for review_id, total, serious_n in db.execute(
             select(ReviewFinding.review_id, func.count(), func.coalesce(serious, 0))
             .where(
