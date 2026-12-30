@@ -38,7 +38,9 @@ running or cannot reach Redis.
 
 **No worker?** Set `JOB_BACKEND=inline` in `.env`. Jobs then run inside the API process right after
 the response. That is fine for trying things out, but a job is lost if the API restarts and a
-long index occupies a server thread. Use the worker for anything real.
+long index occupies a server thread. Use the worker for anything real. After a short problem (a rate
+limit, an outage) the API tries a job again by itself, after 1, 2 and 4 minutes. If it restarts in
+between, the job keeps saying "Queued": cancel it, or start it again after half an hour.
 
 ## What happens during an index run
 

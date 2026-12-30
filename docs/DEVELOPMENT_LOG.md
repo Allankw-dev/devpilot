@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Short problems are tried again (2026-12-30)
+
+Most of this existed: AI calls and ordinary GitHub calls were already repeated with growing waits, and a worker already repeated whole jobs.
+Three gaps were left.
+
+- **Without a worker** (`JOB_BACKEND=inline`, the free hosting setup) the first try was also the last: a rate limit or an outage failed a
+  review for good. The API now tries again after 1, 2 and 4 minutes. The wait holds no thread and no request, and doesn't delay a
+  server that stops. A cancelled job stays cancelled.
+- **Downloads from GitHub** (repository snapshots, CI logs) were tried once. A lost connection or an error on GitHub's side is now tried up to
+  three times, and a log that stops halfway is read once more. A refusal or a rate limit is not repeated.
+- **A provider that asks for a longer wait than 20 seconds** was asked again after 20 anyway, was refused again, and on a free key each
+  try can count towards the daily limit. The call now ends at once with the time the provider named; a job then waits at least a minute.
+
+GitHub waits also got a random part, so that requests which failed together don't come back together. Posting a merge brief's comment is still
+tried once only: a repeat could post it twice.
+
+Checks:
+
+- API: 2038 tests pass, 86 skipped. ruff and mypy clean. 17 tests are new. Breaking each safeguard on purpose (seven ways) made a test fail each time.
+- PostgreSQL: the files with tests that need it, 628 passed; migrations apply, no drift.
+- Web: unchanged; lint, types, 538 tests and the production build pass.
+- A real server with a job waiting for its next try stopped 0.15 s after being asked to.
+- Not checked: a real rate limit from Gemini or a real GitHub outage.
+
 ## Every list in pages (2026-12-30)
 
 - Repositories, members, invitations, teams and team members were returned whole. They now take `limit` (at most 100) and `offset`, like the

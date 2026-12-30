@@ -24,7 +24,8 @@ What that means for the people using it:
 - **Background jobs run inside the API** (`JOB_BACKEND=inline`): there is no free worker. Indexing,
   reviews, CI analyses and GitHub syncs are slower than with a worker, and a job that is running
   when the API restarts or goes to sleep is lost: start it again from its page. Keep the page open
-  while a repository indexes; the page asking for progress keeps the API awake.
+  while a repository indexes; the page asking for progress keeps the API awake. After a short problem, such as an AI
+  provider's per-minute limit, a job is tried again by itself up to three times within 7 minutes.
 - **GitHub's events can arrive while the API sleeps.** GitHub gives up after a few seconds, so a new
   pull request may only show after **Sync now**.
 - **A very large repository may not fit in 512 MB** while it is indexed. Try a small one first.

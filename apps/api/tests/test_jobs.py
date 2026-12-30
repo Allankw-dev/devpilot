@@ -23,6 +23,7 @@ from app.jobs import tasks
 from app.jobs.celery_app import QUEUE, celery_app
 from app.jobs.context import JobResources, set_resources
 from app.jobs.dispatch import JobQueueUnavailable, Jobs
+from app.jobs.retry import retry_delay
 from app.main import app
 from app.services.github.client import GitHubClient
 from app.services.github.sync import begin_sync
@@ -99,7 +100,7 @@ def test_tasks_are_registered_under_stable_names() -> None:
 
 
 def test_retry_delays_back_off_and_are_capped() -> None:
-    assert [tasks.retry_delay(n) for n in range(6)] == [60, 120, 240, 480, 600, 600]
+    assert [retry_delay(n) for n in range(6)] == [60, 120, 240, 480, 600, 600]
 
 
 # ---------- indexing through Celery ----------
@@ -153,7 +154,7 @@ def test_a_rate_limit_asks_for_a_delayed_retry_and_keeps_the_run_queued(
 
     tasks.index_repository.apply(args=(str(env.repo_id), str(run_id)))
 
-    assert [r["countdown"] for r in recorder.requests] == [tasks.retry_delay(0)]
+    assert [r["countdown"] for r in recorder.requests] == [retry_delay(0)]
     index = env.index()
     assert index.status == "queued" and "Retrying automatically" in (index.error or "")
 
