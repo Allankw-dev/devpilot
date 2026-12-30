@@ -190,12 +190,6 @@ def test_the_github_webhook_accepts_github_sized_payloads(client: TestClient) ->
 # ---------- a rate limit on every signed-in request ----------
 
 
-@pytest.fixture
-def one_window(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep every request in the same rate window, so a test can't straddle a minute boundary."""
-    monkeypatch.setattr(limits, "_bucket", lambda now, window_seconds: 1)
-
-
 def limited(gh_settings: Settings, **limits_: int) -> None:
     app.dependency_overrides[get_settings] = lambda: gh_settings.model_copy(update=limits_)
 
@@ -204,7 +198,6 @@ def test_changes_are_limited_per_person_per_minute(
     client: TestClient,
     person: Callable[[str], Person],
     gh_settings: Settings,
-    one_window: None,
 ) -> None:
     limited(gh_settings, api_write_rate_limit_per_minute=2)
     ann, bob = person("ann@example.com"), person("bob@example.com")
@@ -222,7 +215,7 @@ def test_changes_are_limited_per_person_per_minute(
 
 
 def test_reads_have_their_own_budget(
-    client: TestClient, person: Callable[[str], Person], gh_settings: Settings, one_window: None
+    client: TestClient, person: Callable[[str], Person], gh_settings: Settings
 ) -> None:
     limited(gh_settings, api_read_rate_limit_per_minute=3)
     ann = person("ann@example.com")  # that sign-in check was read 1
@@ -234,7 +227,7 @@ def test_reads_have_their_own_budget(
 
 
 def test_a_limit_of_zero_turns_it_off(
-    client: TestClient, person: Callable[[str], Person], gh_settings: Settings, one_window: None
+    client: TestClient, person: Callable[[str], Person], gh_settings: Settings
 ) -> None:
     limited(gh_settings, api_write_rate_limit_per_minute=0)
     ann = person("ann@example.com")
@@ -244,7 +237,7 @@ def test_a_limit_of_zero_turns_it_off(
 
 
 def test_a_bad_token_uses_nobodys_budget(
-    client: TestClient, person: Callable[[str], Person], gh_settings: Settings, one_window: None
+    client: TestClient, person: Callable[[str], Person], gh_settings: Settings
 ) -> None:
     limited(gh_settings, api_read_rate_limit_per_minute=2)
     for _ in range(5):

@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.v1 import reviews
 from app.core.config import Settings
 from app.db.models import AuditLog, PullRequest, Repository, ReviewFinding
-from app.services import limits
 from app.services.github import sync
 from app.services.github.client import GitHubClient
 from app.services.review.brief import BriefFinding, merge_brief
@@ -327,14 +326,10 @@ def test_a_change_at_the_last_moment_stops_the_post(
     assert comments(env) == [] and audit(env, "brief.posted") == []
 
 
-def test_posting_is_rate_limited(env: ReviewEnv, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_posting_is_rate_limited(env: ReviewEnv) -> None:
     env.settings.brief_comment_rate_limit_per_minute = 1
     switch(env)
     digest = preview(env).json()["digest"]
-    fixed = datetime(2026, 12, 12, 10, 0, 30, tzinfo=UTC)
-    real = limits._bucket
-    # One and the same minute, however slow the run.
-    monkeypatch.setattr(limits, "_bucket", lambda _now, window: real(fixed, window))
     assert post(env, digest).status_code == 200
     assert post(env, digest).status_code == 429
 

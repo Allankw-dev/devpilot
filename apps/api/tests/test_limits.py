@@ -2,7 +2,7 @@
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
@@ -21,7 +21,7 @@ from app.services.limits import (
     enforce_user_rate,
     try_consume,
 )
-from tests.conftest import ON_POSTGRES
+from tests.conftest import ON_POSTGRES, LimitClock
 
 NOON = datetime(2026, 11, 25, 12, 0, 30, tzinfo=UTC)
 
@@ -76,6 +76,19 @@ def test_enforce_raises_429_with_the_message(db: Session) -> None:
     with pytest.raises(HTTPException) as err:
         enforce(db, "k", 1, MINUTE, "slow down")
     assert err.value.status_code == 429 and err.value.detail == "slow down"
+
+
+def test_a_refused_caller_who_waits_as_told_gets_through(db: Session, limit_clock: LimitClock) -> None:
+    limit_clock.at = NOON.replace(second=50)
+    enforce(db, "k", 1, MINUTE, "slow down")
+    with pytest.raises(HTTPException) as err:
+        enforce(db, "k", 1, MINUTE, "slow down")
+    assert err.value.headers == {"Retry-After": "10"}
+    limit_clock.at += timedelta(seconds=9)
+    with pytest.raises(HTTPException):
+        enforce(db, "k", 1, MINUTE, "slow down")
+    limit_clock.at += timedelta(seconds=1)
+    enforce(db, "k", 1, MINUTE, "slow down")
 
 
 def test_user_rate_message_names_the_feature(db: Session) -> None:
