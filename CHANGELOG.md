@@ -7,6 +7,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **Fewer free hours used online**: in the free setup the web app now runs at Vercel (`apps/web/vercel.json`) and only the API at
+  Render, whose free services share 750 hours a month. The system status no longer asks the API every 30 seconds, which kept
+  it awake while a page was open; it asks when the page opens and when someone comes back to it.
 - **Crash reports to Sentry** (`docs/ERROR_TRACKING.md`), off until `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` are set. A report says
   what kind of error happened and where in the code, with the request id; messages, code, prompts, tokens, addresses and
   people are never in it. A page that crashes now shows an error page with **Try again** instead of the browser's blank one.

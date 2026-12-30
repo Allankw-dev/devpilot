@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Fewer free hours: the web app at Vercel (2026-12-30)
+
+The first real deploy on Render's free plan stopped: it made the settings and Redis, then failed on both web services without giving a
+reason. Render had suspended every free service in the workspace two days earlier ("Free Tier Usage Exceeded"): they share 750 hours a
+month, and uptime monitors had kept two other apps awake.
+
+- The free setup's web app moves to Vercel (`apps/web/vercel.json`: builds only `main`, runs in Frankfurt). `render.free.yaml` keeps
+  the API and Redis. The paid `render.yaml` is unchanged.
+- The system status asked the API every 30 seconds, which kept it awake while a page was open. It now asks when the page opens and when
+  someone comes back to it. Pages that follow a running job still ask every few seconds, only while it runs.
+
+Checks:
+
+- API: 2010 tests pass, 86 skipped. ruff and mypy clean. No Python code of the app changed.
+- Web: lint, types, 529 tests (2 new) and the production build pass. Before the change, a page left open for an hour asked the API
+  121 times; now once.
+- Vercel's branch rule was checked with the matcher its docs name: `**` covers branches like `feat/x`, a single `*` would not.
+- Not checked: a real deploy at Vercel and Render. Render's free hours for December are used up, so the API waits for January.
+
 ## Error tracking with Sentry (2026-12-30)
 
 Crashes of the API, the worker and the browser can go to Sentry ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)). Off until a DSN is set.

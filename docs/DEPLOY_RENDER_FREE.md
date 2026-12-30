@@ -1,4 +1,4 @@
-# Deploying DevPilot free: Render and Neon
+# Deploying DevPilot free: Vercel, Render and Neon
 
 This puts DevPilot on the internet with HTTPS without paying, using `render.free.yaml`. It is for
 showing DevPilot to a few developers. For anything more, use the paid Render setup
@@ -7,15 +7,20 @@ It takes about an hour the first time.
 
 | Part | Where | Free plan limits that matter |
 |---|---|---|
-| the web app people open | Render web service `devpilot-web` | 512 MB, 0.1 CPU; sleeps after 15 minutes without visitors |
-| the API, which also runs the background jobs | Render web service `devpilot-api` | the same |
+| the web app people open | Vercel, from `apps/web` | for personal, non-commercial use; doesn't sleep |
+| the API, which also runs the background jobs | Render web service `devpilot-api` | 512 MB, 0.1 CPU; sleeps after 15 minutes without requests; 750 hours a month |
 | rate limits | Render Key Value `devpilot-redis` | small, kept in memory only |
 | the database | Neon | 1 GB, 100 compute hours a month; sleeps after 5 minutes idle |
 
 What that means for the people using it:
 
-- **The first visit after a quiet spell takes a minute or two** while Render wakes the services: the API
-  checks the database each time it starts (79 seconds in the trial below).
+- **The first visit after a quiet spell shows the page at once, but its data takes a minute or two**, while Render
+  wakes the API: it checks the database each time it starts (79 seconds in the trial below).
+- **The 750 hours are shared by every free web service in the Render workspace.** One service that never sleeps uses
+  744 of them. When they run out, Render suspends all of them until the next month. (In
+  December 2026, making a new service then failed too, without a reason given.) So don't point an uptime monitor at the API: each check wakes it. The database, the web app
+  and Redis don't use these hours.
+- **Each event from a connected repository wakes the API** for at least 15 minutes. Start with quiet repositories.
 - **Background jobs run inside the API** (`JOB_BACKEND=inline`): there is no free worker. Indexing,
   reviews, CI analyses and GitHub syncs are slower than with a worker, and a job that is running
   when the API restarts or goes to sleep is lost: start it again from its page. Keep the page open
@@ -41,45 +46,58 @@ owner; check when you sign up). Render's free database is not used on purpose: i
    not the pooled one.
 
 That string holds the database password: keep it in a password manager, and paste it only into
-Render (step 3).
+Render (step 4).
 
 ## 2. The settings group and a GitHub App
 
 Create the GitHub App and the `devpilot-settings` group exactly as in
 [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md), step 2. Make a **second** GitHub App for this address rather
 than changing the one you develop with: an app has one webhook address. Its URLs can be
-placeholders for now (step 5 sets them).
+placeholders for now (step 6 sets them).
 
-## 3. Apply the Blueprint
+## 3. The web app at Vercel
+
+Its address is needed in the next step, so this comes first. In [Vercel](https://vercel.com): **Add New**, **Project**, import
+the repository, and set **Root Directory** to `apps/web`. Add these under **Environment Variables**, for Production:
+
+<!-- vercel-settings -->
+| Name | Put |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | leave it out for now; step 4 gives it |
+| `NEXT_PUBLIC_SUPABASE_URL` | the same as `SUPABASE_URL` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase, Project Settings, API Keys, the publishable key |
+| `NEXT_PUBLIC_SENTRY_DSN` | optional: crash reports ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)) |
+<!-- vercel-settings -->
+
+Deploy, and note the project's address, for example `https://devpilot.vercel.app`. `apps/web/vercel.json` makes Vercel build only
+`main` and run in Frankfurt, next to the API. These values are compiled in: after changing one, **redeploy**.
+
+## 4. The API at Render
 
 In Render: **New**, **Blueprint**, pick the repository, branch `main`, and in **Blueprint Path**
-type `render.free.yaml`. Render lists three parts, all on the Free plan, and asks for:
+type `render.free.yaml`. Render lists two parts, both on the Free plan, and asks for:
 
-| Asked for | On | Put |
-|---|---|---|
-| `DATABASE_URL` | devpilot-api | Neon's connection string from step 1 |
-| `CORS_ORIGINS` | devpilot-api | the web address, e.g. `https://devpilot-web.onrender.com` |
-| `WEB_APP_URL` | devpilot-api | the web address again |
-| `NEXT_PUBLIC_API_URL` | devpilot-web | the API address, e.g. `https://devpilot-api.onrender.com` (no path, no `/` at the end) |
-| `NEXT_PUBLIC_SUPABASE_URL` | devpilot-web | the same as `SUPABASE_URL` |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | devpilot-web | Supabase, Project Settings, API Keys, the publishable key |
+| Asked for | Put |
+|---|---|
+| `DATABASE_URL` | Neon's connection string from step 1 |
+| `CORS_ORIGINS` | the web address from step 3, exactly: `https://`, no path, no `/` at the end |
+| `WEB_APP_URL` | the web address again |
 
-Approve. The first builds take several minutes. Free services have no pre-deploy step, so the API
+Approve. The first build takes several minutes. Free services have no pre-deploy step, so the API
 prepares the database itself each time it starts (`python -m app.serve`): it creates the role the
 API runs as, applies migrations, and only then starts. Its log shows `prepare: role
 'devpilot_app' is ready` and `prepare: migrations applied`.
 
-If Render gave a service another address than you typed (it adds characters when a name is taken),
-fix the value on the other service (**Environment**) and redeploy it. For `devpilot-web` use
-**Manual Deploy**, **Clear build cache & deploy**: its values are compiled in.
+Copy the API's address from its page in Render (Render adds characters when a name is taken, as `devpilot-api` is). In Vercel,
+add it as `NEXT_PUBLIC_API_URL`, without a path or a `/` at the end, and redeploy.
 
-## 4. Check it's up
+## 5. Check it's up
 
 Open `https://<API address>/api/v1/health`. The first start applies every migration and took about 2.5
 minutes in the trial below. You should see
 `"status": "ok"`, `"database": "ok"`, `"redis": "ok"` and `"row_level_security": "enforced"`.
 
-## 5. Point Supabase and the GitHub App at the addresses
+## 6. Point Supabase and the GitHub App at the addresses
 
 As in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md), step 5: the Supabase Site URL and redirect URL, "Confirm
 email" on, and the GitHub App's homepage, callback and webhook URLs and webhook secret.
@@ -89,7 +107,7 @@ Then sign up on the web address, create a workspace, connect GitHub, add your ow
 
 ## Updating
 
-Merge to `main`. Render rebuilds what changed; the new API prepares the database before it starts,
+Merge to `main`. Vercel rebuilds the web app, and Render the API if it changed; the new API prepares the database before it starts,
 and the old one keeps serving until the new one answers its health check. If preparing fails, the
 new release never starts.
 
@@ -101,6 +119,9 @@ on it, plan the move to a paid setup or to one server.
 
 ## If something fails
 
+- **Every service in Render says "suspended", or the Blueprint can't create `devpilot-api`.** The workspace's 750 free hours are
+  probably used up; its **Billing** page shows it. They come back at the start of the next month. Look for a service that is
+  kept awake, usually by an uptime monitor.
 - **The API's deploy fails and its log has a line starting with `prepare:`.**
   - *"The database user may not create roles"*: `DATABASE_URL` must use the owner Neon made for
     the project (`neondb_owner`), not a role you added with fewer rights.
@@ -129,4 +150,6 @@ plan's limits (512 MB, 0.1 CPU) against PostgreSQL 16 whose login user has Neon'
 
 Render's free CPU may be faster or slower than this machine's 0.1 CPU limit.
 
-**Not checked yet:** a real deploy on Render and Neon.
+The web app was moved from Render to Vercel on 2026-12-30.
+
+**Not checked yet:** a real deploy on Vercel, Render and Neon.

@@ -41,7 +41,7 @@ Only errors are sent: no log lines, performance traces, page views or session re
 | Setting | Value | Where |
 |---|---|---|
 | `SENTRY_DSN` | the DSN of `devpilot-api` | the API and the worker. Render: the `devpilot-settings` group. One server: its `.env`. Your computer: `.env` |
-| `NEXT_PUBLIC_SENTRY_DSN` | the DSN of `devpilot-web` | the web app's **build**. Render: the Environment of `devpilot-web`, then **Clear build cache & deploy**. Docker and one server: the same `.env`, then build again |
+| `NEXT_PUBLIC_SENTRY_DSN` | the DSN of `devpilot-web` | the web app's **build**. Render: the Environment of `devpilot-web`, then **Clear build cache & deploy**. Vercel: **Environment Variables**, then redeploy. Docker and one server: the same `.env`, then build again |
 
 The web DSN is public: every visitor's browser gets it, and it can only be used to send reports. Keep the API's DSN private,
 so nobody can fill your project with fake ones.
