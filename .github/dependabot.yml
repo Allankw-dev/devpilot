@@ -13,7 +13,7 @@ updates:
       # `npm ci` in the web image and `npm run lint` (December 2026). Lift this when it supports more.
       - dependency-name: "typescript"
         versions: [">=6.1.0"]
-      # Three plugins that eslint-config-next 16.5.1 brings support ESLint up to 9. Lift this when they support 10.
+      # Three plugins that eslint-config-next 16.5.3 brings support ESLint up to 9. Lift this when they support 10.
       - dependency-name: "eslint"
         versions: [">=10"]
   # The API's Python packages. These pull requests change only apps/api/uv.lock, which nothing installs

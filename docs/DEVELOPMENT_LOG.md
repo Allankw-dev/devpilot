@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Dependency updates (2026-12-30)
+
+The API installs from `requirements.lock`, but Dependabot's Python pull requests change only `uv.lock`. Merging its FastAPI
+update (#87) had therefore left FastAPI at 0.165.2. This update moves the files the app really installs from, and `uv.lock` with them.
+
+Moved: FastAPI 0.168.0, SQLAlchemy 2.0.58, google-genai 3.12.0, anthropic 2.23.0, ruff 0.17.8, pytest 9.2.0, supabase-js
+2.121.0, eslint-config-next 16.5.3, jsdom 31.3.0, user-event 14.6.15, `actions/checkout` and `actions/setup-node` 7. Not moved
+here: SQLAlchemy 2.1 and IBM Plex Mono 6, which are major versions and get their own update.
+
+Checks:
+
+- API: 1962 passed, 86 skipped, the same as before the updates. ruff and mypy clean.
+- PostgreSQL: the 18 files with tests that need it, 589 passed, 49 skipped (Linux-only); migrations apply, no drift.
+- Web: lint, types, 499 tests and the production build pass.
+- Both Docker images build and start: the API imports its code, the web app answers its sign-in page.
+- `pip-audit` and `npm audit`: no known vulnerabilities (before: one in pytest, one in a web development tool).
+- Not checked: a real answer from Gemini or Anthropic with the new libraries, and the two GitHub Actions updates, because
+  CI doesn't run on this account at the moment.
+
 ## A free way to put DevPilot online (2026-12-18)
 
 Oracle refused the cards available, so the Oracle server has to wait. `render.free.yaml` runs the web app and the API on
