@@ -91,6 +91,8 @@ take its version number and regenerate the two `requirements` files as above, wi
 | eslint / eslint-config-next | 9.x / 16.5.3 (not 10: the import, jsx-a11y and react plugins that eslint-config-next 16.5.3 brings support up to 9; Dependabot skips it) |
 | lucide-react (icons) | 1.x |
 | @sentry/browser (optional crash reports) | 11.30.x |
+| motion (springs and scroll position, home page) | 15.0.4 |
+| lenis (smooth wheel scrolling, home page) | 1.3.32 |
 | @testing-library/jest-dom (dev) | 8.x |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches

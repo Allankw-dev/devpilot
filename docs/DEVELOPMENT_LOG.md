@@ -3,6 +3,50 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Motion (2026-12-30)
+
+The design guide allowed one quiet movement. At the owner's request the home page now tells its story with motion, and the app moves smoothly between pages.
+[`DESIGN.md`](DESIGN.md) has the rules.
+
+- **Home page:** the illustration has three layers with depth that lean towards the mouse and drift apart on scroll. A pinned section, played by scrolling, shows how a merge
+  brief is made: files change, the files relying on them light up, a reading order appears. Blocks rise in, and wheel scrolling is smoothed.
+- **App:** pages change with a short fade while the sidebar stays, buttons spring back, the phone menu slides in. No scroll effects there.
+- **Nothing depends on it.** The server sends the finished page; scripts take it back to the first step. With motion turned off, or on a screen too low to pin, it is one finished picture.
+- `motion` and `lenis` are new. GSAP was left out because its licence isn't an open-source one, and Three.js because of its size: the depth is CSS.
+
+Checks:
+
+- Web: lint, types, 575 tests (7 new) and the production build pass; `npm audit` finds nothing.
+- In a real browser: each step of the story, the tilt, the page changes, five screen sizes from 360x640 to 1024x768, and the calm version. Scrolling the whole
+  page took 16.7 ms a frame (95% within 16.8 ms), layout shift 0.016, main content after 0.3 s, all on this computer.
+- The first load grows from 209 to 221 KB of compressed scripts.
+- The API is unchanged; its tests ran with the change before this one.
+- Not checked: a real slow phone, Safari and Firefox. Browsers without the newer features show the page without those movements.
+
+## The home page can be found, once it should be (2026-12-30)
+
+The public site had no `robots.txt`, sitemap, canonical address or share picture, and described itself as an "AI-powered developer productivity platform".
+[`MARKETING.md`](MARKETING.md) now says what DevPilot is, for whom, and what backs it up; the home page and the README follow it.
+
+- **Hidden unless it asks to be listed.** Every page says `noindex`. Only the home page opts in, and only in a build with `NEXT_PUBLIC_SITE_URL`. So the online site
+  stays out of search results until its API works, and copies that other people run never compete with it. A wrongly written address stops the build.
+- **The home page** leads with the merge brief and Impact, which it didn't mention, and shows the review score with its false alarms. A test compares
+  those numbers with `REVIEW_SCORE.md`.
+- **Left out on purpose:** `llms.txt` (Google says it ignores it), FAQ markup (no longer shown since May 2026), and rating or software markup, because
+  there are no real reviews to show.
+- The name is not unique: other products are called DevPilot, one of them an AI coding tool.
+
+Checks:
+
+- Web: lint, types, 568 tests (11 new) and the production build pass.
+- Two production builds, with and without a public address, read the way a crawler does: status, title, description, robots, canonical, share picture,
+  `robots.txt`, `sitemap.xml`, and the main text in the HTML the server sends. A missing page is a 404.
+- In a real browser, desktop and 360 px, light and dark: the security policy blocks nothing, no sideways scroll, layout shift at most 0.02. The main
+  content showed within 0.6 s once the browser was warm; that is on this computer, not on a phone network.
+- Load, security and attack checks pass on a throwaway copy built from the changed Dockerfile.
+- API: 2039 tests pass, 86 skipped. PostgreSQL: the files with tests that need it, 629 passed; migrations apply, no drift. No Python code changed.
+- Not checked: Google, Bing or a real share preview. The site isn't listed until its address is set.
+
 ## Limit tests no longer depend on the time of day (2026-12-30)
 
 Usage limits count per clock minute. A test that used up a limit failed when a minute happened to end between two of its requests. The limits

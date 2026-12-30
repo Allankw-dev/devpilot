@@ -11,13 +11,17 @@ import type { Metadata } from "next";
 
 import { Providers } from "@/components/providers";
 import { config } from "@/lib/config";
+import { site, siteUrl } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: config.productName,
-  description: "AI-powered developer productivity platform",
+  metadataBase: siteUrl,
+  title: { default: config.productName, template: `%s · ${config.productName}` },
+  description: site.description,
+  // Hidden from search results unless a page opts in, so a new page can't be listed by accident.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

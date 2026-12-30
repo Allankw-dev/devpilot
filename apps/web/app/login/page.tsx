@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { HeroArt } from "@/components/hero-art";
 import { LoginForm } from "@/components/login-form";
 import { config } from "@/lib/config";
 import { supabaseConfigured } from "@/lib/supabase/env";
+
+export const metadata = { title: "Sign in" };
 
 export default async function LoginPage({
   searchParams,
@@ -21,7 +24,9 @@ export default async function LoginPage({
           <span className="text-sm font-semibold">{config.productName}</span>
         </Link>
         <div className="space-y-8">
-          <HeroArt className="mx-auto w-full max-w-lg" />
+          <ViewTransition name="hero-art" share="morph" default="none">
+            <HeroArt className="mx-auto w-full max-w-lg" />
+          </ViewTransition>
           <ul className="mx-auto max-w-lg space-y-3 text-sm text-muted-foreground">
             <li>
               <span className="font-medium text-foreground">Ask about your code.</span> Answers cite the files they came from, and the

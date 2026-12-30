@@ -36,8 +36,8 @@ See "State" below.
 6. **Say exactly what was verified.** A finding's file and lines are checked against the real diff, so
    it gets a green *location verified* tag. That does not mean the AI's reasoning is verified, and the
    interface must never imply it does.
-7. **One quiet piece of motion.** Page sections rise in over about half a second; the landing
-   illustration draws its connecting line once. Both are off when the system asks for reduced motion.
+7. **Motion explains or answers, like a precise instrument settling.** See "Motion" below. Nothing moves by
+   itself for long, and every movement is off when the system asks for reduced motion.
 8. **Art is drawn in code and true to the product.** The illustration shows a question linked to the
    lines that answer it. No stock photos, no invented logos, quotes or statistics.
 9. **Plain language.** Sentence case, ordinary verbs, no sparkle icons, no "AI-powered" copy.
@@ -70,6 +70,26 @@ primary `#8FA8FF`.
 
 Status tags are a 12% tint of the status color behind full-color text (`components/ui/badge.tsx`).
 Spacing is a 4px grid; corner radii are 4, 6 and 8px.
+
+## Motion
+
+The idea: parts settle into place with one small overshoot, and lines connect files the way DevPilot does.
+
+| Where | What moves |
+|---|---|
+| Buttons | give 3% when pressed and spring back (`.press`) |
+| Pages in the app | the old page fades out, the new one rises in; the sidebar and top bar stay (`app/(app)/template.tsx`) |
+| Phone menu | slides in |
+| Home page only | the illustration's three layers lean towards the mouse and drift apart on scroll; the merge brief is explained in a pinned section that scrolling plays; blocks rise in; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
+
+- Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
+  `--ease-spring`). Use those, not new numbers.
+- Animate `transform`, `scale`, `translate` and `opacity`. No blur, glow or endless loops.
+- **The page is complete without scripts and without motion.** The server sends the finished picture and all its text; scripts only take it back
+  to the first step. Search engines and people with motion turned off get everything.
+- Scroll effects belong on the home page. Dashboards, lists and forms stay quick and still.
+- The home page uses `motion` (springs, scroll position) and `lenis` (wheel scrolling, loaded only for a mouse). Together about 12 KB more
+  on the first load. No 3D engine: the depth is CSS.
 
 **Type sizes**
 
