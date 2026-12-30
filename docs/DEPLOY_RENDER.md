@@ -65,6 +65,7 @@ AI_MAX_CONCURRENT_CALLS=<a cap on AI calls at once across the API and worker; 0 
 ANTHROPIC_MODEL=<the Claude model offered to a workspace that adds an Anthropic key>
 GROQ_MODEL=<the same for Groq>
 OPENROUTER_MODEL=<the same for OpenRouter>
+SENTRY_DSN=<crash reports: docs/ERROR_TRACKING.md>
 ```
 <!-- devpilot-settings -->
 
@@ -196,8 +197,7 @@ a new database; point `devpilot-db` users at it as Render's recovery page descri
 
 ## What `render.yaml` doesn't do yet
 
-- No error tracking service (Sentry or similar) and no uptime alerts; Render's logs and metrics
-  are what there is.
+- No uptime alerts. Crash reports are optional ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)).
 - No staging environment: `main` goes straight to production.
 - One instance of each service. The API and worker can be scaled up on Render later; the rate
   limits and AI caps live in Redis, so they hold across instances.

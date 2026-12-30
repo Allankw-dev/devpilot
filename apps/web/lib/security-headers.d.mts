@@ -3,6 +3,7 @@ export interface SecurityHeaderOptions {
   apiUrl?: string;
   supabaseUrl?: string;
   paddle?: boolean;
+  sentryDsn?: string;
 }
 
 export interface HeaderEntry {

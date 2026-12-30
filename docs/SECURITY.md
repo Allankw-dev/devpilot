@@ -111,6 +111,9 @@ later work.
 API for those frames only. Without the setting none of this is added. **This has not been checked in a
 browser yet**; see [`BILLING.md`](BILLING.md) before relying on it in production.
 
+**Sentry (crash reports).** With `NEXT_PUBLIC_SENTRY_DSN` at build time, the policy also allows connections to that
+address's origin, and nothing else.
+
 **If you add anything loaded from another site** (an image host, a font CDN, an analytics script), add
 its origin to `contentSecurityPolicy()` in `apps/web/lib/security-headers.mjs` and check the pages in a
 browser again; otherwise production will block it.
@@ -179,6 +182,8 @@ or an RS256/HS256 mix-up is refused) and requires the expiry, subject, audience 
   `SECRETS_ENCRYPTION_KEY`, which is not in the database, and bound to their workspace and provider. Only admins
   can add, replace or remove one, and no route returns any part of one. Someone with both the database and that
   setting can read them.
+- **Crash reports hold no data.** If error tracking is on, a report to Sentry is built from a fixed list of fields; messages,
+  variables, addresses, headers, bodies and people stay out ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)).
 - **Refused requests don't echo.** The API's validation errors name the field and the problem but leave out what
   was sent, because it may be a secret.
 - **Dependency audits** run on GitHub (`.github/workflows/security.yml`): `pip-audit` on the API's lock

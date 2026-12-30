@@ -180,7 +180,8 @@ are no end-to-end tests. Check the layout by eye before relying on it.
       against Render's published schema), not on Render itself
 - [x] One-server setup (`infra/server`, `docs/DEPLOY_SERVER.md`): HTTPS through Caddy, encrypted nightly backups sent
       off the server, restore, updates. Run end to end on a throwaway Ubuntu system, **not yet on a real server**
-- [ ] Sentry, OpenTelemetry (uptime and missed-backup alerts: outside services, set up by hand from the guide)
+- [x] Error tracking with Sentry, off by default ([`ERROR_TRACKING.md`](ERROR_TRACKING.md))
+- [ ] OpenTelemetry (uptime and missed-backup alerts: outside services, set up by hand from the guide)
 - [x] A tried restore from backup (the one-server setup)
 - [x] Load test and automatic attack scan ([`CHECKS.md`](CHECKS.md))
 - [ ] Security review by a person
@@ -226,7 +227,7 @@ Milestones A and B, with tests:
       both off by default (2026-12-10)
 - [ ] Per-address rate limits (belong in the reverse proxy; see docs/SECURITY.md)
 - [x] Dependency scanning in CI (pip-audit, npm audit) and Dependabot for npm, Python, Actions and Docker
-- [ ] Metrics, tracing, queue-depth and worker health, Sentry
+- [ ] Metrics, tracing, queue-depth and worker health
 
 ## Open source and community: partly done
 

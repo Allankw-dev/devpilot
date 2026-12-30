@@ -68,6 +68,19 @@ describe("contentSecurityPolicy", () => {
     expect(csp).not.toContain("/api/v1");
   });
 
+  it("lets the page reach Sentry only when error tracking is on, and only its own address", () => {
+    expect(contentSecurityPolicy({ isProd: true, ...urls })).not.toContain("sentry");
+    const csp = contentSecurityPolicy({
+      isProd: true,
+      ...urls,
+      sentryDsn: "https://publickey@o1.ingest.de.sentry.io/42",
+    });
+    expect(csp).toContain(
+      "connect-src 'self' http://localhost:8001 https://abcdefgh.supabase.co https://o1.ingest.de.sentry.io;",
+    );
+    expect(csp).not.toContain("publickey");
+  });
+
   it("ignores a URL it cannot parse", () => {
     const csp = contentSecurityPolicy({ isProd: true, apiUrl: "not a url", supabaseUrl: undefined });
     expect(csp).toContain("connect-src 'self';");

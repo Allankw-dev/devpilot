@@ -7,9 +7,13 @@ Jobs are only removed from the queue once they finish (acks_late), so a worker t
 mid-job doesn't lose it. Every task is therefore written to be safe to run twice.
 """
 
+from typing import Any
+
 from celery import Celery
+from celery.signals import celeryd_init
 
 from app.core.config import get_settings
+from app.core.error_tracking import start_error_tracking
 
 QUEUE = "devpilot"
 
@@ -38,6 +42,13 @@ def make_celery() -> Celery:
         enable_utc=True,
     )
     return app
+
+
+@celeryd_init.connect
+def report_worker_errors(**_: Any) -> None:
+    """Runs only in a worker, before it starts its processes. The API imports this module too, to
+    queue jobs, and sets up its own reporting."""
+    start_error_tracking(get_settings(), "worker")
 
 
 celery_app = make_celery()

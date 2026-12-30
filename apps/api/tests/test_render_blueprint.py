@@ -56,6 +56,7 @@ def test_every_web_value_reaches_the_build() -> None:
     named = set(keys(env_of("devpilot-web"))) - PLATFORM
     assert named and named <= declared
     assert "NEXT_PUBLIC_BILLING_PROVIDER" in declared  # billing can be switched on in the image
+    assert "NEXT_PUBLIC_SENTRY_DSN" in declared  # and so can crash reports
 
 
 def test_no_secret_is_written_in_the_blueprint() -> None:

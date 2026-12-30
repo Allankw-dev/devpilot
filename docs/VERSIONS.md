@@ -58,6 +58,7 @@ A test (`tests/test_deployment_files.py`) fails if the two disagree.
 | PyJWT / cryptography (tokens; workspace AI keys) | 2.15.1 / 50.0.2 |
 | httpx (GitHub client) | 0.29.0 |
 | google-genai (Gemini) | 3.12.0 |
+| sentry-sdk (optional crash reports) | 3.1.0 |
 | anthropic (optional provider) | 2.25.0 |
 | httpx2 (dev: starlette TestClient) | 2.18.1 |
 | celery[redis] | 5.7.0 |
@@ -89,6 +90,7 @@ take its version number and regenerate the two `requirements` files as above, wi
 | @supabase/supabase-js / @supabase/ssr | 2.121.0 / 0.12.7 |
 | eslint / eslint-config-next | 9.x / 16.5.3 (not 10: the import, jsx-a11y and react plugins that eslint-config-next 16.5.3 brings support up to 9; Dependabot skips it) |
 | lucide-react (icons) | 1.x |
+| @sentry/browser (optional crash reports) | 11.30.x |
 | @testing-library/jest-dom (dev) | 8.x |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches

@@ -7,6 +7,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **Crash reports to Sentry** (`docs/ERROR_TRACKING.md`), off until `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` are set. A report says
+  what kind of error happened and where in the code, with the request id; messages, code, prompts, tokens, addresses and
+  people are never in it. A page that crashes now shows an error page with **Try again** instead of the browser's blank one.
 - **SQLAlchemy 2.1.10**, IBM Plex Mono 6.0.1 (WOFF2 files only, the same characters) and anthropic 2.25.0. The queries are
   unchanged; a few computed columns now state their type for mypy.
 - **Dependency updates**: FastAPI 0.168.0, SQLAlchemy 2.0.58, google-genai 3.12.0, anthropic 2.23.0, ruff 0.17.8 and

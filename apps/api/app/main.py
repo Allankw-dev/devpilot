@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core.error_tracking import start_error_tracking
 from app.core.logging import configure_logging
 from app.core.middleware import (
     REQUEST_ID_HEADER,
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
         )
     for problem in problems:
         logger.warning("Unsafe setting (allowed outside production): %s", problem)
+    start_error_tracking(settings, "api")
 
     # The interactive docs are for development; a production API doesn't advertise its routes.
     docs = not settings.is_production
