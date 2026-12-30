@@ -197,10 +197,10 @@ def free_env_of(service: str) -> list[dict[str, Any]]:
     return list(FREE_SERVICES[service]["envVars"])
 
 
-def test_the_free_blueprint_has_no_worker_and_no_render_database() -> None:
-    """Free plans have no worker, and a free Render database is deleted after 30 days."""
+def test_the_free_blueprint_has_only_the_api_and_its_redis() -> None:
+    """Free plans have no worker, a free Render database is deleted after 30 days, and the web app
+    runs on Vercel so that it doesn't use up the free hours all Render services share."""
     assert {(s["type"], s["name"]) for s in FREE_ENV["services"]} == {
-        ("web", "devpilot-web"),
         ("web", "devpilot-api"),
         ("keyvalue", "devpilot-redis"),
     }
@@ -232,7 +232,6 @@ def test_both_blueprints_set_the_same_config_but_the_job_backend() -> None:
     assert {k: v for k, v in free.items() if k != "JOB_BACKEND"} == {
         k: v for k, v in paid.items() if k != "JOB_BACKEND"
     }
-    assert free_env_of("devpilot-web") == env_of("devpilot-web")
 
 
 def test_every_free_api_setting_named_is_a_real_setting() -> None:
@@ -269,8 +268,8 @@ def test_production_settings_with_a_neon_database_pass_the_startup_check() -> No
             "postgresql://neondb_owner:npg_Zq81kLm2vR7x@ep-quiet-sun-a1b2c3d4.eu-central-1"
             ".aws.neon.tech/neondb?sslmode=require&channel_binding=require"
         ),
-        cors_origins=["https://devpilot-web.onrender.com"],
-        web_app_url="https://devpilot-web.onrender.com",
+        cors_origins=["https://devpilot-demo.vercel.app"],
+        web_app_url="https://devpilot-demo.vercel.app",
         supabase_url="https://abcd.supabase.co",
     )
     assert settings.database_url.startswith("postgresql+psycopg://")
@@ -295,13 +294,23 @@ def test_the_free_api_prepares_the_database_then_starts_like_the_dockerfile() ->
     assert api["healthCheckPath"] == SERVICES["devpilot-api"]["healthCheckPath"]
 
 
-def test_the_free_services_build_only_from_their_own_folder() -> None:
-    for name, folder in [("devpilot-web", "apps/web"), ("devpilot-api", "apps/api")]:
-        service = FREE_SERVICES[name]
-        assert service["dockerContext"] == f"./{folder}"
-        assert service["dockerfilePath"] == f"./{folder}/Dockerfile"
-        assert service["buildFilter"]["paths"] == [f"{folder}/**"]
-        assert service["branch"] == "main"
+def test_the_free_api_builds_only_from_its_own_folder() -> None:
+    service = FREE_SERVICES["devpilot-api"]
+    assert service["dockerContext"] == "./apps/api"
+    assert service["dockerfilePath"] == "./apps/api/Dockerfile"
+    assert service["buildFilter"]["paths"] == ["apps/api/**"]
+    assert service["branch"] == "main"
+
+
+def test_the_free_guide_gives_vercel_every_value_the_web_build_needs() -> None:
+    """The web app's values aren't in the blueprint any more, so the guide is what names them."""
+    guide = (REPO / "docs/DEPLOY_RENDER_FREE.md").read_text(encoding="utf-8")
+    block = guide.split("<!-- vercel-settings -->", 2)[1]
+    named = set(re.findall(r"`(NEXT_PUBLIC_[A-Z_]+)`", block))
+    dockerfile = (REPO / "apps/web/Dockerfile").read_text(encoding="utf-8")
+    assert named <= set(re.findall(r"^ARG (NEXT_PUBLIC_[A-Z_]+)", dockerfile, re.M))
+    assert set(keys(env_of("devpilot-web"))) - PLATFORM <= named
+    assert "NEXT_PUBLIC_SENTRY_DSN" in named
 
 
 def test_the_free_redis_is_private() -> None:

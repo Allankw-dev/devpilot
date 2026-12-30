@@ -170,7 +170,7 @@ are no end-to-end tests. Check the layout by eye before relying on it.
 - [x] CI workflow runs lint, types, tests and build for both apps
 - [x] Liveness and readiness endpoints (`/health/live`, `/health/ready`)
 - [x] Dockerfiles for the API (also the worker and migrations) and the web app, built in CI
-- [x] Free Render Blueprint (`render.free.yaml`, `docs/DEPLOY_RENDER_FREE.md`): web app and API on Render's free
+- [x] Free Render Blueprint (`render.free.yaml`, `docs/DEPLOY_RENDER_FREE.md`): API on Render's free
       plan, PostgreSQL at Neon, jobs inside the API, the database prepared at each API start (`python -m app.serve`).
       Checked locally under the free plan's limits; **not yet deployed to Render or Neon**
 - [x] Render Blueprint (`render.yaml`, `docs/DEPLOY_RENDER.md`): HTTPS from Render, private PostgreSQL

@@ -1,8 +1,8 @@
 # DevPilot on Render's free plan (docs/DEPLOY_RENDER_FREE.md walks through it step by step).
 #
-#   devpilot-web    the Next.js app people open                     (Docker, apps/web, free)
 #   devpilot-api    the FastAPI API; also runs the background jobs  (Docker, apps/api, free)
 #   devpilot-redis  rate limits                                     (Key Value, private, free)
+#   the web app     the Next.js app people open, at Vercel, free    (not on Render)
 #   the database    PostgreSQL with pgvector at Neon, free          (not on Render)
 #
 # What the free plan changes, compared with render.yaml (the paid setup):
@@ -13,8 +13,9 @@
 # - No pre-deploy step: free services can't have one. The API prepares the database itself each
 #   time it starts (python -m app.db.prepare, safe to repeat); if that fails it doesn't start, and
 #   during a deploy the previous release keeps running.
-# - Services sleep after 15 minutes without visitors; the first visit after that takes about a
-#   minute.
+# - The API sleeps after 15 minutes without requests; the first one after that takes about a minute.
+# - All free web services of a Render workspace share 750 hours a month. The web app is at Vercel so
+#   that it uses none of them.
 #
 # Secrets are NOT in this file: they live in the devpilot-settings environment group you create in
 # the dashboard first, the same group as docs/DEPLOY_RENDER.md. tests/test_render_blueprint.py
@@ -25,31 +26,6 @@ projects:
     environments:
       - name: production
         services:
-          - type: web
-            name: devpilot-web
-            runtime: docker
-            region: frankfurt
-            plan: free
-            branch: main
-            autoDeployTrigger: commit
-            dockerContext: ./apps/web
-            dockerfilePath: ./apps/web/Dockerfile
-            buildFilter:
-              paths:
-                - apps/web/**
-            healthCheckPath: /login
-            envVars:
-              - key: PORT
-                value: "3000"
-              # NEXT_PUBLIC_* values are compiled into the browser code (public by design), so
-              # changing one needs a rebuild: "Manual Deploy" > "Clear build cache & deploy".
-              - key: NEXT_PUBLIC_API_URL # the API's https://….onrender.com address, no path
-                sync: false
-              - key: NEXT_PUBLIC_SUPABASE_URL
-                sync: false
-              - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-                sync: false
-
           - type: web
             name: devpilot-api
             runtime: docker
@@ -77,7 +53,7 @@ projects:
                   type: keyvalue
                   name: devpilot-redis
                   property: connectionString
-              - key: CORS_ORIGINS # the web app's https://….onrender.com address
+              - key: CORS_ORIGINS # the web app's https://….vercel.app address
                 sync: false
               - key: WEB_APP_URL # the same address; invitation links point here
                 sync: false

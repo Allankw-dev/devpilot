@@ -21,7 +21,8 @@ export function SystemStatus() {
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["health"],
     queryFn: api.health,
-    refetchInterval: 30_000,
+    // No timer: asking every few seconds would keep a server on a free plan awake for as long as the
+    // page is open. It asks again when someone comes back to the page.
   });
 
   if (isPending) return <p className="text-muted-foreground">Checking services…</p>;
