@@ -7,6 +7,8 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **SQLAlchemy 2.1.10**, IBM Plex Mono 6.0.1 (WOFF2 files only, the same characters) and anthropic 2.25.0. The queries are
+  unchanged; a few computed columns now state their type for mypy.
 - **Dependency updates**: FastAPI 0.168.0, SQLAlchemy 2.0.58, google-genai 3.12.0, anthropic 2.23.0, ruff 0.17.8 and
   pytest 9.2.0 (8.4.2 had a known vulnerability; it is a test tool and not in the app's image); supabase-js 2.121.0,
   eslint-config-next 16.5.3, jsdom 31.3.0 and user-event 14.6.15; checkout and setup-node 7 in CI. The Python ones are now

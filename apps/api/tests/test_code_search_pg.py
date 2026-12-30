@@ -161,7 +161,7 @@ def test_search_never_crosses_organizations(
 
 def test_chunks_have_an_hnsw_cosine_index(env: IndexEnv) -> None:
     with env.factory() as db:
-        definition = db.execute(
+        definition: str = db.execute(
             text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_code_chunks_embedding'")
         ).scalar_one()
     assert "hnsw" in definition and "vector_cosine_ops" in definition

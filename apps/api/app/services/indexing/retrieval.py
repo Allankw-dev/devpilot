@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
-from sqlalchemy import select, text
+from sqlalchemy import ColumnElement, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -72,7 +72,7 @@ def search_hits(
     one hit that lists where else it appears. With `max_per_path`, no single file supplies more
     than that many hits, so a long README can't crowd out the actual code."""
     _tune_vector_search(db)
-    distance = CodeChunk.embedding.cosine_distance(list(vector))
+    distance: ColumnElement[float] = CodeChunk.embedding.cosine_distance(list(vector))
     stmt = (
         select(CodeChunk, Repository.full_name, distance.label("distance"))
         .join(Repository, Repository.id == CodeChunk.repo_id)

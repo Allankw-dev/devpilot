@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import case, func, select
+from sqlalchemy import ColumnElement, case, func, select
 
 from app.api.deps import AnyMember, DbSession
 from app.core.daybucket import day_bucket, to_date
@@ -83,12 +83,12 @@ def analytics(
         if d is not None
     }
     run_day = day_bucket(db, WorkflowRun.gh_created_at)
-    ok = func.coalesce(func.sum(case((WorkflowRun.conclusion == "success", 1), else_=0)), 0)
-    bad = func.coalesce(func.sum(case((WorkflowRun.conclusion.in_(FAILED), 1), else_=0)), 0)
+    ok: ColumnElement[int] = func.sum(case((WorkflowRun.conclusion == "success", 1), else_=0))
+    bad: ColumnElement[int] = func.sum(case((WorkflowRun.conclusion.in_(FAILED), 1), else_=0))
     runs_by_day = {
         to_date(d): (int(good), int(failed))
         for d, good, failed in db.execute(
-            select(run_day, ok, bad)
+            select(run_day, func.coalesce(ok, 0), func.coalesce(bad, 0))
             .select_from(WorkflowRun)
             .join(Repository, Repository.id == WorkflowRun.repo_id)
             .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
