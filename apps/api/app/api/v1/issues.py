@@ -39,7 +39,7 @@ def list_issues(
         .join(Repository, Repository.id == Issue.repo_id)
         .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
         .where(GithubInstallation.org_id == ctx.org.id)
-        .order_by(Issue.gh_updated_at.desc().nulls_last(), Issue.number.desc())
+        .order_by(Issue.gh_updated_at.desc().nulls_last(), Issue.number.desc(), Issue.id)
         .limit(limit)
         .offset(offset)
     )

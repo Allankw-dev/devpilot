@@ -7,6 +7,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 
 ## [Unreleased]
 
+- **Every list comes in pages.** Repositories, members, invitations, teams and team members were returned whole; the API now
+  gives at most 100 at a time (`limit`, `offset`), in a fixed order. The web app fetches further pages itself, so its search,
+  filters and menus still cover everything. A test fails if a new list has no limit.
 - **Fewer free hours used online**: in the free setup the web app now runs at Vercel (`apps/web/vercel.json`) and only the API at
   Render, whose free services share 750 hours a month. The system status no longer asks the API every 30 seconds, which kept
   it awake while a page was open; it asks when the page opens and when someone comes back to it.

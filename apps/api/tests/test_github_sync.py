@@ -40,8 +40,19 @@ def resync(client: TestClient, w: World) -> dict[str, Any]:
 
 
 def repos(client: TestClient, w: World) -> dict[str, dict[str, Any]]:
-    res = client.get(f"{API}/orgs/{w.org_id}/repos", headers=w.owner.headers)
-    return {r["full_name"]: r for r in res.json()}
+    """Every repository of the workspace, page by page, as the web app reads them."""
+    found: dict[str, dict[str, Any]] = {}
+    while True:
+        res = client.get(
+            f"{API}/orgs/{w.org_id}/repos",
+            params={"limit": 100, "offset": len(found)},
+            headers=w.owner.headers,
+        )
+        assert res.status_code == 200, res.text
+        page = res.json()
+        found |= {r["full_name"]: r for r in page}
+        if len(page) < 100:
+            return found
 
 
 def overview(client: TestClient, w: World) -> dict[str, Any]:

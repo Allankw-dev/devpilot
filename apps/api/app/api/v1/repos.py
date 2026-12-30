@@ -3,10 +3,17 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, Select, case, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AnyMember, DbSession, MemberCtx, get_github_client
+from app.api.deps import (
+    AnyMember,
+    DbSession,
+    MemberCtx,
+    PageSize,
+    PageStart,
+    get_github_client,
+)
 from app.api.github_http import github_http_error
 from app.api.v1.indexing import index_out
 from app.db.models import (
@@ -41,13 +48,13 @@ from app.services.github.client import GitHubClient, GitHubError
 router = APIRouter(tags=["repositories"])
 
 
-def _repos(db: Session, org_id: uuid.UUID) -> list[Repository]:
-    return list(
-        db.scalars(
-            select(Repository)
-            .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
-            .where(GithubInstallation.org_id == org_id)
-            .order_by(Repository.pushed_at.desc().nulls_last(), Repository.full_name)
+def _repos(org_id: uuid.UUID) -> Select[Repository]:
+    return (
+        select(Repository)
+        .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
+        .where(GithubInstallation.org_id == org_id)
+        .order_by(
+            Repository.pushed_at.desc().nulls_last(), Repository.full_name, Repository.id
         )
     )
 
@@ -100,8 +107,11 @@ def _latest_ci(db: Session, ids: list[uuid.UUID]) -> dict[Any, str]:
 
 
 @router.get("/orgs/{org_id}/repos", response_model=list[RepoOut])
-def list_repos(ctx: AnyMember, db: DbSession) -> list[RepoOut]:
-    repos = _repos(db, ctx.org.id)
+def list_repos(
+    ctx: AnyMember, db: DbSession, limit: PageSize = 100, offset: PageStart = 0
+) -> list[RepoOut]:
+    """Repositories, most recently pushed first."""
+    repos = list(db.scalars(_repos(ctx.org.id).limit(limit).offset(offset)))
     ids = [r.id for r in repos]
     prs, issues, ci = (
         _open_counts(db, PullRequest, ids),
@@ -146,7 +156,7 @@ def list_repos(ctx: AnyMember, db: DbSession) -> list[RepoOut]:
 
 @router.get("/orgs/{org_id}/overview", response_model=OverviewOut)
 def overview(ctx: AnyMember, db: DbSession) -> OverviewOut:
-    repos = _repos(db, ctx.org.id)
+    repos = list(db.scalars(_repos(ctx.org.id)))
     ids = [r.id for r in repos]
     ci_states = list(_latest_ci(db, ids).values())
 

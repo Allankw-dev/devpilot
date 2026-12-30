@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Every list in pages (2026-12-30)
+
+- Repositories, members, invitations, teams and team members were returned whole. They now take `limit` (at most 100) and `offset`, like the
+  other lists. Without them the API gives the first 100.
+- The web app searches, filters and offers menus over whole lists, so it fetches further pages itself. It keeps a row once when a list
+  moves between two requests, and stops when a page brings nothing new: an API older than the web app ignores the page and sends
+  everything, which would otherwise have made it ask forever.
+- Issues and pull requests were ordered by a number that repeats across repositories; both now end with their id, so nothing can change
+  places between pages.
+- **Compression was not added to the API.** Render's documentation names Brotli for web services, and the one-server setup compresses in
+  Caddy; doing it again would only use processor time. To confirm on the live API. A list of 200 repositories is about 137 KB, and 10 KB
+  compressed.
+- Left as they are: a person's own workspaces in `/me` and a workspace's GitHub connections, which come inside another answer.
+
+Checks:
+
+- API: 2021 tests pass, 86 skipped. ruff and mypy clean. 11 tests are new, among them one that reads the API's own description and fails for any list
+  without a limit; before the change it named exactly these five.
+- PostgreSQL: the files with tests that need it, 610 passed; migrations apply, no drift.
+- Web: lint, types, 538 tests (9 new) and the production build pass.
+- Not checked: a workspace with more than 100 real repositories.
+
 ## Fewer free hours: the web app at Vercel (2026-12-30)
 
 The first real deploy on Render's free plan stopped: it made the settings and Redis, then failed on both web services without giving a

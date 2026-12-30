@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import AdminCtx, CurrentUser, DbSession
+from app.api.deps import AdminCtx, CurrentUser, DbSession, PageSize, PageStart
 from app.core.config import Settings, get_settings
 from app.core.roles import Role
 from app.db.models import Invitation, Membership, Organization, User
@@ -75,11 +75,17 @@ def _open(org_id: uuid.UUID) -> ColumnElement[bool]:
 
 
 @router.get("/orgs/{org_id}/invitations", response_model=list[InvitationOut])
-def list_invitations(ctx: AdminCtx, db: DbSession) -> list[InvitationOut]:
+def list_invitations(
+    ctx: AdminCtx, db: DbSession, limit: PageSize = 100, offset: PageStart = 0
+) -> list[InvitationOut]:
     """Invitations not yet accepted or withdrawn, newest first (expired ones included, marked)."""
     now = datetime.now(UTC)
     rows = db.scalars(
-        select(Invitation).where(_open(ctx.org.id)).order_by(Invitation.created_at.desc())
+        select(Invitation)
+        .where(_open(ctx.org.id))
+        .order_by(Invitation.created_at.desc(), Invitation.id)
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [_out(inv, now) for inv in rows]
 
