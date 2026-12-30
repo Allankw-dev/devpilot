@@ -7,6 +7,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+from app.core.error_tracking import is_valid_dsn
 from app.core.secrets import secret_box
 
 # Passwords that ship in examples and default images. Fine on a laptop, never on a server.
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     product_name: str = "DevPilot AI"
     environment: str = "development"
     log_level: str = "INFO"
+
+    # Error reports to Sentry (docs/ERROR_TRACKING.md). Unset: nothing is sent anywhere.
+    sentry_dsn: SecretStr | None = None
+    render_git_commit: str | None = None  # Render sets it; reports then name the deployed commit
 
     api_v1_prefix: str = "/api/v1"
     # NoDecode: accept plain "a,b" or a JSON list from env instead of forcing JSON
@@ -297,6 +302,11 @@ class Settings(BaseSettings):
         ]
 
     @property
+    def sentry_dsn_value(self) -> str | None:
+        """The DSN, or None when it is unset or left empty."""
+        return (self.sentry_dsn.get_secret_value().strip() or None) if self.sentry_dsn else None
+
+    @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() in {"production", "prod"}
 
@@ -309,8 +319,14 @@ class Settings(BaseSettings):
         secret = self.secrets_encryption_key
         if secret and secret.get_secret_value().strip() and secret_box(self) is None:
             problems.append("SECRETS_ENCRYPTION_KEY is not a valid key (docs/AI.md)")
+        dsn = self.sentry_dsn_value
+        if dsn and not is_valid_dsn(dsn):
+            problems.append("SENTRY_DSN is not a valid DSN (docs/ERROR_TRACKING.md)")
         if not self.is_production:
             return problems
+
+        if dsn and is_valid_dsn(dsn) and not dsn.startswith("https://"):
+            problems.append("SENTRY_DSN is not https://")
 
         if any(o.strip() != "*" and not o.startswith("https://") for o in self.cors_origins):
             problems.append("CORS_ORIGINS has an origin that is not https://")

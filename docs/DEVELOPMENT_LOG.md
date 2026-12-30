@@ -3,6 +3,36 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Error tracking with Sentry (2026-12-30)
+
+Crashes of the API, the worker and the browser can go to Sentry ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)). Off until a DSN is set.
+
+- A report is built from a fixed list of fields. Sentry's own integrations are off: by default they collect headers, bodies, query
+  values, variables and AI prompts, and add headers to calls to other services.
+- The API and worker report from the log, where crashed requests and jobs already end up, so no route or job changed.
+- The browser uses `@sentry/browser`, downloaded on the first crash only, instead of `@sentry/nextjs`, which brings build tools and
+  OpenTelemetry. A page that fails on the web server is reported by the browser with the code that finds it in the server's log.
+- A page that crashes now shows an error page with **Try again**.
+
+A review of the finished change found five problems that the first tests had missed, all fixed here with tests: a multi-line message and a
+page's address could reach a browser report through its stack; some browser and library messages quote data; the route's pattern
+lacked `/api/v1`; some mistyped DSNs crashed the API without naming the setting.
+
+Found on the way: per-minute limit tests can fail when a minute ends between two requests (seen once in this update's runs, in
+`test_invitations.py`). The limits themselves are right. Not fixed here.
+
+Checks:
+
+- API: 2009 tests pass, 86 skipped; 47 are new and read what a stand-in Sentry receives over HTTP. Taking the main protections
+  away one at a time made them fail. ruff and mypy clean.
+- PostgreSQL: the files with tests that need it, 591 passed; migrations apply, no drift.
+- Web: lint, types, 527 tests (28 new) and the production build pass.
+- Production images against a stand-in Sentry: a crashed page and an unhandled error in Edge, under the enforced security policy, and
+  a crashed job in a real Celery worker. Each arrived once, with none of the planted secrets.
+- Load (30 people), security and attack checks pass on a throwaway copy: no failed request, nothing from another workspace, 95% of answers within 0.45 s.
+- `pip-audit` and `npm audit`: no known vulnerabilities.
+- Not checked: Sentry itself (no project exists yet), so neither its display nor that it fetches the source maps.
+
 ## SQLAlchemy 2.1 (2026-12-30)
 
 SQLAlchemy 2.0.58 to 2.1.10, IBM Plex Mono 5.3.2 to 6.0.1 and anthropic 2.23.0 to 2.25.0.

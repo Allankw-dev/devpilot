@@ -64,6 +64,7 @@ One JSON object per line:
 |---|---|---|
 | `ENVIRONMENT` | `development` | `production` turns on HSTS and switches off the API docs |
 | `LOG_LEVEL` | `INFO` | `DEBUG` also shows probes and health-check tracebacks |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | none | report crashes of the API and worker, and of the browser, to Sentry ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)) |
 | `DB_CONNECT_TIMEOUT_SECONDS` | `5` | how long a database connection attempt may take |
 | `DATABASE_ROLE` | none | run every database connection as this unprivileged role, so row-level security applies (`/health` shows `row_level_security`) |
 | `AI_ORG_DAILY_REQUEST_LIMIT` | `0` | cap on AI requests (Ask, search, reviews, CI analyses, plans, drafts and starting an index) per workspace per UTC day; 0 is no cap |
@@ -137,5 +138,5 @@ the images in `apps/api/Dockerfile` and `apps/web/Dockerfile` ([`SELF_HOSTING.md
 
 ## Not available yet
 
-Metrics, tracing, queue-depth and worker health, error monitoring (Sentry), database pool
+Metrics, tracing, queue-depth and worker health, database pool
 monitoring, and restore tests (Render backs the database up; restoring has not been tried). They are on the roadmap, and none of them is claimed here.

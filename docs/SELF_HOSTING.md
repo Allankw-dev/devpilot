@@ -226,6 +226,8 @@ DevPilot never sends code anywhere you didn't configure.
   and diff lines that look like credentials are withheld first, but this is a safety net, not a
   guarantee. If code must not leave your network, don't connect that repository.
 - **Supabase:** handles sign-in (email, and GitHub identity if you enable it). It does not receive code.
+- **Sentry,** only if you set `SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN`: receives what kind of error happened and where in
+  DevPilot's code. No repository code, prompts, messages, addresses or people ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)).
 - Usage records store counts, token numbers, model names and error codes. Never prompts or replies.
 
 ## Updating

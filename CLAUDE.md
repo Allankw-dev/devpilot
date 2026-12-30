@@ -42,6 +42,9 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - CI logs are untrusted and may hold secrets: redact credential-looking lines before the model sees them, never store raw logs, check every quoted log line against what was sent, and never re-run or change a workflow.
 - Every API response carries `X-Request-ID`, and every log line written during a request shares it.
   Never log query strings, headers, request bodies, tokens or chunk text. Health probes stay quiet.
+- Crash reports (`docs/ERROR_TRACKING.md`) are built from a fixed list of fields in `app/core/error_tracking.py` and
+  `apps/web/lib/sentry-client.ts`. Never add a message, variable, address or person to it, or turn on Sentry's own integrations.
+  Log messages are fixed text with `%s`, never f-strings: the text is sent, the values aren't.
 - `/health/live` touches no dependency; `/health/ready` checks PostgreSQL and Redis and returns 503 when
   either is down. Neither ever returns the cause of a failure.
 - Web security headers live in `apps/web/lib/security-headers.mjs`. The CSP is enforced in production

@@ -41,6 +41,9 @@ BACKUP_PING_URL=
 
 # ---- Optional ----
 # WORKER_CONCURRENCY=2
+# Crash reports (docs/ERROR_TRACKING.md): one Sentry project for the API, one for the web app.
+# SENTRY_DSN=
+# NEXT_PUBLIC_SENTRY_DSN=
 # AI_MAX_CONCURRENT_CALLS=0
 # AI_ORG_DAILY_REQUEST_LIMIT=0
 # SMTP_HOST=

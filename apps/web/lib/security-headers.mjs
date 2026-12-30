@@ -24,11 +24,12 @@ export const PADDLE_FRAME_ORIGINS = ["https://buy.paddle.com", "https://sandbox-
 export const PADDLE_CONNECT_ORIGIN = "https://*.paddle.com";
 
 /**
- * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean }} options
+ * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean, sentryDsn?: string }} options
  * @returns {string}
  */
-export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl, paddle = false }) {
-  const connect = ["'self'", originOf(apiUrl), originOf(supabaseUrl)].filter(Boolean);
+export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl, paddle = false, sentryDsn }) {
+  // Crash reports (docs/ERROR_TRACKING.md): the DSN's origin, only when the app is built with one.
+  const connect = ["'self'", originOf(apiUrl), originOf(supabaseUrl), originOf(sentryDsn)].filter(Boolean);
   if (paddle) connect.push(PADDLE_CONNECT_ORIGIN);
   // `next dev` needs eval for hot reload and a websocket back to the dev server.
   if (!isProd) connect.push("ws://localhost:*", "ws://127.0.0.1:*");
@@ -53,7 +54,7 @@ export function contentSecurityPolicy({ isProd, apiUrl, supabaseUrl, paddle = fa
 }
 
 /**
- * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean }} options
+ * @param {{ isProd: boolean, apiUrl?: string, supabaseUrl?: string, paddle?: boolean, sentryDsn?: string }} options
  * @returns {{ key: string, value: string }[]}
  */
 export function securityHeaders(options) {

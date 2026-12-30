@@ -67,6 +67,15 @@ def _incoming_request_id(scope: Scope) -> str:
     return uuid.uuid4().hex
 
 
+def _route_pattern(scope: Scope) -> str | None:
+    """`GET /api/v1/orgs/{org_id}`: the route as written in the code, without anyone's ids."""
+    # FastAPI's route object leaves out the prefixes its router was included with; the full pattern
+    # is in FastAPI's own notes. If an update moves those, the report has the shorter one.
+    included = (scope.get("fastapi") or {}).get("effective_route_context")
+    pattern = getattr(included, "path", None) or getattr(scope.get("route"), "path", None)
+    return f"{scope['method']} {pattern}" if isinstance(pattern, str) else None
+
+
 class RequestIdMiddleware:
     """The outermost layer. CORS answers preflight (OPTIONS) requests itself, so those never reach
     `RequestContextMiddleware` inside it. This gives every request its id first, and puts the id
@@ -132,7 +141,10 @@ class RequestContextMiddleware:
             try:
                 await self.app(scope, receive, send_with_headers)
             except Exception:
-                logger.exception("Unhandled error while handling a request")
+                logger.exception(
+                    "Unhandled error while handling a request",
+                    extra={"route": _route_pattern(scope)},  # for the error report
+                )
                 if response_started:  # too late to send an error page; let the server close it
                     raise
                 response = JSONResponse(
