@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Limit tests no longer depend on the time of day (2026-12-30)
+
+Usage limits count per clock minute. A test that used up a limit failed when a minute happened to end between two of its requests. The limits
+themselves are right, and no code of the app changed.
+
+- Making the minute end between any two requests showed 13 tests with this flaw, among them `test_test_drafts.py` (which failed once on 2026-12-18
+  without an explanation) and the ones named in earlier entries.
+- Every test now sees one fixed time for limits and the AI token budget (`limit_clock` in `tests/conftest.py`), so new tests get it without
+  asking. It also covers daily limits when a run passes midnight UTC. Four separate workarounds are gone.
+- A new test moves that clock: whoever waits as long as `Retry-After` says gets through, and a second earlier does not.
+
+Checks:
+
+- With a clock that ends the minute between any two requests: 13 tests failed before. Now every test file that touches a limit passes with that clock (1463 tests).
+- API: 2039 tests pass, 86 skipped. ruff and mypy clean.
+- PostgreSQL: the files with tests that need it, 629 passed; migrations apply, no drift.
+- Web, unchanged: lint, types, 557 tests and the production build pass.
+
 ## The first visit to a server someone else runs (2026-12-30)
 
 `GETTING_STARTED.md` was written before the free online setup, and some texts in the app spoke to the person who runs the server.

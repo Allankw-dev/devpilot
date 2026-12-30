@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.deps import get_llm, get_llm_getter
 from app.core.config import Settings, get_settings
 from app.main import app
-from app.services import limits
 from app.services.github.client import GitHubClient
 from app.services.indexing import retrieval
 from app.services.indexing.pipeline import request_index, run_index
@@ -301,13 +300,9 @@ def test_a_long_readme_cannot_fill_every_slot_when_files_are_capped(env: IndexEn
     assert "auth/login.py" in {h.path for h in capped}  # real code makes it into the answer
 
 
-def test_searches_take_a_rate_limited_slot(
-    env: IndexEnv, gh_settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_searches_take_a_rate_limited_slot(env: IndexEnv, gh_settings: Settings) -> None:
     configured = app.dependency_overrides[get_settings]()
     app.dependency_overrides[get_settings] = lambda: configured.model_copy(
         update={"search_rate_limit_per_minute": 2}
     )
-    monkeypatch.setattr(limits, "_bucket", lambda now, window_seconds: 1)  # one rate window
-
     assert [search(env, query="invoice").status_code for _ in range(3)] == [200, 200, 429]

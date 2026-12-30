@@ -3,6 +3,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 import httpx
@@ -23,7 +24,9 @@ from app.db import models  # noqa: F401
 from app.db.session import Base, get_db
 from app.db.tenancy import apply_rls
 from app.main import app
+from app.services import limits
 from app.services.github.client import GitHubClient
+from app.services.llm import budget
 from tests.github_helpers import (
     CLIENT_ID,
     CLIENT_SECRET,
@@ -140,6 +143,26 @@ def db(engine: Engine) -> Iterator[Session]:
     """A session as a background worker has it: it sees every organization (system mode)."""
     with sessionmaker(bind=engine, expire_on_commit=False, info={"system": True})() as session:
         yield session
+
+
+class LimitClock:
+    """The time that usage limits see: the test's start, until the test sets `at`."""
+
+    def __init__(self) -> None:
+        self.at = datetime.now(UTC)
+
+    def now(self, _tz: tzinfo) -> datetime:
+        return self.at
+
+
+@pytest.fixture(autouse=True)
+def limit_clock(monkeypatch: pytest.MonkeyPatch) -> LimitClock:
+    """Limits count per clock minute and UTC day. With the real clock, a test that uses up a limit
+    fails whenever a minute happens to end between two of its requests."""
+    clock = LimitClock()
+    monkeypatch.setattr(limits, "datetime", clock)
+    monkeypatch.setattr(budget, "datetime", clock)
+    return clock
 
 
 @dataclass
