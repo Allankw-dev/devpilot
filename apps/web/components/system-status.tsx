@@ -30,7 +30,10 @@ export function SystemStatus() {
   if (isError || !data) {
     return (
       <div role="alert" className="space-y-3">
-        <p className="text-danger">Can’t reach the API. Start it with the steps in the README.</p>
+        <p className="text-danger">
+          Can’t reach the server. It may be starting up, which can take a minute or two. If you run it yourself, check
+          that the API is running.
+        </p>
         <button
           onClick={() => refetch()}
           className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground"

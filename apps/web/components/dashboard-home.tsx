@@ -23,6 +23,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { aiApi, ApiError, authedApi, dashboardApi, type DashboardData } from "@/lib/api";
+import { config } from "@/lib/config";
 import { ago } from "@/lib/format";
 import { accessToken } from "@/lib/supabase/token";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,19 @@ function ExternalLink({ href, children }: { href: string | null; children: React
   );
 }
 
+function GuideLink() {
+  return (
+    <a
+      href={config.guideUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-sm text-primary underline underline-offset-2"
+    >
+      Read the getting started guide
+    </a>
+  );
+}
+
 function CreateWorkspace() {
   const queryClient = useQueryClient();
   const { select } = useWorkspace();
@@ -135,6 +149,9 @@ function CreateWorkspace() {
       {create.isError && (
         <ErrorState className="mt-2">{create.error instanceof Error ? create.error.message : "Could not create it."}</ErrorState>
       )}
+      <p className="mt-4">
+        <GuideLink />
+      </p>
     </Card>
   );
 }
@@ -263,9 +280,12 @@ export function DashboardHome() {
         <EmptyState
           title="Connect GitHub to get started"
           action={
-            <Link href="/integrations" className={buttonVariants({ variant: "primary" })}>
-              Connect GitHub
-            </Link>
+            <div className="flex flex-col items-center gap-3">
+              <Link href="/integrations" className={buttonVariants({ variant: "primary" })}>
+                Connect GitHub
+              </Link>
+              <GuideLink />
+            </div>
           }
         >
           DevPilot reads your repositories, pull requests, issues and CI runs (read-only), then the AI can review pull requests, explain failed builds and answer questions about your code.

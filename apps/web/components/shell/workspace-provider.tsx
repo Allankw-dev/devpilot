@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo } from "react";
 
+import { SlowStartNote } from "@/components/slow-start-note";
 import { ErrorState } from "@/components/ui/states";
 import { ApiError, authedApi, type Me, type OrgWithRole } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
@@ -54,8 +55,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   if (unauthenticated) return null;
   if (me.isPending) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground" role="status">
-        Loading your workspace…
+      <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center text-sm text-muted-foreground" role="status">
+        <span>Loading your workspace…</span>
+        <SlowStartNote />
       </div>
     );
   }

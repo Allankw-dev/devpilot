@@ -178,10 +178,11 @@ describe("watchForCrashes", () => {
 
   it("ignores browser extensions, cancelled requests, lost connections and the API's own answers", async () => {
     stop = (await load()).watchForCrashes();
-    const { ApiError } = await import("@/lib/api");
+    const { ApiError, NoAnswerError } = await import("@/lib/api");
     fail(crash(new TypeError("a is not a function"), "chrome-extension://abcdef/content.js"));
     reject(crash(Object.assign(new Error("aborted"), { name: "AbortError" })));
     reject(crash(new TypeError("Failed to fetch")));
+    reject(crash(new NoAnswerError(new TypeError("Failed to fetch"))));
     reject(crash(new ApiError("Not a member", 403)));
     fail("Script error.");
     await reports(0);

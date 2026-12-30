@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { SystemStatus } from "@/components/system-status";
 import { Card } from "@/components/ui/card";
 import { orgApi } from "@/lib/api";
+import { config } from "@/lib/config";
 import { accessToken } from "@/lib/supabase/token";
 
 export function IntegrationsPage() {
@@ -49,7 +50,14 @@ export function IntegrationsPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Repository metadata, contents, pull requests, issues, and Actions (workflow runs and logs). DevPilot only
           reads them. Posting a merge brief is the one exception: it also needs <em>Pull requests: write</em>, an admin
-          has to allow it for the repository, and a person confirms each comment. Details are in <code className="font-mono">docs/GITHUB.md</code>.
+          has to allow it for the repository, and a person confirms each comment. <a
+            href={`${config.repoUrl}/blob/main/docs/GITHUB.md`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-2"
+          >
+            More about these permissions
+          </a>
         </p>
       </Card>
 

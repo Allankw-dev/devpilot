@@ -38,16 +38,16 @@ export default function Home() {
         <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandMark className="h-8 w-8" />
-            <span className="text-sm font-semibold">{config.productName}</span>
+            <span className="whitespace-nowrap text-sm font-semibold">{config.productName}</span>
           </Link>
           <nav aria-label="Site" className="flex items-center gap-1 text-sm">
             <a href={config.docsUrl} className="rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground">
               Docs
             </a>
-            <a href={config.repoUrl} className="rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground">
+            <a href={config.repoUrl} className="hidden rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground sm:block">
               GitHub
             </a>
-            <Link href="/login" className="rounded-md bg-primary px-3.5 py-1.5 font-medium text-primary-foreground hover:bg-primary/90">
+            <Link href="/login" className="whitespace-nowrap rounded-md bg-primary px-3.5 py-1.5 font-medium text-primary-foreground hover:bg-primary/90">
               Sign in
             </Link>
           </nav>
@@ -66,11 +66,11 @@ export default function Home() {
               <Link href="/login" className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-10 px-5")}>
                 Sign in
               </Link>
-              <a href={config.docsUrl} className={cn(buttonVariants({ variant: "outline", size: "md" }), "h-10 border-border bg-transparent px-5 hover:bg-muted")}>
-                Read the docs
+              <a href={config.guideUrl} className={cn(buttonVariants({ variant: "outline", size: "md" }), "h-10 border-border bg-transparent px-5 hover:bg-muted")}>
+                Getting started
               </a>
             </div>
-            <p className="mt-6 text-sm text-muted-foreground">Open source under Apache-2.0. It runs on your own machine with Docker Compose.</p>
+            <p className="mt-6 text-sm text-muted-foreground">Open source under Apache-2.0. You can also run it on your own machine with Docker Compose.</p>
           </div>
           <HeroArt className="mx-auto w-full max-w-xl" />
         </section>

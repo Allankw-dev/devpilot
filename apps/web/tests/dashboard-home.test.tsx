@@ -81,6 +81,24 @@ describe("<DashboardHome>", () => {
     expect(dashboardGet).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["has no workspace yet", null],
+    ["hasn't connected GitHub yet", ORG],
+  ])("offers the guide to someone who %s", async (_who, org) => {
+    currentOrg = org;
+    dashboardGet.mockResolvedValue(data({ github_connected: false }));
+    renderWithQuery(<DashboardHome />);
+    const guide = await screen.findByRole("link", { name: "Read the getting started guide" });
+    expect(guide).toHaveAttribute("href", expect.stringMatching(/\/docs\/GETTING_STARTED\.md$/));
+  });
+
+  it("doesn't show the guide once GitHub is connected", async () => {
+    dashboardGet.mockResolvedValue(data());
+    renderWithQuery(<DashboardHome />);
+    await screen.findByRole("region", { name: "Summary" });
+    expect(screen.queryByRole("link", { name: /getting started/ })).not.toBeInTheDocument();
+  });
+
   it("shows the page title and the workspace", async () => {
     dashboardGet.mockResolvedValue(data());
     renderWithQuery(<DashboardHome />);

@@ -19,8 +19,27 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Nothing came back: the server is starting, down, or the connection was lost. Not an ApiError, because the API
+ * said nothing. A change may still have been made, so the text asks for a reload before trying again.
+ */
+export class NoAnswerError extends Error {
+  constructor(cause: unknown) {
+    super("No answer from the server. It may be starting up: wait a minute, reload the page, then try again.", { cause });
+  }
+}
+
+/** `fetch` from our API, with words people understand in place of the browser's "Failed to fetch". */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${config.apiUrl}/api/v1${path}`, init);
+  } catch (error) {
+    throw new NoAnswerError(error);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${config.apiUrl}/api/v1${path}`, {
+  const res = await send(path, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
     cache: "no-store",
@@ -61,7 +80,7 @@ function errorDetail(body: { detail?: unknown } | null): string | null {
 }
 
 async function authed<T>(path: string, token: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${config.apiUrl}/api/v1${path}`, {
+  const res = await send(path, {
     ...init,
     headers: {
       "Content-Type": "application/json",

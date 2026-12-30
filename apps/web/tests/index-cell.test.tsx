@@ -60,6 +60,21 @@ describe("<IndexCell> and the dependency map", () => {
   });
 });
 
+describe("a job that waits long", () => {
+  const longAgo = () => new Date(Date.now() - 5 * 60_000).toISOString();
+
+  it("says what to do when it never starts", () => {
+    show({ status: "queued", queued_at: longAgo() });
+    expect(screen.getByText(/cancel it and start it again/)).toBeInTheDocument();
+  });
+
+  it("doesn't suggest cancelling one that is waiting for its next automatic try", () => {
+    show({ status: "queued", queued_at: longAgo(), error: "Rate limited. Retrying automatically." });
+    expect(screen.getByText(/Retrying automatically/)).toBeInTheDocument();
+    expect(screen.queryByText(/cancel it and start it again/)).not.toBeInTheDocument();
+  });
+});
+
 describe("labels and notes", () => {
   it("names the map-only state in the repository list", () => {
     expect(INDEX_LABEL.mapped).toBe("Map ready");
