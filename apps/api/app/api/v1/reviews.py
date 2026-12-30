@@ -226,7 +226,11 @@ def list_pull_requests(
         .join(Repository, Repository.id == PullRequest.repo_id)
         .join(GithubInstallation, GithubInstallation.id == Repository.installation_id)
         .where(GithubInstallation.org_id == ctx.org.id)
-        .order_by(PullRequest.gh_updated_at.desc().nulls_last(), PullRequest.number.desc())
+        .order_by(
+            PullRequest.gh_updated_at.desc().nulls_last(),
+            PullRequest.number.desc(),
+            PullRequest.id,
+        )
         .limit(limit)
         .offset(offset)
     )

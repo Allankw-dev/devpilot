@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import AdminCtx, AnyMember, DbSession
+from app.api.deps import AdminCtx, AnyMember, DbSession, PageSize, PageStart
 from app.db.models import Membership, Team, TeamMember
 from app.schemas import TeamCreate, TeamMemberAdd, TeamMemberOut, TeamOut
 from app.services.audit import record_audit
@@ -30,13 +30,17 @@ def _team_out(team: Team, member_count: int) -> TeamOut:
 
 
 @router.get("", response_model=list[TeamOut])
-def list_teams(ctx: AnyMember, db: DbSession) -> list[TeamOut]:
+def list_teams(
+    ctx: AnyMember, db: DbSession, limit: PageSize = 100, offset: PageStart = 0
+) -> list[TeamOut]:
     rows = db.execute(
         select(Team, func.count(TeamMember.user_id))
         .outerjoin(TeamMember, TeamMember.team_id == Team.id)
         .where(Team.org_id == ctx.org.id)
         .group_by(Team.id)
-        .order_by(Team.name)
+        .order_by(Team.name, Team.id)
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [_team_out(team, count) for team, count in rows]
 
@@ -82,10 +86,20 @@ def delete_team(team_id: uuid.UUID, ctx: AdminCtx, db: DbSession) -> None:
 
 
 @router.get("/{team_id}/members", response_model=list[TeamMemberOut])
-def list_team_members(team_id: uuid.UUID, ctx: AnyMember, db: DbSession) -> list[TeamMemberOut]:
+def list_team_members(
+    team_id: uuid.UUID,
+    ctx: AnyMember,
+    db: DbSession,
+    limit: PageSize = 100,
+    offset: PageStart = 0,
+) -> list[TeamMemberOut]:
     team = _get_team(db, ctx.org.id, team_id)
     members = db.scalars(
-        select(TeamMember).where(TeamMember.team_id == team.id).order_by(TeamMember.created_at)
+        select(TeamMember)
+        .where(TeamMember.team_id == team.id)
+        .order_by(TeamMember.created_at, TeamMember.user_id)
+        .limit(limit)
+        .offset(offset)
     ).unique()
     return [
         TeamMemberOut(user_id=m.user_id, email=m.user.email, display_name=m.user.display_name)

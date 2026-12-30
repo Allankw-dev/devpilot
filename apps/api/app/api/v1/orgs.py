@@ -4,7 +4,15 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import AdminCtx, AnyMember, CurrentUser, DbSession, OwnerCtx
+from app.api.deps import (
+    AdminCtx,
+    AnyMember,
+    CurrentUser,
+    DbSession,
+    OwnerCtx,
+    PageSize,
+    PageStart,
+)
 from app.core.roles import Role
 from app.db.models import Membership, Organization
 from app.schemas import (
@@ -96,9 +104,16 @@ def delete_org(ctx: OwnerCtx, db: DbSession) -> None:
 
 
 @router.get("/{org_id}/members", response_model=list[MemberOut])
-def list_members(ctx: AnyMember, db: DbSession) -> list[MemberOut]:
+def list_members(
+    ctx: AnyMember, db: DbSession, limit: PageSize = 100, offset: PageStart = 0
+) -> list[MemberOut]:
+    """Members, longest-standing first."""
     members = db.scalars(
-        select(Membership).where(Membership.org_id == ctx.org.id).order_by(Membership.created_at)
+        select(Membership)
+        .where(Membership.org_id == ctx.org.id)
+        .order_by(Membership.created_at, Membership.user_id)
+        .limit(limit)
+        .offset(offset)
     ).unique()
     return [_member_out(m) for m in members]
 

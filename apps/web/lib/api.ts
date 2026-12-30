@@ -78,6 +78,23 @@ async function authed<T>(path: string, token: string, init?: RequestInit): Promi
   return body as T;
 }
 
+const PAGE = 100; // the most the API gives at once
+
+/**
+ * A whole list, page by page, for the pages that search, filter or choose from all of it. A list can move
+ * between two requests (a push reorders repositories), so a row that comes twice is kept once. It also stops
+ * when a page brings nothing new: an API older than this web app ignores the page and sends everything.
+ */
+async function everyPage<T>(path: string, token: string, idOf: (row: T) => string): Promise<T[]> {
+  const rows = new Map<string, T>();
+  for (let offset = 0; ; offset += PAGE) {
+    const page = await authed<T[]>(`${path}?limit=${PAGE}&offset=${offset}`, token);
+    const before = rows.size;
+    for (const row of page) if (!rows.has(idOf(row))) rows.set(idOf(row), row);
+    if (page.length < PAGE || rows.size === before) return [...rows.values()];
+  }
+}
+
 export const authedApi = {
   me: (token: string) => authed<Me>("/me", token),
   createOrg: (token: string, name: string) =>
@@ -166,7 +183,7 @@ export interface Overview {
 export const orgApi = {
   org: (token: string, orgId: string) => authed<OrgWithRole>(`/orgs/${orgId}`, token),
   overview: (token: string, orgId: string) => authed<Overview>(`/orgs/${orgId}/overview`, token),
-  repos: (token: string, orgId: string) => authed<Repo[]>(`/orgs/${orgId}/repos`, token),
+  repos: (token: string, orgId: string) => everyPage<Repo>(`/orgs/${orgId}/repos`, token, (r) => r.id),
   githubStatus: (token: string, orgId: string) =>
     authed<GithubStatus>(`/orgs/${orgId}/github`, token),
   installUrl: (token: string, orgId: string) =>
@@ -849,7 +866,7 @@ export interface InvitationAccepted {
 }
 
 export const invitationsApi = {
-  list: (token: string, orgId: string) => authed<Invitation[]>(`/orgs/${orgId}/invitations`, token),
+  list: (token: string, orgId: string) => everyPage<Invitation>(`/orgs/${orgId}/invitations`, token, (i) => i.id),
   create: (token: string, orgId: string, email: string, role: Role) =>
     authed<InvitationCreated>(`/orgs/${orgId}/invitations`, token, {
       method: "POST",
@@ -879,7 +896,7 @@ export interface TeamMember {
 }
 
 export const membersApi = {
-  list: (token: string, orgId: string) => authed<Member[]>(`/orgs/${orgId}/members`, token),
+  list: (token: string, orgId: string) => everyPage<Member>(`/orgs/${orgId}/members`, token, (m) => m.user_id),
   setRole: (token: string, orgId: string, userId: string, role: Role) =>
     authed<Member>(`/orgs/${orgId}/members/${userId}`, token, { method: "PATCH", body: JSON.stringify({ role }) }),
   remove: (token: string, orgId: string, userId: string) =>
@@ -887,13 +904,13 @@ export const membersApi = {
 };
 
 export const teamsApi = {
-  list: (token: string, orgId: string) => authed<Team[]>(`/orgs/${orgId}/teams`, token),
+  list: (token: string, orgId: string) => everyPage<Team>(`/orgs/${orgId}/teams`, token, (t) => t.id),
   create: (token: string, orgId: string, name: string) =>
     authed<Team>(`/orgs/${orgId}/teams`, token, { method: "POST", body: JSON.stringify({ name }) }),
   remove: (token: string, orgId: string, teamId: string) =>
     authed<void>(`/orgs/${orgId}/teams/${teamId}`, token, { method: "DELETE" }),
   members: (token: string, orgId: string, teamId: string) =>
-    authed<TeamMember[]>(`/orgs/${orgId}/teams/${teamId}/members`, token),
+    everyPage<TeamMember>(`/orgs/${orgId}/teams/${teamId}/members`, token, (m) => m.user_id),
   addMember: (token: string, orgId: string, teamId: string, userId: string) =>
     authed<TeamMember>(`/orgs/${orgId}/teams/${teamId}/members`, token, {
       method: "POST",

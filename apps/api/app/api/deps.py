@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import BackgroundTasks, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,6 +28,10 @@ from app.services.users import sync_user
 bearer_scheme = HTTPBearer(auto_error=False)
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+# Every list comes in pages (tests/test_list_limits.py checks each one).
+PageSize = Annotated[int, Query(ge=1, le=100)]
+PageStart = Annotated[int, Query(ge=0, le=100_000)]
 
 
 def get_current_user(

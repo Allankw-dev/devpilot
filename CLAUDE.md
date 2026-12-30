@@ -64,6 +64,8 @@ Postgres + pgvector, Redis, Celery (worker: `celery -A app.jobs.celery_app worke
 - A request holds at most one database connection, plus a second one only for something short that never needs a third
   (rate counters, usage records). `get_db` lets 15 requests work at a time per process so those always find one free;
   anything else that takes a second connection can freeze the API (`app/db/session.py`, found by the load test).
+- Every GET route that returns a list takes `limit: PageSize` and `offset: PageStart` (`app/api/deps.py`) and ends its `ORDER BY`
+  with a unique column, or rows can repeat or go missing between pages; `tests/test_list_limits.py` checks the limits.
 - Take an AI usage slot with `services/limits` (`enforce_user_rate`, `enforce_org_daily`) **before** any
   AI call. Never count finished calls and compare: concurrent requests would all pass.
 - Member, team, GitHub-connection and AI-work actions call `record_audit` in the same transaction as the
