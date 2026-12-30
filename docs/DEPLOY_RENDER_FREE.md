@@ -68,6 +68,8 @@ the repository, and set **Root Directory** to `apps/web`. Add these under **Envi
 | `NEXT_PUBLIC_SUPABASE_URL` | the same as `SUPABASE_URL` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase, Project Settings, API Keys, the publishable key |
 | `NEXT_PUBLIC_SENTRY_DSN` | optional: crash reports ([`ERROR_TRACKING.md`](ERROR_TRACKING.md)) |
+| `NEXT_PUBLIC_SITE_URL` | optional, and only once step 5 passes: the web app's address, so search engines list its home page ([`MARKETING.md`](MARKETING.md)) |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | optional: the code from Google Search Console |
 <!-- vercel-settings -->
 
 Deploy, and note the project's address, for example `https://devpilot.vercel.app`. `apps/web/vercel.json` makes Vercel build only

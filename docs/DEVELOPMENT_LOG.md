@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The home page can be found, once it should be (2026-12-30)
+
+The public site had no `robots.txt`, sitemap, canonical address or share picture, and described itself as an "AI-powered developer productivity platform".
+[`MARKETING.md`](MARKETING.md) now says what DevPilot is, for whom, and what backs it up; the home page and the README follow it.
+
+- **Hidden unless it asks to be listed.** Every page says `noindex`. Only the home page opts in, and only in a build with `NEXT_PUBLIC_SITE_URL`. So the online site
+  stays out of search results until its API works, and copies that other people run never compete with it. A wrongly written address stops the build.
+- **The home page** leads with the merge brief and Impact, which it didn't mention, and shows the review score with its false alarms. A test compares
+  those numbers with `REVIEW_SCORE.md`.
+- **Left out on purpose:** `llms.txt` (Google says it ignores it), FAQ markup (no longer shown since May 2026), and rating or software markup, because
+  there are no real reviews to show.
+- The name is not unique: other products are called DevPilot, one of them an AI coding tool.
+
+Checks:
+
+- Web: lint, types, 568 tests (11 new) and the production build pass.
+- Two production builds, with and without a public address, read the way a crawler does: status, title, description, robots, canonical, share picture,
+  `robots.txt`, `sitemap.xml`, and the main text in the HTML the server sends. A missing page is a 404.
+- In a real browser, desktop and 360 px, light and dark: the security policy blocks nothing, no sideways scroll, layout shift at most 0.02. The main
+  content showed within 0.6 s once the browser was warm; that is on this computer, not on a phone network.
+- Load, security and attack checks pass on a throwaway copy built from the changed Dockerfile.
+- API: 2039 tests pass, 86 skipped. PostgreSQL: the files with tests that need it, 629 passed; migrations apply, no drift. No Python code changed.
+- Not checked: Google, Bing or a real share preview. The site isn't listed until its address is set.
+
 ## Limit tests no longer depend on the time of day (2026-12-30)
 
 Usage limits count per clock minute. A test that used up a limit failed when a minute happened to end between two of its requests. The limits

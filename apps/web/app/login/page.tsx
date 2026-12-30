@@ -6,6 +6,8 @@ import { LoginForm } from "@/components/login-form";
 import { config } from "@/lib/config";
 import { supabaseConfigured } from "@/lib/supabase/env";
 
+export const metadata = { title: "Sign in" };
+
 export default async function LoginPage({
   searchParams,
 }: {

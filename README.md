@@ -1,7 +1,13 @@
 # DevPilot AI
 
-Your AI engineering partner. Open-source AI developer productivity platform: index your repositories,
-ask questions about your code with checked citations, review pull requests and understand failed CI runs.
+**Know what to check before you merge.** DevPilot AI is an open-source code review tool for GitHub. It shows which files in a pull request
+to read first, what the change can break, and where the possible bugs are. It also explains failed CI runs and answers questions about your
+code with checked citations.
+
+- **What to read first:** fixed rules, not an AI, order the files: serious findings, many files depending on them, no test reaching them.
+- **Measured, mistakes included:** on 30 small examples of our own, the AI review caught 20 of 20 known bugs, and 5 of 10 changes without a
+  bug got a finding anyway ([every result](docs/REVIEW_SCORE.md)).
+- **Read-only by default:** the only thing it can post is a merge brief, after a person confirms the exact text.
 
 **Status: early development.** GitHub access is read-only, except for a merge brief a person chooses to post. To run it on the internet, see [`docs/DEPLOY_SERVER.md`](docs/DEPLOY_SERVER.md) (one server, free on Oracle Cloud), [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) (Render, paid) or [`docs/DEPLOY_RENDER_FREE.md`](docs/DEPLOY_RENDER_FREE.md) (Render and Neon, free, with limits); none has been checked end to end on the real service yet.
 See [`ROADMAP.md`](ROADMAP.md) for what is planned and [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)

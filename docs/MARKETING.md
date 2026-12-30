@@ -1,0 +1,57 @@
+# What DevPilot is, in the same words everywhere
+
+The home page, the README, posts and emails all start from this page. If one of them needs to say something else, change it here first.
+
+## The short version
+
+| | |
+|---|---|
+| **For** | developers and small teams on GitHub who review more pull requests than they can read closely, many of them written with AI |
+| **The problem** | the diff shows what changed, not what matters: which file to open first, and what else could break |
+| **DevPilot** | shows what to read first, what the change can break, and possible bugs in it |
+| **Headline** | Know what to check before you merge. |
+| **In search results** | open-source AI code review for GitHub |
+| **The one thing a visitor should do** | sign in and look at the merge brief of one of their own pull requests |
+
+## Three things that back it up
+
+1. **The reading order isn't an AI's opinion.** Fixed rules put files on top because of serious findings, the number of files that depend on them,
+   or no test reaching them. Without an AI key it still works, from the dependency map ([`REVIEWS.md`](REVIEWS.md)).
+2. **We publish how often the review is wrong.** 20 of 20 known bugs caught, and 5 of 10 changes without a bug got a finding anyway, on small
+   examples we wrote ourselves ([`REVIEW_SCORE.md`](REVIEW_SCORE.md)). Always give both numbers, and say who wrote the examples.
+3. **It stays out of your repository.** It reads. The one thing it can post is a merge brief, after an admin allows it and a person confirms
+   the exact text ([`GITHUB.md`](GITHUB.md)).
+
+## What is not special
+
+Other tools are open source, run on your own server or use your own AI key too, such as PR-Agent and Kodus. Mention these as facts,
+never as "the only" or "the first".
+
+Several other products are called DevPilot, one of them an AI coding tool. Always write **DevPilot AI**, with a link.
+
+## Words
+
+- **Say:** possible bug, finding, read first, depends on, no test reaches it, checked against the real diff.
+- **Don't say:** safe to merge, finds all bugs, AI-powered, revolutionary, 10x, trusted by.
+- **Always true limits:** Impact reads Python, JavaScript and TypeScript imports only. A finding's place in the diff is checked; its reasoning is not.
+- Never invent users, numbers, quotes or reviews. If something isn't live yet, say so or don't mention it.
+
+## Search engines
+
+Every page asks not to be listed. Only the home page asks to be, and only when the site is built with its public address. So a private server,
+or a copy someone runs, never appears in search results.
+
+**When the online server works from end to end**, and not before:
+
+1. Set `NEXT_PUBLIC_SITE_URL` to the web app's address and build again. `https://<address>/robots.txt` now names the sitemap, and
+   `https://<address>/sitemap.xml` lists the home page.
+2. In [Google Search Console](https://search.google.com/search-console) add the address as a **URL prefix**, choose **HTML tag**, put the code from
+   its `content="…"` in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, build again, then choose **Verify**. Submit `sitemap.xml` there.
+3. In [Bing Webmaster Tools](https://www.bing.com/webmasters) import the site from Search Console. ChatGPT, Claude and Perplexity use their own
+   crawlers, which `robots.txt` lets in.
+
+**To list another page**, give it its own `title`, `description`, `alternates.canonical` and `robots`, as `app/page.tsx` does, and add it to
+`app/sitemap.ts`. `tests/seo.test.tsx` names the pages that may be listed. Add one only when it answers something people search for better than
+what they find today, preferably with our own measurements.
+
+**Each month** look at which searches showed the page, which were clicked, and what changed. Report the numbers as they are.
