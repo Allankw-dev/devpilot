@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Close navigation"
-            className="absolute inset-0 bg-black/60"
+            className="drawer-backdrop absolute inset-0 bg-black/60"
             onClick={() => setDrawer(false)}
           />
           <aside
@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-border outline-none"
+            className="drawer-panel absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-border outline-none"
           >
             <Sidebar collapsed={false} onNavigate={() => setDrawer(false)} onClose={() => setDrawer(false)} />
           </aside>

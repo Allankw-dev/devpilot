@@ -19,18 +19,35 @@ function lines() {
   }));
 }
 
-export function HeroArt({ className }: { className?: string }) {
-  const rows = lines();
-  const bandTop = ROW_Y0 + CITED[0] * ROW_STEP - 7;
-  const bandHeight = CITED.length * ROW_STEP;
-  const bandBottom = bandTop + bandHeight;
+const BAND_TOP = ROW_Y0 + CITED[0] * ROW_STEP - 7;
+const BAND_HEIGHT = CITED.length * ROW_STEP;
+const BAND_BOTTOM = BAND_TOP + BAND_HEIGHT;
+
+const VIEW_BOX = "0 0 560 500";
+export const HERO_ART_LABEL = "Illustration: a question linked to the lines of code that answer it";
+
+/** One layer of the picture on its own, for the home page, which sets them at different depths. */
+export function ArtLayer({ children }: { children: React.ReactNode }) {
   return (
-    <svg
-      viewBox="0 0 560 500"
-      role="img"
-      aria-label="Illustration: a question linked to the lines of code that answer it"
-      className={className}
-    >
+    <svg viewBox={VIEW_BOX} aria-hidden>
+      {children}
+    </svg>
+  );
+}
+
+export function HeroArt({ className }: { className?: string }) {
+  return (
+    <svg viewBox={VIEW_BOX} role="img" aria-label={HERO_ART_LABEL} className={className}>
+      <ArtPanel />
+      <ArtCode />
+      <ArtQuestion />
+    </svg>
+  );
+}
+
+export function ArtPanel() {
+  return (
+    <>
       <rect x=".5" y=".5" width="559" height="499" rx="16" fill="#1A1F25" stroke="#262D35" />
       {[28, 44, 60].map((cx) => (
         <circle key={cx} cx={cx} cy="28" r="4.5" fill="#323A43" />
@@ -39,9 +56,15 @@ export function HeroArt({ className }: { className?: string }) {
         session.ts
       </text>
       <line x1="0" y1="52" x2="560" y2="52" stroke="#262D35" />
+    </>
+  );
+}
 
-      <rect x="16" y={bandTop} width="528" height={bandHeight} rx="6" fill="#8FA8FF" opacity=".09" />
-      {rows.map((r) => (
+export function ArtCode() {
+  return (
+    <>
+      <rect x="16" y={BAND_TOP} width="528" height={BAND_HEIGHT} rx="6" fill="#8FA8FF" opacity=".09" />
+      {lines().map((r) => (
         <g key={r.y}>
           <rect x="28" y={r.y - 3} width="14" height="5" rx="2.5" fill={r.cited ? "#8FA8FF" : "#2C343D"} opacity={r.cited ? 0.7 : 1} />
           <rect
@@ -55,16 +78,22 @@ export function HeroArt({ className }: { className?: string }) {
           />
         </g>
       ))}
+    </>
+  );
+}
 
+export function ArtQuestion() {
+  return (
+    <>
       <path
         className="art-draw"
-        d={`M 332 372 C 332 ${bandBottom + 60}, 470 ${bandBottom + 70}, 470 ${bandBottom + 4}`}
+        d={`M 332 372 C 332 ${BAND_BOTTOM + 60}, 470 ${BAND_BOTTOM + 70}, 470 ${BAND_BOTTOM + 4}`}
         fill="none"
         stroke="#E9B44C"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="470" cy={bandBottom + 4} r="4" fill="#E9B44C" />
+      <circle cx="470" cy={BAND_BOTTOM + 4} r="4" fill="#E9B44C" />
 
       <g transform="translate(236 372)">
         <rect width="300" height="104" rx="12" fill="#EEF1F4" />
@@ -82,6 +111,6 @@ export function HeroArt({ className }: { className?: string }) {
           Verified
         </text>
       </g>
-    </svg>
+    </>
   );
 }

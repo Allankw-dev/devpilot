@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
-import { HeroArt } from "@/components/hero-art";
+import { BriefStory } from "@/components/landing/brief-story";
+import { HeroScene } from "@/components/landing/hero-scene";
+import { Magnetic } from "@/components/landing/magnetic";
+import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { SystemStatus } from "@/components/system-status";
 import { buttonVariants } from "@/components/ui/button";
 import { config } from "@/lib/config";
@@ -69,6 +73,7 @@ export default function Home() {
           }}
         />
       )}
+      <SmoothScroll />
       <div className="sidebar-ink bg-sidebar">
         <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
@@ -98,25 +103,31 @@ export default function Home() {
               first, what the change can break, and where the possible bugs are. Nothing reaches GitHub unless you post it.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/login" className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-10 px-5")}>
-                Sign in
-              </Link>
+              <Magnetic>
+                <Link href="/login" className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-10 px-5")}>
+                  Sign in
+                </Link>
+              </Magnetic>
               <a href={config.guideUrl} className={cn(buttonVariants({ variant: "outline", size: "md" }), "h-10 border-border bg-transparent px-5 hover:bg-muted")}>
                 Getting started
               </a>
             </div>
             <p className="mt-6 text-sm text-muted-foreground">Open source under Apache-2.0. You can also run it on your own machine with Docker Compose.</p>
           </div>
-          <HeroArt className="mx-auto w-full max-w-xl" />
+          <ViewTransition name="hero-art" share="morph" default="none">
+            <HeroScene className="mx-auto w-full max-w-xl" />
+          </ViewTransition>
         </section>
       </div>
 
       <main>
+        <BriefStory />
+
         <section className="mx-auto max-w-6xl px-6 py-20">
           <h2 className="font-display text-4xl font-normal tracking-tight">What it does</h2>
           <div className="mt-10 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
             {WHAT_IT_DOES.map((item) => (
-              <article key={item.title} className="border-t-2 border-foreground pt-5">
+              <article key={item.title} className="reveal ruled pt-5">
                 <h3 className="text-lg font-medium tracking-[-0.005em]">{item.title}</h3>
                 <p className="mt-2 leading-relaxed text-muted-foreground">{item.body}</p>
               </article>
@@ -125,7 +136,7 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="review-score" className="border-t border-border">
-          <div className="mx-auto max-w-6xl px-6 py-20">
+          <div className="reveal mx-auto max-w-6xl px-6 py-20">
             <h2 id="review-score" className="font-display text-4xl font-normal tracking-tight">
               How good are the reviews?
             </h2>
@@ -164,7 +175,7 @@ export default function Home() {
             </p>
             <dl className="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {HONEST.map(([term, desc]) => (
-                <div key={term}>
+                <div key={term} className="reveal">
                   <dt className="font-medium">{term}</dt>
                   <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{desc}</dd>
                 </div>

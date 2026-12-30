@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Motion (2026-12-30)
+
+The design guide allowed one quiet movement. At the owner's request the home page now tells its story with motion, and the app moves smoothly between pages.
+[`DESIGN.md`](DESIGN.md) has the rules.
+
+- **Home page:** the illustration has three layers with depth that lean towards the mouse and drift apart on scroll. A pinned section, played by scrolling, shows how a merge
+  brief is made: files change, the files relying on them light up, a reading order appears. Blocks rise in, and wheel scrolling is smoothed.
+- **App:** pages change with a short fade while the sidebar stays, buttons spring back, the phone menu slides in. No scroll effects there.
+- **Nothing depends on it.** The server sends the finished page; scripts take it back to the first step. With motion turned off, or on a screen too low to pin, it is one finished picture.
+- `motion` and `lenis` are new. GSAP was left out because its licence isn't an open-source one, and Three.js because of its size: the depth is CSS.
+
+Checks:
+
+- Web: lint, types, 575 tests (7 new) and the production build pass; `npm audit` finds nothing.
+- In a real browser: each step of the story, the tilt, the page changes, five screen sizes from 360x640 to 1024x768, and the calm version. Scrolling the whole
+  page took 16.7 ms a frame (95% within 16.8 ms), layout shift 0.016, main content after 0.3 s, all on this computer.
+- The first load grows from 209 to 221 KB of compressed scripts.
+- The API is unchanged; its tests ran with the change before this one.
+- Not checked: a real slow phone, Safari and Firefox. Browsers without the newer features show the page without those movements.
+
 ## The home page can be found, once it should be (2026-12-30)
 
 The public site had no `robots.txt`, sitemap, canonical address or share picture, and described itself as an "AI-powered developer productivity platform".
