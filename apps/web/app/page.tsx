@@ -74,8 +74,8 @@ export default function Home() {
         />
       )}
       <SmoothScroll />
-      <div className="sidebar-ink bg-sidebar">
-        <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+      <div className="sidebar-ink relative overflow-clip bg-sidebar">
+        <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandMark className="h-8 w-8" />
             <span className="whitespace-nowrap text-sm font-semibold">{config.productName}</span>
@@ -94,7 +94,7 @@ export default function Home() {
         </header>
 
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-16">
-          <div className="rise">
+          <div className="rise relative z-10">
             <h1 className="font-display text-[3.25rem] font-normal leading-[1] tracking-[-0.02em] sm:text-[4rem] lg:text-[4.5rem]">
               {site.headline}
             </h1>

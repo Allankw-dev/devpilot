@@ -167,7 +167,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .art-draw {
-      stroke-dasharray: 360;
+      stroke-dasharray: 1;
       animation: draw 1.4s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
   }
@@ -226,6 +226,26 @@
   }
   .hero-scene-layers > :nth-child(3) {
     transform: translate3d(0, calc(var(--drift, 0) * -72px), 64px);
+  }
+
+  /* The 3D version fills the whole ink panel behind the words, so its files can spread past the flat picture. */
+  .hero-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .hero-canvas,
+  .hero-scene-layers {
+    transition: opacity var(--time-settle) var(--ease-out);
+  }
+  .hero-area:not([data-solid]) > .hero-canvas,
+  .hero-area[data-solid] .hero-scene-layers {
+    opacity: 0;
+  }
+  .hero-area[data-solid] {
+    touch-action: pan-y;
   }
 
   /* How a merge brief is made. Without data-step (no script, or motion turned off) everything is shown at once. */
@@ -367,7 +387,7 @@
 
 @keyframes draw {
   from {
-    stroke-dashoffset: 360;
+    stroke-dashoffset: 1;
   }
   to {
     stroke-dashoffset: 0;

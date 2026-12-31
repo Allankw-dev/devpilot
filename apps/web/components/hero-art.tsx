@@ -1,35 +1,25 @@
-// Decorative illustration: a question linked to the lines of code that answer it, with a "verified" mark.
-// Drawn in code (no image files) from fixed colors, because it always sits on the ink panel.
+// The hero illustration, flat: one changed line, the files that import it, and the finding. Drawn in code from fixed colors, because it
+// always sits on the ink panel. landing/hero-3d.ts builds the same story as solid objects.
+import {
+  ADDED_ROW,
+  ART_LABEL,
+  ART_SIZE,
+  CHANGED_FILE,
+  colored,
+  DEPENDENTS,
+  FINDING,
+  INK,
+  rowMiddle,
+  TAB,
+} from "@/components/landing/hero-story";
 
-const ROW_Y0 = 76;
-const ROW_STEP = 17;
-const CITED = [8, 9, 10, 11];
-
-function lines() {
-  let seed = 7;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  return Array.from({ length: 20 }, (_, i) => ({
-    y: ROW_Y0 + i * ROW_STEP,
-    indent: [0, 0, 18, 18, 36][Math.floor(rnd() * 5)],
-    length: 70 + Math.round(rnd() * 250),
-    cited: CITED.includes(i),
-  }));
-}
-
-const BAND_TOP = ROW_Y0 + CITED[0] * ROW_STEP - 7;
-const BAND_HEIGHT = CITED.length * ROW_STEP;
-const BAND_BOTTOM = BAND_TOP + BAND_HEIGHT;
-
-const VIEW_BOX = "0 0 560 500";
-export const HERO_ART_LABEL = "Illustration: a question linked to the lines of code that answer it";
+const MONO = "var(--font-mono)";
+const SANS = "var(--font-sans)";
 
 /** One layer of the picture on its own, for the home page, which sets them at different depths. */
 export function ArtLayer({ children }: { children: React.ReactNode }) {
   return (
-    <svg viewBox={VIEW_BOX} aria-hidden>
+    <svg viewBox={`0 0 ${ART_SIZE.width} ${ART_SIZE.height}`} aria-hidden>
       {children}
     </svg>
   );
@@ -37,80 +27,110 @@ export function ArtLayer({ children }: { children: React.ReactNode }) {
 
 export function HeroArt({ className }: { className?: string }) {
   return (
-    <svg viewBox={VIEW_BOX} role="img" aria-label={HERO_ART_LABEL} className={className}>
-      <ArtPanel />
-      <ArtCode />
-      <ArtQuestion />
+    <svg viewBox={`0 0 ${ART_SIZE.width} ${ART_SIZE.height}`} role="img" aria-label={ART_LABEL} className={className}>
+      <ArtDependents />
+      <ArtChange />
+      <ArtFinding />
     </svg>
   );
 }
 
-export function ArtPanel() {
+function Code({ x, y, size, children }: { x: number; y: number; size: number; children: string }) {
   return (
-    <>
-      <rect x=".5" y=".5" width="559" height="499" rx="16" fill="#1A1F25" stroke="#262D35" />
-      {[28, 44, 60].map((cx) => (
-        <circle key={cx} cx={cx} cy="28" r="4.5" fill="#323A43" />
+    <text x={x} y={y} fill={INK.text} fontSize={size} fontFamily={MONO} style={{ whiteSpace: "pre" }}>
+      {colored(children).map((part, i) => (
+        <tspan key={i} fill={part.keyword ? INK.keyword : INK.text}>
+          {part.text}
+        </tspan>
       ))}
-      <text x="88" y="32" fill="#778290" fontSize="11" fontFamily="var(--font-mono)">
-        session.ts
-      </text>
-      <line x1="0" y1="52" x2="560" y2="52" stroke="#262D35" />
-    </>
+    </text>
   );
 }
 
-export function ArtCode() {
+export function ArtChange() {
+  const { box, rows, rowHeight, name } = CHANGED_FILE;
   return (
-    <>
-      <rect x="16" y={BAND_TOP} width="528" height={BAND_HEIGHT} rx="6" fill="#8FA8FF" opacity=".09" />
-      {lines().map((r) => (
-        <g key={r.y}>
-          <rect x="28" y={r.y - 3} width="14" height="5" rx="2.5" fill={r.cited ? "#8FA8FF" : "#2C343D"} opacity={r.cited ? 0.7 : 1} />
-          <rect
-            x={58 + r.indent}
-            y={r.y - 4}
-            width={r.length}
-            height="7"
-            rx="3.5"
-            fill={r.cited ? "#8FA8FF" : "#2C343D"}
-            opacity={r.cited ? 0.9 : 1}
-          />
+    <g transform={`translate(${box.x} ${box.y})`}>
+      <rect x=".5" y=".5" width={box.width - 1} height={box.height - 1} rx="10" fill={INK.panel} stroke={INK.edge} />
+      <text x="16" y="27" fill={INK.text} fontSize="12" fontFamily={MONO}>
+        {name}
+      </text>
+      <line x1="0" y1="41" x2={box.width} y2="41" stroke={INK.edge} />
+      {rows.map((row, i) => (
+        <g key={i} transform={`translate(0 ${rowMiddle(i)})`}>
+          {row.change && (
+            <rect x="1" y={-rowHeight / 2} width={box.width - 2} height={rowHeight} fill={INK[`${row.change}Row`]} />
+          )}
+          <text x="24" y="3.5" fill={INK.quiet} fontSize="9.5" fontFamily={MONO} textAnchor="end">
+            {row.number}
+          </text>
+          {row.change && (
+            <text x="30" y="3.5" fill={INK[row.change]} fontSize="10.5" fontFamily={MONO}>
+              {row.change === "added" ? "+" : "−"}
+            </text>
+          )}
+          <Code x={42} y={3.5} size={10.5}>
+            {row.code}
+          </Code>
         </g>
       ))}
+    </g>
+  );
+}
+
+export function ArtDependents() {
+  const from = { x: CHANGED_FILE.box.x + CHANGED_FILE.box.width, y: CHANGED_FILE.box.y + rowMiddle(ADDED_ROW) };
+  return (
+    <>
+      {DEPENDENTS.map((file, i) => {
+        const top = TAB.y + i * (TAB.height + TAB.gap);
+        const middle = top + 40;
+        return (
+          <g key={file.name}>
+            <path
+              className="art-draw"
+              pathLength="1"
+              d={`M ${from.x} ${from.y} C ${from.x + 18} ${from.y}, ${TAB.x - 18} ${middle}, ${TAB.x} ${middle}`}
+              fill="none"
+              stroke={INK.thread}
+              strokeWidth="1.5"
+            />
+            <rect x={TAB.x + 0.5} y={top + 0.5} width={TAB.width - 1} height={TAB.height - 1} rx="7" fill={INK.panel} stroke={INK.edge} />
+            <text x={TAB.x + 12} y={top + 21} fill={INK.text} fontSize="11" fontFamily={MONO}>
+              {file.name}
+            </text>
+            <rect x={TAB.x + 1} y={top + 31} width={TAB.width - 2} height="18" fill={INK.linked} opacity=".55" />
+            <Code x={TAB.x + 12} y={top + 43.5} size={9.5}>
+              {"import { readSession }"}
+            </Code>
+          </g>
+        );
+      })}
     </>
   );
 }
 
-export function ArtQuestion() {
+export function ArtFinding() {
+  const { box } = FINDING;
   return (
-    <>
-      <path
-        className="art-draw"
-        d={`M 332 372 C 332 ${BAND_BOTTOM + 60}, 470 ${BAND_BOTTOM + 70}, 470 ${BAND_BOTTOM + 4}`}
-        fill="none"
-        stroke="#E9B44C"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="470" cy={BAND_BOTTOM + 4} r="4" fill="#E9B44C" />
-
-      <g transform="translate(236 372)">
-        <rect width="300" height="104" rx="12" fill="#EEF1F4" />
-        <text x="18" y="26" fill="#56606B" fontSize="10" letterSpacing="1.2" fontFamily="var(--font-mono)">
-          QUESTION
-        </text>
-        <rect x="18" y="38" width="210" height="8" rx="4" fill="#13171C" opacity=".85" />
-        <rect x="18" y="54" width="140" height="8" rx="4" fill="#13171C" opacity=".45" />
-        <rect x="18" y="72" width="188" height="22" rx="6" fill="#2A4BD7" opacity=".12" />
-        <text x="28" y="87" fill="#2A4BD7" fontSize="11" fontFamily="var(--font-mono)">
-          src/auth/session.ts:42–58
-        </text>
-        <rect x="214" y="72" width="70" height="22" rx="6" fill="#12693C" opacity=".14" />
-        <text x="226" y="87" fill="#12693C" fontSize="11" fontWeight="600" fontFamily="var(--font-sans)">
-          Verified
-        </text>
-      </g>
-    </>
+    <g transform={`translate(${box.x} ${box.y})`}>
+      <rect width={box.width} height={box.height} rx="10" fill={INK.card} />
+      <rect x="16" y="14" width="74" height="20" rx="4" fill={INK.readFirst} opacity=".14" />
+      <text x="25" y="28" fill={INK.readFirst} fontSize="11.5" fontWeight="600" fontFamily={SANS}>
+        {FINDING.badge}
+      </text>
+      <text x="102" y="28" fill={INK.cardQuiet} fontSize="11" fontFamily={MONO}>
+        {FINDING.place}
+      </text>
+      <text x={box.width - 16} y="28" fill={INK.high} fontSize="11.5" fontWeight="600" fontFamily={SANS} textAnchor="end">
+        {FINDING.severity}
+      </text>
+      <text x="16" y="57" fill={INK.cardText} fontSize="15.5" fontWeight="600" fontFamily={SANS}>
+        {FINDING.title}
+      </text>
+      <text x="16" y="78" fill={INK.cardQuiet} fontSize="12.5" fontFamily={SANS}>
+        {FINDING.reason}
+      </text>
+    </g>
   );
 }
