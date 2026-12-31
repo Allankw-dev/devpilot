@@ -101,6 +101,9 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **Search shows distance, not a score** (`code-search.tsx`): one tick for each result between the closest and the furthest, so a gap shows where the good answers end. How alike
   two texts are is no percentage of anything, so no number is shown. The code of the chosen result stands beside the list, or under its row on a small window, with its true line
   numbers and the words of the question marked. Up and down move through the list.
+- **Analytics is one strip of days** (`analytics/recorder.tsx`), like the paper of a chart recorder: CI runs, AI work, AI calls and tokens above each other, one line through all
+  of them, and every large figure follows the day it stands on. In each track one thing goes up from the line and the other goes down, on one scale, so nothing hangs on telling
+  green from red. Weekends are shaded. The arrow keys move the line, and the same days are in a table below. Three days that stand out can be picked.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
@@ -124,7 +127,8 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | The question box | travels from the first page to its place in the conversation (`composer`) |
 | Sidebar marker, the line under tabs, switches (`Segmented`, `Switch`) | slide to the new choice |
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
-| Charts | grow once, in under half a second |
+| Charts | grow once, from the first day to the last; bars in a list grow from the left (`.grow-across`) |
+| The line through the days | stays under the mouse; glides when a key or a button sends it somewhere |
 | Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; four worked examples turn to face you, joined by a thread that draws itself; the review score's keys drop into place; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
 
 - Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
@@ -201,7 +205,7 @@ detail, sign-in, landing page.
 | Tokens, fonts, light and dark themes, sidebar, page header, cards, tags, buttons, charts | in code |
 | Sign-in page and landing page with illustration | in code |
 | Dashboard, repositories, team, assistant, review pages | restyled through the shared tokens and components; looked at |
-| CI analysis, code search, settings, integrations, analytics details | restyled through the tokens; **not looked at yet** |
+| CI analysis, code search, settings, integrations | restyled through the tokens; **not looked at yet** |
 | Form fields | **done**: `components/ui/input.tsx` (`Input`, `Select`, `Textarea`, `Checkbox`, `Field`) draws every field with `border-strong` (3:1), a red border when `aria-invalid`, and a drawn arrow on native selects. All 24 hand-styled controls now use it |
 | Loading, error and empty states | **done**: `components/ui/states.tsx` (`LoadingState`, `ErrorState` with an optional Try again, `EmptyState`). Pages no longer hand-roll their own |
 | Top bar and drawer | **done**: the top bar had a blur (against rule 1) and is now solid; the phone breadcrumb keeps the page title; the phone menu takes focus when it opens and returns it on Escape; nav group names are sentence case (rule 9) |

@@ -7,6 +7,8 @@ import {
   Scope,
 } from "@sentry/browser";
 
+import { pagePattern } from "@/lib/page-pattern";
+
 const MESSAGE_KEPT_OUT = "(message kept out of Sentry)";
 /**
  * What browsers themselves say about broken code. Only the matched part is sent: other wordings, and the
@@ -89,9 +91,4 @@ function safeMessage(message = ""): string {
     if (said) return said[0];
   }
   return MESSAGE_KEPT_OUT;
-}
-
-/** `/repositories/0b9f…` becomes `/repositories/[id]`: only plain words of our own routes stay. */
-function pagePattern(path: string): string {
-  return path.replace(/[^/]+/g, (part) => (/^[a-z-]{1,24}$/.test(part) ? part : "[id]"));
 }

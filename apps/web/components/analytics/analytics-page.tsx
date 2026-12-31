@@ -1,101 +1,53 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
+import { AiAllowance, AiSpending } from "@/components/analytics/ai-spending";
+import { DayTable } from "@/components/analytics/day-table";
+import { Findings } from "@/components/analytics/findings";
+import { Recorder } from "@/components/analytics/recorder";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
-import { UsageDashboard } from "@/components/usage-dashboard";
-import { Card, CardHeader } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import { ErrorState, LoadingState } from "@/components/ui/states";
-import { aiApi, analyticsApi, ApiError, type Analytics } from "@/lib/api";
-import { formatPercent, formatSeconds } from "@/lib/duration";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Slab } from "@/components/ui/slab";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { WithAside } from "@/components/ui/with-aside";
+import { isQuiet, joinDays } from "@/lib/analytics";
+import { aiApi, analyticsApi, ApiError } from "@/lib/api";
 import { accessToken } from "@/lib/supabase/token";
+import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
-const RANGES = [7, 14, 30, 90] as const;
-const fmt = new Intl.NumberFormat();
-const AXIS = "hsl(var(--muted-foreground))";
-const GRID = "hsl(var(--border))";
-const TOOLTIP = {
-  cursor: { fill: "hsl(var(--muted))" },
-  contentStyle: { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, boxShadow: "0 4px 16px hsl(var(--foreground) / 0.08)" },
-  labelStyle: { color: "hsl(var(--foreground))" },
-};
-const SEVERITY_COLOR: Record<string, string> = {
-  critical: "hsl(var(--danger))",
-  high: "hsl(var(--warning))",
-  medium: "hsl(var(--primary))",
-  low: "hsl(var(--chart-3))",
-  info: "hsl(var(--muted-foreground))",
-};
+const RANGES = [7, 14, 30, 90].map((value) => ({ value, label: `${value} days` }));
+const LONGEST = 90;
+/** Heights of the bars that stand in for the drawing while it loads. */
+const WAITING = [30, 55, 40, 75, 60, 25, 20, 50, 80, 65, 45, 90, 35, 25, 60, 70, 40, 85, 55, 30];
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="bg-card px-5 py-4">
-      <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-3xl font-light leading-none tracking-[-0.015em] tabular-nums">{value}</p>
-      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function ChartCard({
-  title,
-  description,
-  empty,
-  emptyText,
-  label,
-  children,
-}: {
-  title: string;
-  description: string;
-  empty: boolean;
-  emptyText: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader title={title} description={description} />
-      {empty ? (
-        <p className="px-4 py-10 text-sm text-muted-foreground">{emptyText}</p>
-      ) : (
-        <div className="h-64 px-2 py-3" role="img" aria-label={label}>
-          <ResponsiveContainer width="100%" height="100%">
-            {children as React.ReactElement}
-          </ResponsiveContainer>
-        </div>
-      )}
-    </Card>
-  );
-}
+const said = (error: unknown, otherwise: string) => (error instanceof ApiError ? error.message : otherwise);
 
 export function AnalyticsPage() {
   const { org } = useWorkspace();
   const orgId = org?.id ?? "";
-  const [days, setDays] = useState<(typeof RANGES)[number]>(30);
-
-  const stats = useQuery({
+  const [days, setDays] = useState(30);
+  const now = useNow();
+  // Another workspace's numbers must never stand in for this one's, not even while they load.
+  const sameWorkspace = <T,>(previous: T | undefined, query: { queryKey: readonly unknown[] } | undefined) =>
+    query?.queryKey[1] === orgId ? keepPreviousData(previous) : undefined;
+  const activity = useQuery({
     queryKey: ["org", orgId, "analytics", days],
     queryFn: async () => analyticsApi.get(await accessToken(), orgId, days),
     enabled: !!org,
+    placeholderData: sameWorkspace,
   });
   const usage = useQuery({
     queryKey: ["org", orgId, "ai-usage", days],
     queryFn: async () => aiApi.usage(await accessToken(), orgId, days),
     enabled: !!org,
+    placeholderData: sameWorkspace,
   });
 
   if (!org) {
@@ -107,133 +59,105 @@ export function AnalyticsPage() {
     );
   }
 
-  const a: Analytics | undefined = stats.data;
-  const rows = (a?.by_day ?? []).map((d) => ({ ...d, label: d.day.slice(5) }));
-  const usageRows = (usage.data?.by_day ?? []).map((d) => ({ ...d, label: d.day.slice(5) }));
-  const severityLabel = (a?.findings_by_severity ?? []).map((s) => `${s.severity} ${s.count}`).join(", ");
+  const data = activity.data;
+  // While a new period loads, one report can arrive before the other: never draw 7 days of one beside 30 of the other.
+  const used = usage.data && usage.data.days === data?.days ? usage.data : undefined;
+  const byDay = data && joinDays(data, used);
+  const changing = activity.isPlaceholderData || usage.isPlaceholderData;
+  const quiet = byDay !== undefined && !usage.isError && used !== undefined && byDay.every(isQuiet);
+  const aiNote = usage.isError ? (
+    <ErrorState onRetry={() => void usage.refetch()}>{said(usage.error, "Couldn’t load the AI numbers.")}</ErrorState>
+  ) : (
+    <LoadingState>Loading the AI numbers…</LoadingState>
+  );
 
   return (
     <>
       <PageHeader
         title="Analytics"
-        description={`What the AI and CI did in this workspace, last ${days} days.`}
-        actions={
-          <Segmented label="Time period" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r, label: `${r} days` }))} />
-        }
+        description="What CI and the AI did in this workspace, day by day."
+        actions={<Segmented label="Time period" options={RANGES} value={days} onChange={setDays} />}
       />
-
-      {stats.isPending && <LoadingState>Loading analytics…</LoadingState>}
-      {stats.isError && (
-        <ErrorState>{stats.error instanceof ApiError ? stats.error.message : "Couldn’t load analytics."}</ErrorState>
+      {activity.isPending && <Waiting />}
+      {activity.isError && !data && <ErrorState onRetry={() => void activity.refetch()}>{said(activity.error, "Couldn’t load analytics.")}</ErrorState>}
+      {activity.isError && data && (
+        <ErrorState className="mb-4" onRetry={() => void activity.refetch()}>
+          {said(activity.error, "Couldn’t load analytics.")} Showing {data.days} days instead.
+        </ErrorState>
       )}
 
-      {a && (
-        <div className="space-y-6">
-          <section
-            aria-label="Summary"
-            className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-[0_1px_0_hsl(var(--foreground)/0.03),0_2px_6px_-2px_hsl(var(--foreground)/0.06)] md:grid-cols-4"
-          >
-            <Stat
-              label="CI success rate"
-              value={formatPercent(a.ci_success_rate)}
-              hint={`${fmt.format(a.runs_succeeded)} passed, ${fmt.format(a.runs_failed)} failed`}
-            />
-            <Stat label="AI reviews finished" value={fmt.format(a.reviews_finished)} hint={`avg ${formatSeconds(a.avg_review_seconds)}`} />
-            <Stat
-              label="CI analyses finished"
-              value={fmt.format(a.ci_analyses_finished)}
-              hint={`avg ${formatSeconds(a.avg_ci_analysis_seconds)}`}
-            />
-            <Stat
-              label="AI tokens"
-              value={usage.data ? fmt.format(usage.data.input_tokens + usage.data.output_tokens) : "…"}
-              hint={usage.data ? `${fmt.format(usage.data.provider_calls)} provider calls` : undefined}
-            />
-          </section>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard
-              title="AI work finished per day"
-              description="Pull request reviews and CI analyses that completed"
-              empty={rows.every((r) => r.reviews_finished === 0 && r.ci_analyses_finished === 0)}
-              emptyText={`No finished reviews or analyses in the last ${days} days.`}
-              label="Stacked bar chart of AI reviews and CI analyses per day"
+      {data && byDay && (
+        <div aria-busy={changing} className={cn("transition-opacity duration-(--time-quick)", changing && "opacity-60")}>
+          {quiet ? (
+            <EmptyState
+              title={`Nothing happened in the last ${data.days} days`}
+              action={
+                data.days < LONGEST ? (
+                  <button type="button" onClick={() => setDays(LONGEST)} className={buttonVariants({ variant: "primary" })}>
+                    Look at {LONGEST} days
+                  </button>
+                ) : (
+                  <Link href="/repositories" className={buttonVariants({ variant: "primary" })}>
+                    Go to repositories
+                  </Link>
+                )
+              }
             >
-              <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
-                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={28} />
-                <Tooltip {...TOOLTIP} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="reviews_finished" name="Reviews" stackId="ai" fill="hsl(var(--border-strong))" />
-                <Bar dataKey="ci_analyses_finished" name="CI analyses" stackId="ai" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ChartCard>
-
-            <ChartCard
-              title="CI runs per day"
-              description="Finished runs by outcome (cancelled and skipped runs are left out)"
-              empty={rows.every((r) => r.runs_succeeded === 0 && r.runs_failed === 0)}
-              emptyText={`No finished CI runs in the last ${days} days.`}
-              label="Stacked bar chart of passed and failed CI runs per day"
-            >
-              <BarChart data={rows} barCategoryGap="14%" maxBarSize={30}>
-                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={28} />
-                <Tooltip {...TOOLTIP} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="runs_succeeded" name="Passed" stackId="ci" fill="hsl(var(--success))" />
-                <Bar dataKey="runs_failed" name="Failed" stackId="ci" fill="hsl(var(--danger))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ChartCard>
-
-            <ChartCard
-              title="Review findings by severity"
-              description="Findings from reviews finished in this period"
-              empty={a.findings_by_severity.every((s) => s.count === 0)}
-              emptyText={`No review findings in the last ${days} days.`}
-              label={`Bar chart of review findings by severity: ${severityLabel}`}
-            >
-              <BarChart data={a.findings_by_severity} layout="vertical" margin={{ left: 16 }}>
-                <CartesianGrid stroke={GRID} horizontal={false} />
-                <XAxis type="number" allowDecimals={false} stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis type="category" dataKey="severity" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={64} />
-                <Tooltip {...TOOLTIP} />
-                <Bar dataKey="count" name="Findings" radius={[0, 3, 3, 0]}>
-                  {a.findings_by_severity.map((s) => (
-                    <Cell key={s.severity} fill={SEVERITY_COLOR[s.severity]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ChartCard>
-
-            <ChartCard
-              title="AI tokens per day"
-              description="Text sent to and received from the AI provider (output includes thinking)"
-              empty={usage.isSuccess && usageRows.every((r) => r.input_tokens === 0 && r.output_tokens === 0)}
-              emptyText={`No AI requests in the last ${days} days.`}
-              label="Stacked bar chart of input and output tokens per day"
-            >
-              <BarChart data={usageRows}>
-                <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis stroke={AXIS} tickLine={false} axisLine={false} fontSize={11} width={40} />
-                <Tooltip {...TOOLTIP} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="input_tokens" name="Input" stackId="tokens" fill="hsl(var(--primary))" />
-                <Bar dataKey="output_tokens" name="Output" stackId="tokens" fill="hsl(var(--border-strong))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ChartCard>
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            These are activity counts for this workspace, by UTC day. They are not a measure of developer productivity.
+              CI runs, reviews and AI calls show up here, on the day they happened, once a repository is connected.
+            </EmptyState>
+          ) : (
+            <div className="flex flex-col gap-6">
+              <Recorder key={`${orgId}-${data.days}`} days={byDay} aiNote={aiNote} />
+              {used ? (
+                <WithAside label="AI allowance" aside={<AiAllowance usage={used} activity={data} now={now} />}>
+                  <AiSpending usage={used} />
+                  <Findings activity={data} />
+                  <DayTable days={byDay} />
+                </WithAside>
+              ) : (
+                <>
+                  <Findings activity={data} />
+                  <DayTable days={byDay} />
+                </>
+              )}
+            </div>
+          )}
+          <p className="mt-6 max-w-[80ch] text-xs text-muted-foreground">
+            These count activity in this workspace. They are not a measure of developer productivity. AI calls are the ones made through DevPilot; your provider counts for each model and
+            may start its day at another time.
           </p>
         </div>
       )}
-
-      <UsageDashboard orgId={orgId} />
     </>
+  );
+}
+
+function Waiting() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading analytics…</span>
+      <Slab>
+        <div className="px-5 py-4 sm:px-6">
+          <Skeleton className="h-6 w-44" />
+        </div>
+        {[0, 1, 2, 3].map((track) => (
+          <div key={track} className="grid gap-x-6 border-t border-border px-5 py-4 sm:px-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+            <div className="space-y-2.5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-28" />
+              <Skeleton className="h-3 w-36" />
+            </div>
+            <div className="flex h-20 items-end gap-1.5 max-md:mt-3">
+              {WAITING.map((_, i) => (
+                <span key={i} className="flex-1" style={{ height: `${WAITING[(i + track * 7) % WAITING.length]}%` }}>
+                  <Skeleton className="h-full rounded-sm" />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="h-11 border-t border-border" />
+      </Slab>
+    </div>
   );
 }

@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 6: analytics, and visits are counted (2027-01-01)
+
+Analytics had four boxes of figures, four charts and, below them, a second set of figures with its own period. To compare a bad day in CI with what the AI did you looked in four
+places.
+
+- **All days stand on one strip**: CI runs, finished AI work, AI calls and tokens above each other. Point at a day, or use the arrow keys, and every figure is that day's.
+- **Up is one thing and down the other**: passed and failed, sent and received. Weekends are shaded.
+- **Days that stand out** (most failed runs, most work, most tokens) can be picked with one press.
+- **One period for the whole page**, 90 days for the AI numbers too. Changing it keeps the old numbers until the new ones arrive.
+- **Every day in numbers** is a table for who prefers one, or can't see the drawing.
+- Fixed: the AI usage details read "ask" where they meant answers from the assistant. A failed load had no way to try again. The server setting's name was shown to people who can't
+  change it.
+- **Visits and loading times of the live site at Vercel are counted** (`docs/MARKETING.md`), without cookies, and with the address reduced to the kind of page. A copy you run
+  yourself counts nothing.
+
+Still in the old layout: team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 855 tests (40 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the whole period, a chosen day, 7 and 90 days, by model, the table. Nothing is
+  wider than the screen.
+- Vercel's real scripts in that browser, behind a stand-in for Vercel's network: see `docs/SECURITY.md`. **Not checked: the counters on the live site**, which start with the first
+  deployment after this change.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 5: code search (2026-12-31)
 
 Search listed boxes of code under a form, each with a "match 72%" that wasn't a percentage of anything.

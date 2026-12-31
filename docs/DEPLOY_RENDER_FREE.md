@@ -75,6 +75,8 @@ the repository, and set **Root Directory** to `apps/web`. Add these under **Envi
 Deploy, and note the project's address, for example `https://devpilot.vercel.app`. `apps/web/vercel.json` makes Vercel build only
 `main` and run in Frankfurt, next to the API. These values are compiled in: after changing one, **redeploy**.
 
+To count visits, turn on Web Analytics: [`MARKETING.md`](MARKETING.md#counting-visits). It is optional and free.
+
 ## 4. The API at Render
 
 In Render: **New**, **Blueprint**, pick the repository, branch `main`, and in **Blueprint Path**

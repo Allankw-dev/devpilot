@@ -94,6 +94,8 @@ take its version number and regenerate the two `requirements` files as above, wi
 | motion (springs and scroll position, home page) | 15.0.4 |
 | lenis (smooth wheel scrolling, home page) | 1.3.32 |
 | three / @types/three (3D illustration, home page; loaded after the page) | 0.188.0 |
+| @vercel/analytics (visits, only on the live site at Vercel) | 2.0.1 |
+| @vercel/speed-insights (loading times, only on the live site at Vercel) | 2.1.1 |
 | @testing-library/jest-dom (dev) | 8.x |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches

@@ -54,4 +54,30 @@ or a copy someone runs, never appears in search results.
 `app/sitemap.ts`. `tests/seo.test.tsx` names the pages that may be listed. Add one only when it answers something people search for better than
 what they find today, preferably with our own measurements.
 
+## Counting visits
+
+The live site at Vercel counts page views and measures loading times with Vercel Web Analytics and Speed Insights (`components/visit-counter.tsx`).
+A copy you run yourself, a preview and `npm run dev` count nothing: `app/layout.tsx` adds the counters only when Vercel builds the live site
+(`VERCEL_ENV` is `production`).
+
+**What is sent** is the kind of page, such as `/repositories/[id]`, with what a browser tells every site: the site someone came from, the browser and the
+device. `lib/visit-address.ts` takes off everything after the page's name first, because our addresses can hold an invitation's secret, a sign-in code
+or the id of a repository. There are no cookies, and Vercel keeps no name or address of the visitor.
+
+**Turn it on:**
+
+```powershell
+npx vercel@latest login
+npx vercel@latest project web-analytics enable <project>
+```
+
+or, in Vercel, the project's **Analytics** page, **Enable**. Speed Insights has no switch: it starts with the first visit. The numbers are on the project's
+**Analytics** and **Speed Insights** pages.
+
+**The number that matters** is how many of the people who see `/` go on to `/login` and then `/dashboard`.
+
+**Limits of the free plan** (read in December 2026): 50,000 page views a month, seen one month back; 10,000 loading-time measurements in 30 days for all
+your projects together. One page load sends about four or five, so that is some 2,000 page loads. Past a limit Vercel stops counting; it doesn't charge.
+An ad blocker can stop both, so real numbers are higher.
+
 **Each month** look at which searches showed the page, which were clicked, and what changed. Report the numbers as they are.

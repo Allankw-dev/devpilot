@@ -1,7 +1,8 @@
 /** Plain-language names for the codes the usage page shows. Unknown ones are shown as they are. */
 
 const FEATURES: Record<string, string> = {
-  ask_retrieval: "Ask (finding code)",
+  ask: "Assistant answers",
+  ask_retrieval: "Finding code for an answer",
   code_search: "Code search",
   indexing: "Indexing",
   review: "Pull request review",

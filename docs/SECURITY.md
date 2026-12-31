@@ -114,6 +114,10 @@ browser yet**; see [`BILLING.md`](BILLING.md) before relying on it in production
 **Sentry (crash reports).** With `NEXT_PUBLIC_SENTRY_DSN` at build time, the policy also allows connections to that
 address's origin, and nothing else.
 
+**Vercel's visit counters** (only on the live site at Vercel) load from the app's own address and report to it, so the policy needs nothing for them. Checked
+in a browser in December 2026 with Vercel's own scripts behind a stand-in for its network: nothing was blocked, no cookie was set, and none of the secrets put
+into the addresses of an invitation, a repository, a search and the sign-in page were in a report ([`MARKETING.md`](MARKETING.md#counting-visits)).
+
 **If you add anything loaded from another site** (an image host, a font CDN, an analytics script), add
 its origin to `contentSecurityPolicy()` in `apps/web/lib/security-headers.mjs` and check the pages in a
 browser again; otherwise production will block it.
