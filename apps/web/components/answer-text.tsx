@@ -44,7 +44,8 @@ function inline(text: string, linkFor: (n: number) => string | null, key: string
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="align-super text-[0.7em] font-medium text-primary hover:underline"
+          data-cite={cite[1]}
+          className="figure rounded-sm bg-primary/10 px-1 py-px text-[0.75em] font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
         >
           [{cite[1]}]
         </a>

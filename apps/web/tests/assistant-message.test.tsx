@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { AssistantAnswer, UserMessage } from "@/components/assistant/message";
-import { answer, repo } from "./helpers";
+import { answer, path, repo } from "./helpers";
 
 const repos = new Map([["repo-1", repo({ id: "repo-1", html_url: "https://github.com/acme/web", default_branch: "main" })]]);
 const props = { repos, canRegenerate: true, regenerating: false, onRegenerate: () => {} };
@@ -47,7 +47,7 @@ describe("<AssistantAnswer>", () => {
   it("lists a source as text when its repository's branch is unknown", () => {
     render(<AssistantAnswer message={answer()} {...props} repos={new Map()} />);
     expect(screen.queryByRole("link", { name: "auth/login.py:10-42" })).not.toBeInTheDocument();
-    expect(screen.getByText("auth/login.py:10-42")).toBeInTheDocument();
+    expect(screen.getByText(path("auth/login.py:10-42"))).toBeInTheDocument();
   });
 
   it("says what the code didn't cover", () => {
@@ -56,9 +56,11 @@ describe("<AssistantAnswer>", () => {
     expect(screen.getByText(/How tokens expire/)).toBeInTheDocument();
   });
 
-  it("colors low confidence as a warning and copes with unknown confidence", () => {
+  it("shows the model's own confidence without praise: low is a warning, high is plain, and it copes with unknown confidence", () => {
     const { rerender } = render(<AssistantAnswer message={answer({ confidence: "low" })} {...props} />);
-    expect(screen.getByText("low")).toHaveClass("text-danger");
+    expect(screen.getByText("low")).toHaveClass("text-warning");
+    rerender(<AssistantAnswer message={answer({ confidence: "high" })} {...props} />);
+    expect(screen.getByText("high")).not.toHaveClass("text-success");
     rerender(<AssistantAnswer message={answer({ confidence: null })} {...props} />);
     expect(screen.getByText("unknown")).toBeInTheDocument();
   });
@@ -70,6 +72,26 @@ describe("<AssistantAnswer>", () => {
     await user.click(screen.getByRole("button", { name: "Copy answer" }));
     expect(writeText).toHaveBeenCalledWith("Login is handled in `login_user` [1].");
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("says so when the browser refuses to copy", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    render(<AssistantAnswer message={answer()} {...props} />);
+    await user.click(screen.getByRole("button", { name: "Copy answer" }));
+    expect(await screen.findByRole("button", { name: "Couldn’t copy" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copied" })).not.toBeInTheDocument();
+  });
+
+  it("names the repository beside a source only when the answer drew on several", () => {
+    const [first] = answer().citations;
+    if (!first) throw new Error("the sample answer has a source");
+    const { rerender } = render(<AssistantAnswer message={answer()} {...props} />);
+    expect(screen.queryByText("acme/web")).not.toBeInTheDocument();
+    const citations = [first, { ...first, n: 2, repository_id: "repo-2", repository: "acme/api", path: "api/auth.py" }];
+    rerender(<AssistantAnswer message={answer({ citations })} {...props} />);
+    expect(screen.getByText("acme/web")).toBeInTheDocument();
+    expect(screen.getByText("acme/api")).toBeInTheDocument();
   });
 
   it("only offers 'Generate again' when allowed, and calls it", async () => {

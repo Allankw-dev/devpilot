@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 4: the assistant (2026-12-31)
+
+The assistant looked like any chat. What sets it apart, that every answer rests on lines you can check, was a small list under the text.
+
+- **Sources stand in the margin of the answer.** Point at a [n], or tab to it, and a thread runs to the file and lines it names. Point at a source and it leads back to the text.
+- **The first page is one large question box in ink**, with the repository to ask about inside it. Below it are questions about the files most others import, taken from the
+  dependency map without AI, and four general ones.
+- **A conversation reads like a document**: the question as the title, follow-ups as headings, each with its answer. The question box stays at the foot of the window.
+- **Your earlier conversations** are grouped by when you last used them and fold into one button on a small screen. Only the newest 50 could be reached before; now the older ones
+  load too.
+- **Deleting asks in place** instead of in a browser window, and says so when it fails.
+- The model's own "high" confidence is no longer green, and "low" is a warning.
+- Fixed: "Copied" showed even when the browser refused. If the repositories couldn't be loaded, the page asked you to index one. Enter sent a question while a word was still being
+  composed, as in Japanese or Chinese.
+- Fixed on every page: a pale strip showed under the sheet at the end of a long page.
+
+Still in the old layout: code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 796 tests (24 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the first page, a conversation, the thread, a question being answered,
+  the answer, the folded list, deleting. Nothing is wider than the screen.
+- The follow-up answer in those pictures is a stand-in, because the sample workspace has no AI key. No request was sent to an AI provider.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 3: a repository (2026-12-31)
 
 A repository's page was a list of settings. The useful part, which file leans on which, was hidden in tables on the last tab.

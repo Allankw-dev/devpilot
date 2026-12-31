@@ -94,6 +94,11 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **A thing made in steps shows its steps** (`index-cell.tsx`): a bar and a line of words for each. An older result that is still in use is said to be older.
 - **What AI drafted has one frame** (`repositories/draft-parts.tsx`) for a plan, tests and docs: the model's own confidence (never green), what to check first, the text, its
   sources, and what was not done with it.
+- **An answer has its sources in the margin** (`assistant/cited-text.tsx`). Pointing at a [n], or tabbing to it, draws a thread to the lines it names, and pointing at a source
+  leads back to the text. On a narrow window the sources stand below and only light up. Each [n] and each source is a link, so nothing depends on seeing the thread.
+- **The question box is ink and always the same one**: large on the assistant's first page, one row at the foot of a conversation, and it travels between the two. The latest
+  question goes to the top of the window with room for its answer below.
+- **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
 - **Loading has the shape of what comes** (`Skeleton`, `SkeletonRows`). It breathes slowly and says in words, for screen readers, what is loading.
@@ -112,6 +117,8 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | A part a link leads to | answers with one short tint of cobalt (`.landing-spot`) |
 | What was just asked for | rises into place (`.arrive`); arrows of lists that open turn (`.opens`, `.turns`) |
 | Threads of a file's map | draw themselves outwards, then one pulse follows each the way a change travels (`.map-thread`, `.map-pulse`) |
+| From a [n] to its source | one thread draws itself in under 300 ms (`.cite-thread`); it goes when the page scrolls |
+| The question box | travels from the first page to its place in the conversation (`composer`) |
 | Sidebar marker, the line under tabs, switches (`Segmented`, `Switch`) | slide to the new choice |
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, in under half a second |
@@ -212,6 +219,7 @@ Use these instead of styling a control or a state by hand.
 | `WithAside`, `Facts`, `PageSkeleton` | `components/ui/` | a page about one thing: its layout, its small facts, its loading shape |
 | `Slab` | `components/ui/slab.tsx` | the ink block; one per screen |
 | `Switch` | `components/ui/switch.tsx` | something on or off that is saved at once; say On or Off beside it |
+| `ConfirmButton` | `components/ui/confirm-button.tsx` | something that can't be undone: asks in place before doing it |
 | `CopyButton` | `components/ui/copy-button.tsx` | copying a text, and saying whether it worked |
 | `DraftFrame`, `CodeBox`, `TextList` | `components/repositories/draft-parts.tsx` | something AI drafted, with its sources and cautions |
 | `FilePath`, `SeverityBadge` | `components/` | a path with a clear file name; how serious a finding is |

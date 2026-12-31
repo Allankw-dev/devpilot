@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className={cn("transition-[padding] duration-200 lg:pr-2", collapsed ? "lg:pl-16" : "lg:pl-64")}>
+      <div className={cn("transition-[padding] duration-200 lg:pb-2 lg:pr-2", collapsed ? "lg:pl-16" : "lg:pl-64")}>
         <header className="sticky top-0 z-10 lg:bg-sidebar lg:pt-2">
           <div className="flex h-14 items-center gap-3 border-b border-border bg-background px-4 lg:rounded-t-xl lg:px-6">
             <button
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        <main id="main" className="rise bg-background px-4 py-8 sm:px-8 lg:mb-2 lg:min-h-[calc(100vh-5rem)] lg:rounded-b-xl lg:px-10 lg:py-9 *:mx-auto *:max-w-7xl">
+        <main id="main" className="rise bg-background px-4 py-8 sm:px-8 lg:min-h-[calc(100vh-5rem)] lg:rounded-b-xl lg:px-10 lg:py-9 *:mx-auto *:max-w-7xl">
           <AiKeyNotice />
           {children}
         </main>

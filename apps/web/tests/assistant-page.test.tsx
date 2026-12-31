@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantPage } from "@/components/assistant/assistant-page";
@@ -82,11 +83,43 @@ describe("<AssistantPage>", () => {
     expect(await screen.findByText("No conversations yet.")).toBeInTheDocument();
   });
 
-  it("shows an error when the list can't load, but the page still works", async () => {
-    list.mockRejectedValue(new Error("boom"));
+  it("shows an error when the list can't load and offers to try again, but the page still works", async () => {
+    list.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
     renderWithQuery(<AssistantPage />);
     expect(await screen.findByText("Couldn’t load conversations.")).toBeInTheDocument();
     expect(await screen.findByText(/new conversation \(/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No conversations yet.")).toBeInTheDocument();
+  });
+
+  it("says so when the repositories can't load, instead of asking you to index one", async () => {
+    repos.mockRejectedValue(new Error("boom"));
+    renderWithQuery(<AssistantPage />);
+    expect(await screen.findByText("Couldn’t load your repositories.")).toBeInTheDocument();
+    expect(screen.queryByText(/new conversation \(/)).not.toBeInTheDocument();
+  });
+
+  it("groups the list by when each was last used and brings in older ones, 50 at a time", async () => {
+    const page = Array.from({ length: 50 }, (_, i) => conversation({ id: `c${i}`, title: `Question ${i}` }));
+    const old = conversation({ id: "old", title: "From long ago", updated_at: "2026-01-02T00:00:00Z" });
+    list.mockImplementation(async (_t, _o, { offset }: { offset: number }) => (offset === 0 ? page : [old]));
+    const user = userEvent.setup();
+    renderWithQuery(<AssistantPage />);
+    expect(await screen.findByRole("region", { name: "Today" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show older ones" }));
+    expect(await screen.findByRole("link", { name: /From long ago/ })).toBeInTheDocument();
+    expect(list).toHaveBeenLastCalledWith("token", "org-1", { limit: 50, offset: 50 });
+    expect(screen.queryByRole("button", { name: "Show older ones" })).not.toBeInTheDocument();
+  });
+
+  it("opens and folds the list on a small window", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<AssistantPage />);
+    const fold = screen.getByRole("button", { name: "Earlier ones" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await user.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
   });
 
   it("tells viewers they can't ask", async () => {
