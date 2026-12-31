@@ -6,7 +6,16 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.services.llm.base import GenerationRequest, Message
-from app.services.llm.errors import LLMRateLimited
+from app.services.llm.errors import (
+    LLMAuthError,
+    LLMBadRequest,
+    LLMBlocked,
+    LLMError,
+    LLMInvalidOutput,
+    LLMQuotaExhausted,
+    LLMRateLimited,
+    LLMTimeout,
+)
 from app.services.llm.factory import build_generation_provider
 from app.services.llm.fallback import FallbackProvider
 from app.services.llm.providers.openai_compatible_provider import OpenAICompatibleProvider
@@ -126,6 +135,67 @@ def test_a_failed_call_after_an_earlier_fallback_is_not_blamed_on_the_fallback()
         ("groq", "ok"),
         ("gemini", "error"),
     ]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        LLMAuthError("openrouter rejected the API key"),
+        LLMBadRequest("openrouter rejected the request (400)"),
+        LLMBlocked("declined"),
+        LLMInvalidOutput("openrouter returned an invalid response"),
+    ],
+)
+def test_a_stand_in_that_cannot_help_does_not_hide_the_main_providers_temporary_error(
+    refusal: LLMError,
+) -> None:
+    """Gemini timed out, then OpenRouter refused its key: the job said "rejected the API key" and
+    gave up, though asking Gemini again would have worked."""
+    provider = FallbackProvider(
+        named("gemini", [LLMTimeout("slow")]), [named("openrouter", [refusal])]
+    )
+    with pytest.raises(LLMTimeout):
+        provider.generate(request(), timeout=10)
+
+
+def test_a_used_up_quota_is_still_what_people_hear_about() -> None:
+    provider = FallbackProvider(
+        named("gemini", [LLMQuotaExhausted("used up")]),
+        [named("openrouter", [LLMAuthError("refused")])],
+    )
+    with pytest.raises(LLMQuotaExhausted):
+        provider.generate(request(), timeout=10)
+
+
+def test_the_next_stand_in_is_asked_when_one_is_refused(caplog: pytest.LogCaptureFixture) -> None:
+    provider = FallbackProvider(
+        named("gemini", [LLMTimeout("slow")]),
+        [
+            named("groq", [LLMAuthError("groq rejected the API key")]),
+            named("openrouter", [reply("from openrouter")]),
+        ],
+    )
+    assert provider.generate(request(), timeout=10).text == "from openrouter"
+    # Nobody sees this failure otherwise, so the log names the key to look at.
+    assert "AI stand-in groq could not answer (auth)" in caplog.text
+
+
+def test_the_main_provider_is_asked_again_after_a_stand_in_is_refused() -> None:
+    fallback = FallbackProvider(
+        named("gemini", [LLMTimeout("slow"), reply("from gemini")]),
+        [named("openrouter", [LLMAuthError("refused")])],
+    )
+    service = LLMService(fallback, max_attempts=2, sleep=lambda _: None)
+
+    assert service.generate(request(), CallContext(feature="ci")).text == "from gemini"
+
+
+def test_a_key_the_main_provider_refuses_is_reported_at_once() -> None:
+    openrouter = named("openrouter", [reply("must not run")])
+    provider = FallbackProvider(named("gemini", [LLMAuthError("refused")]), [openrouter])
+    with pytest.raises(LLMAuthError):
+        provider.generate(request(), timeout=10)
+    assert openrouter.requests == []
 
 
 def test_providers_are_deduplicated_once_not_on_every_call() -> None:

@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## A refused stand-in key no longer stops AI work (2026-12-31)
+
+A CI analysis ended with "The AI provider rejected the API key", though the main key was fine. Gemini had given no answer for a minute, OpenRouter stood in for it, and
+OpenRouter refused its key. That refusal hid the temporary problem, and a refused key is never retried.
+
+- **A stand-in that can't help is skipped.** The next one is asked, and if nobody answers, the temporary error decides, so the usual retries ask the main provider again.
+  The log names the stand-in. A key the main provider refuses is still reported at once.
+- **Signed links stay out of the logs.** The HTTP client logged every address in full, including the signature in GitHub's link to a CI log (valid for 10 minutes).
+  The API and the worker now log addresses without their query.
+
+Checks:
+
+- API on Linux with PostgreSQL: 2130 tests pass, 11 skipped. Eleven of the new tests failed before the change. Lint, types and migrations pass.
+- The web app is unchanged. No request was sent to an AI provider for this.
+
 ## The app gets a new look, part 2: a review and a CI run (2026-12-31)
 
 "Read the findings" on the dashboard led to a page in the old layout. That page is where the product does its job, so it got the same care.
