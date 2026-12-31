@@ -11,8 +11,8 @@ GitHub, Settings, Developer settings, GitHub Apps, **New GitHub App**.
 | Field | Value |
 |---|---|
 | GitHub App name | anything unique, e.g. `devpilot-yourname` |
-| Homepage URL | `http://localhost:3001` |
-| Callback URL | `http://localhost:3001/github/callback` |
+| Homepage URL | `http://localhost:3009` |
+| Callback URL | `http://localhost:3009/github/callback` |
 | Request user authorization (OAuth) during installation | **tick this** (it is what stops people claiming installations they don't own) |
 | Setup URL | leave empty (GitHub disables it when the box above is ticked) |
 | Webhook, Active | ticked |
@@ -101,7 +101,7 @@ To take it back, set **Pull requests** to **Read-only** again.
 - **"The GitHub App may not comment here":** the permission above is missing, or not approved yet.
 - **"Missing: GITHUB_..." on the Integrations page:** that variable is empty or the API wasn't restarted.
 - **GitHub says the callback URL doesn't match:** it must be exactly
-  `http://localhost:3001/github/callback`.
+  `http://localhost:3009/github/callback`.
 - **"GitHub did not accept the authorization":** the one-time code was used or expired.
   Click Connect GitHub again.
 - **Webhooks don't arrive:** on the app's *Advanced* tab, *Recent Deliveries* shows each attempt

@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Signing in no longer leads to 0.0.0.0 (2026-12-31)
+
+In Docker, coming back from signing in opened `http://0.0.0.0:3000/dashboard`, which no browser can show. The callback built the full address from the one the web server listens
+on. It now redirects by path, so the browser stays where it is. The Docker setup and the one-server setup were affected; Vercel was not.
+
+- **A stricter check of `?next=`.** Browsers drop tabs and tidy up dots, so `/<tab>/evil.example` and `/.//evil.example` lead to another site once they are used without the
+  site's own address in front. They now go to the dashboard.
+- `AUTH.md`, `GITHUB.md` and `SELF_HOSTING.md` named port 3001 for the development server; it is 3009.
+
+Checks:
+
+- Web: lint, types, 667 tests (24 new) and the production build pass. The redirect tests fail on the old code.
+- The real Docker image with a stand-in for Supabase: a whole sign-in return ends at `localhost/dashboard`, signed in, and a failed one at the sign-in page. The old image sent
+  the browser to `0.0.0.0:3000`.
+- The API is unchanged.
+- Not checked: a real sign-in with GitHub on the new image.
+
 ## The two failures GitHub found (2026-12-31)
 
 GitHub Actions runs again, and its API job failed.
