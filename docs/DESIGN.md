@@ -88,6 +88,12 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **A tick stands for a file** (`code-reviews/reach.tsx`): one for each file that depends on the changed one, tall for tests. Past 36 the last ones fade. The
   words beside it always say the number.
 - **Severity is a sign, a word and a color** (`components/severity-badge.tsx`). Critical is red, high is amber, the rest is neutral.
+- **A repository opens with what the rest of its code leans on**: the files most others import, in ink. Without a map yet, the block of ink offers to make one.
+- **A file's map** (`repositories/file-map.tsx`): what it uses on the left, what imports it on the right, a thread for each. Picking a neighbour draws its map.
+  On a phone the sides stand under the file. Every neighbour is also in the lists below, so nothing depends on seeing the drawing.
+- **A thing made in steps shows its steps** (`index-cell.tsx`): a bar and a line of words for each. An older result that is still in use is said to be older.
+- **What AI drafted has one frame** (`repositories/draft-parts.tsx`) for a plan, tests and docs: the model's own confidence (never green), what to check first, the text, its
+  sources, and what was not done with it.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
 - **Loading has the shape of what comes** (`Skeleton`, `SkeletonRows`). It breathes slowly and says in words, for screen readers, what is loading.
@@ -105,7 +111,8 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Risk bars, reach ticks | grow once from their foot, one after the other (`.grow-up`) |
 | A part a link leads to | answers with one short tint of cobalt (`.landing-spot`) |
 | What was just asked for | rises into place (`.arrive`); arrows of lists that open turn (`.opens`, `.turns`) |
-| Sidebar marker, switches (`Segmented`) | slide to the new choice |
+| Threads of a file's map | draw themselves outwards, then one pulse follows each the way a change travels (`.map-thread`, `.map-pulse`) |
+| Sidebar marker, the line under tabs, switches (`Segmented`, `Switch`) | slide to the new choice |
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, in under half a second |
 | Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; four worked examples turn to face you, joined by a thread that draws itself; the review score's keys drop into place; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
@@ -156,7 +163,8 @@ sidebar. The lowest is 4.56:1 (amber on its tint, on the page). Control borders 
 **The app's new frame (31 December 2026).** Looked at in a headless browser with sample data, light and dark, at 1440, 1024, 390 and 360px: dashboard,
 repositories, code reviews and CI lists, and the search window (also by keyboard). A single review was looked at in the same way at 1440, 1024, 390 and 360px, with
 stand-in answers for the parts that come from GitHub: finished, low risk, running, not reviewed, and with the impact, the diff and the comment to post
-open. A single CI run was looked at at the same widths. The other pages have the new frame, panels and buttons but keep their old layout. Not checked: a
+open. A single CI run was looked at at the same widths, and so was a repository with all its tabs, with stand-in answers for its files, plans and drafts (they come from
+GitHub and the AI). The other pages have the new frame, panels and buttons but keep their old layout. Not checked: a
 real phone, Safari, Firefox.
 
 **Drafting-paper palette (December 2026).** Checked by eye in the app's browser pane against a real
@@ -203,7 +211,9 @@ Use these instead of styling a control or a state by hand.
 | `Avatar` | `components/ui/avatar.tsx` | initials beside a name; a small robot for bots |
 | `WithAside`, `Facts`, `PageSkeleton` | `components/ui/` | a page about one thing: its layout, its small facts, its loading shape |
 | `Slab` | `components/ui/slab.tsx` | the ink block; one per screen |
+| `Switch` | `components/ui/switch.tsx` | something on or off that is saved at once; say On or Off beside it |
 | `CopyButton` | `components/ui/copy-button.tsx` | copying a text, and saying whether it worked |
+| `DraftFrame`, `CodeBox`, `TextList` | `components/repositories/draft-parts.tsx` | something AI drafted, with its sources and cautions |
 | `FilePath`, `SeverityBadge` | `components/` | a path with a clear file name; how serious a finding is |
 | `RiskMark` | `components/risk-mark.tsx` | a review's risk or state at a glance |
 | `Button`, `Badge`, `Card`, `Pager`, `Segmented`, `SectionTabs` | `components/ui/` | as before |

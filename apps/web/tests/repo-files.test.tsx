@@ -69,6 +69,23 @@ describe("<RepoFiles>", () => {
     expect(fileGet).not.toHaveBeenCalled();
   });
 
+  it("says how many files a folder holds, those further down included", async () => {
+    show();
+    const app = (await screen.findByRole("link", { name: "app" })).closest("li");
+    expect(app).toHaveTextContent("2 files");
+  });
+
+  it("leads from a source file to its map, only when there is one", async () => {
+    search = "tab=files&path=app%2Fauth.py";
+    const { unmount } = show();
+    await screen.findByRole("link", { name: "Open on GitHub" });
+    expect(screen.queryByRole("link", { name: "Show its map" })).toBeNull();
+    unmount();
+    const mapped = repo({ index: { ...repo().index, status: "ready", mapped_at: "2026-12-13T08:01:00Z" } });
+    renderWithQuery(<RepoFiles orgId={ORG.id} repo={mapped} canBrowse />);
+    expect(await screen.findByRole("link", { name: "Show its map" })).toHaveAttribute("href", `/repositories/${mapped.id}?tab=dependencies&file=app%2Fauth.py`);
+  });
+
   it("shows a folder with a way back up and a breadcrumb", async () => {
     search = "tab=files&path=app";
     show();
@@ -101,6 +118,7 @@ describe("<RepoFiles>", () => {
     show();
     await user.type(await screen.findByLabelText("Go to file"), "config");
     expect(screen.getByRole("link", { name: "app/core/config.py" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "README.md" })).toBeNull(); // what was found takes the folder's place
   });
 
   it("says when a path is unknown, the list is incomplete, or GitHub fails", async () => {

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -165,13 +165,52 @@ describe("<RepoDependencies> one file", () => {
   it("links internal imports to their file view and tags external and missing ones", async () => {
     renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
     await screen.findByRole("heading", { name: "app/util.py" });
-    expect(screen.getByRole("link", { name: "app/db/models.py" })).toHaveAttribute(
+    const imports = within(screen.getByRole("region", { name: "Imports" })); // the map above links them too
+    expect(imports.getByRole("link", { name: "app/db/models.py" })).toHaveAttribute(
       "href",
       "/repositories/repo-1?tab=dependencies&file=app%2Fdb%2Fmodels.py",
     );
     expect(screen.getByText("written as app.db.models")).toBeInTheDocument();
     expect(screen.getByText("package")).toBeInTheDocument();
     expect(screen.getByText("file not found")).toBeInTheDocument();
+  });
+
+  it("draws the file between what it uses and what imports it", async () => {
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    const map = within(await screen.findByRole("region", { name: "Map of app/util.py" }));
+    expect(map.getByRole("heading", { name: "app/util.py" })).toBeInTheDocument();
+    expect(map.getByRole("link", { name: "app/db/models.py" })).toBeInTheDocument();
+    expect(map.getByRole("link", { name: "app/main.py" })).toHaveAttribute("href", "/repositories/repo-1?tab=dependencies&file=app%2Fmain.py");
+    expect(map.getByText("2 files")).toBeInTheDocument();
+    expect(map.getByText(/1 right away, 1 through them/)).toBeInTheDocument();
+    expect(map.queryByRole("link", { name: /more/ })).not.toBeInTheDocument();
+  });
+
+  it("lights the thread of the neighbour someone points at or tabs to", async () => {
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    const map = await screen.findByRole("region", { name: "Map of app/util.py" });
+    const lit = () => map.querySelectorAll(".map-thread.stroke-primary").length;
+    expect(lit()).toBe(0);
+    act(() => within(map).getByRole("link", { name: "app/main.py" }).focus());
+    expect(lit()).toBe(1);
+    act(() => within(map).getByRole("link", { name: "app/main.py" }).blur());
+    expect(lit()).toBe(0);
+  });
+
+  it("shows the first neighbours and leads to the full list for the rest", async () => {
+    fileGet.mockResolvedValue(file({ imported_by: Array.from({ length: 12 }, (_, i) => ({ path: `app/user${i}.py`, line: 1 })) }));
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    const map = within(await screen.findByRole("region", { name: "Map of app/util.py" }));
+    const more = map.getByRole("link", { name: /more$/ });
+    expect(more).toHaveAttribute("href", "#imported-by");
+    expect(document.getElementById("imported-by")).toBe(screen.getByRole("region", { name: "Imported by" }));
+    expect(within(screen.getByRole("region", { name: "Imported by" })).getAllByRole("listitem")).toHaveLength(12);
+  });
+
+  it("groups what could be affected by how far away it is", async () => {
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    expect((await screen.findByRole("heading", { name: "Imports it" })).closest("section")).toHaveTextContent("app/main.py");
+    expect(screen.getByRole("heading", { name: "2 steps away" }).closest("section")).toHaveTextContent("app/cli.py");
   });
 
   it("links each line to the indexed commit on GitHub", async () => {
@@ -211,15 +250,30 @@ describe("<RepoDependencies> one file", () => {
   });
 });
 
+describe("<RepoDependencies> the whole repository's map", () => {
+  it("opens with the map of the file most others import", async () => {
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    expect(await screen.findByRole("region", { name: "Map of app/util.py" })).toBeInTheDocument();
+    expect(fileGet).toHaveBeenCalledWith("token", "org-1", "repo-1", "app/util.py");
+  });
+
+  it("stands without that map when it can't be loaded", async () => {
+    fileGet.mockRejectedValue(new ApiError("Not found.", 404));
+    renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
+    expect(await screen.findByText("Most depended-on files")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Map of/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("<RepoDependencies> file lookup", () => {
   it("goes to the file's view, tolerating a leading ./", async () => {
     renderWithQuery(<RepoDependencies orgId={ORG.id} repo={R()} />);
     await screen.findByText("Most depended-on files");
-    const button = screen.getByRole("button", { name: "Show dependencies" });
+    const button = screen.getByRole("button", { name: /^Show/ });
     expect(button).toBeDisabled();
     await userEvent.type(screen.getByRole("textbox", { name: /Look up a file/ }), "./apps/api/main.py");
     expect(button).toBeEnabled();
     await userEvent.click(button);
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/repositories/repo-1?tab=dependencies&file=apps%2Fapi%2Fmain.py"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/repositories/repo-1?tab=dependencies&file=apps%2Fapi%2Fmain.py", { scroll: false }));
   });
 });

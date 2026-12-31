@@ -224,6 +224,25 @@
       animation: grow-up var(--time-settle) var(--ease-spring) calc(var(--i, 0) * var(--step, 60ms)) backwards;
     }
   }
+  .switch-thumb {
+    transition:
+      translate var(--time-settle) var(--ease-spring),
+      background-color var(--time-quick);
+  }
+  /* The map of one file: its threads draw themselves outwards, then a pulse follows the way a change travels, once. */
+  .map-pulse {
+    stroke-dasharray: 0.14 2;
+    stroke-dashoffset: 0.15;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .map-thread {
+      stroke-dasharray: 1;
+      animation: draw 560ms var(--ease-out) calc(80ms + var(--i, 0) * 40ms) backwards;
+    }
+    .map-pulse {
+      animation: map-pulse 900ms ease-in-out calc(700ms + var(--i, 0) * 60ms) backwards;
+    }
+  }
   /* The part a link on this page leads to answers with one short tint. */
   .landing-spot {
     scroll-margin-top: 5.5rem;
@@ -580,6 +599,12 @@
 @keyframes landed {
   from {
     background-color: hsl(var(--primary) / 0.16);
+  }
+}
+
+@keyframes map-pulse {
+  to {
+    stroke-dashoffset: -1.01;
   }
 }
 

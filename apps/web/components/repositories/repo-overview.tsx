@@ -3,25 +3,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { IndexCell } from "@/components/index-cell";
-import { cancelErrorMessage } from "@/lib/cancel";
-import { Card, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ApiError, codeApi, repoApi, type Repo } from "@/lib/api";
-import { config } from "@/lib/config";
-import { ago } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
+import { LeanedOn } from "@/components/repositories/leaned-on";
+import { RepoStanding } from "@/components/repositories/repo-standing";
+import { Card } from "@/components/ui/card";
+import { Slab } from "@/components/ui/slab";
 import { ErrorState } from "@/components/ui/states";
-import { CI_LABEL } from "@/lib/labels";
+import { Switch } from "@/components/ui/switch";
+import { WithAside } from "@/components/ui/with-aside";
+import { ApiError, codeApi, repoApi, type Repo } from "@/lib/api";
+import { cancelErrorMessage } from "@/lib/cancel";
+import { config } from "@/lib/config";
 import { accessToken } from "@/lib/supabase/token";
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-md border border-border px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-semibold">{children}</p>
-    </div>
-  );
-}
+import { cn } from "@/lib/utils";
 
 /** A per-repository switch. Admins change it; everyone sees it. */
 function RepoSwitch({
@@ -44,24 +37,72 @@ function RepoSwitch({
     mutationFn: async (enabled: boolean) => save(await accessToken(), enabled),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] }),
   });
+  const shown = toggle.isPending ? toggle.variables : on; // it moves at once, and back if the server refuses
   return (
-    <Card role="region" aria-label={title}>
-      <CardHeader title={title} description={description} />
-      <div className="flex flex-wrap items-center gap-3 px-4 py-4 text-sm">
-        <Badge tone={on ? "success" : "neutral"}>{on ? "On" : "Off"}</Badge>
-        {canConfigure ? (
-          <Button size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(!on)}>
-            {toggle.isPending ? "Saving…" : on ? "Turn off" : "Turn on"}
-          </Button>
-        ) : (
-          <span className="text-muted-foreground">Only admins can change this.</span>
-        )}
+    <section aria-label={title} className="px-4 py-4 sm:px-5">
+      <div className="flex items-start justify-between gap-5">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium">{title}</h3>
+          <p className="mt-1 max-w-[68ch] text-xs leading-relaxed text-muted-foreground">{description}</p>
+          {!canConfigure && <p className="mt-1.5 text-xs text-muted-foreground">Only admins can change this.</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+          <span className={cn("text-xs font-medium", !shown && "text-muted-foreground")}>{shown ? "On" : "Off"}</span>
+          {canConfigure && <Switch label={title} on={shown} disabled={toggle.isPending} onChange={(next) => toggle.mutate(next)} />}
+        </div>
       </div>
       {toggle.isError && (
-        <ErrorState className="mx-4 mb-4">
+        <ErrorState className="mt-3">
           {toggle.error instanceof ApiError ? toggle.error.message : `Could not change ${title.toLowerCase()}.`}
         </ErrorState>
       )}
+    </section>
+  );
+}
+
+function CodeIndex({ orgId, repo, canIndex }: { orgId: string; repo: Repo; canIndex: boolean }) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] });
+  const start = useMutation({
+    mutationFn: async () => codeApi.startIndex(await accessToken(), orgId, repo.id),
+    onSettled: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: async () => codeApi.cancelIndex(await accessToken(), orgId, repo.id),
+    onSettled: refresh,
+  });
+  const cell = (
+    <>
+      <IndexCell
+        repo={repo}
+        canIndex={canIndex}
+        busy={start.isPending}
+        onStart={() => start.mutate()}
+        onCancel={() => cancel.mutate()}
+        cancelling={cancel.isPending}
+        cancelError={cancel.isError ? cancelErrorMessage(cancel.error) : null}
+      />
+      {start.isError && (
+        <ErrorState className="mt-3">{start.error instanceof ApiError ? start.error.message : "Could not start indexing."}</ErrorState>
+      )}
+    </>
+  );
+  // Until there is a map, making one is what this page is for.
+  if (repo.index.mapped_at === null)
+    return (
+      <Slab role="region" aria-label="Code index" className="p-5 sm:p-6 lg:p-7">
+        <h2 className="text-xl font-medium tracking-[-0.01em] lg:text-2xl">See what a change here can reach</h2>
+        <p className="mb-6 mt-1.5 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
+          Indexing reads the default branch once and draws which file uses which. Secrets and build output are skipped.
+        </p>
+        {cell}
+      </Slab>
+    );
+  return (
+    <Card role="region" aria-label="Code index" className="p-4 sm:p-5">
+      <h2 className="text-[0.9375rem] font-semibold">Code index</h2>
+      <p className="mb-4 mt-0.5 text-xs text-muted-foreground">What {config.productName} knows about the default branch. Secrets and build output are skipped.</p>
+      {cell}
     </Card>
   );
 }
@@ -77,76 +118,31 @@ export function RepoOverview({
   canIndex: boolean;
   canConfigure: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const start = useMutation({
-    mutationFn: async () => codeApi.startIndex(await accessToken(), orgId, repo.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] }),
-  });
-  const cancel = useMutation({
-    mutationFn: async () => codeApi.cancelIndex(await accessToken(), orgId, repo.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["org", orgId, "repos"] }),
-  });
-  const ci = CI_LABEL[repo.ci];
   return (
-    <div className="space-y-6">
-      <section aria-label="Repository facts" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Fact label="Open pull requests">{repo.open_pull_requests}</Fact>
-        <Fact label="Open issues">{repo.open_issues}</Fact>
-        <Fact label="CI on the default branch">
-          <Badge tone={ci.tone}>{ci.text}</Badge>
-        </Fact>
-        <Fact label="Default branch">
-          <span className="font-mono text-base">{repo.default_branch ?? "n/a"}</span>
-        </Fact>
-        <Fact label="Main language">{repo.language ?? "n/a"}</Fact>
-        <Fact label="Last commit">
-          <span className="text-base">{ago(repo.last_commit_at)}</span>
-        </Fact>
-        <Fact label="Last push">
-          <span className="text-base">{ago(repo.pushed_at)}</span>
-        </Fact>
-        <Fact label="Visibility">
-          <span className="text-base">{repo.private ? "Private" : "Public"}</span>
-        </Fact>
-      </section>
-
+    <WithAside label="How it stands" aside={<RepoStanding repo={repo} />}>
+      {repo.index.mapped_at !== null && <LeanedOn orgId={orgId} repo={repo} />}
+      <CodeIndex orgId={orgId} repo={repo} canIndex={canIndex} />
       <Card>
-        <CardHeader
-          title="Code index"
-          description="First the dependency map, behind Impact and the merge brief: it needs no AI. Then AI search, so the AI can answer questions about this repository. Secrets and build output are skipped."
-        />
-        <div className="px-4 py-4 text-sm">
-          <IndexCell
-            repo={repo}
-            canIndex={canIndex}
-            busy={start.isPending}
-            onStart={() => start.mutate()}
-            onCancel={() => cancel.mutate()}
-            cancelling={cancel.isPending}
-            cancelError={cancel.isError ? cancelErrorMessage(cancel.error) : null}
+        <h2 className="px-4 pt-4 text-[0.9375rem] font-semibold sm:px-5">What happens by itself</h2>
+        <div className="divide-y divide-border">
+          <RepoSwitch
+            orgId={orgId}
+            title="Automatic reviews"
+            description={`Review each pull request when it opens, and again after new commits, without anyone asking. Drafts are skipped. Reviews stay in ${config.productName}: nothing is posted to GitHub. Each one uses one of the workspace's daily AI requests.`}
+            on={repo.auto_review}
+            canConfigure={canConfigure}
+            save={(token, enabled) => repoApi.setAutoReview(token, orgId, repo.id, enabled)}
           />
-          {start.isError && (
-            <ErrorState className="mt-2">{start.error instanceof ApiError ? start.error.message : "Could not start indexing."}</ErrorState>
-          )}
+          <RepoSwitch
+            orgId={orgId}
+            title="Posting briefs to GitHub"
+            description="Let members post a pull request's merge brief as a comment on GitHub. Nothing is posted by itself: a person reads the exact comment and confirms it each time. One comment per pull request. Needs the GitHub App permission Pull requests: write."
+            on={repo.brief_comments}
+            canConfigure={canConfigure}
+            save={(token, enabled) => repoApi.setBriefComments(token, orgId, repo.id, enabled)}
+          />
         </div>
       </Card>
-
-      <RepoSwitch
-        orgId={orgId}
-        title="Automatic reviews"
-        description={`Review each pull request when it opens, and again after new commits, without anyone asking. Drafts are skipped. Reviews stay in ${config.productName}: nothing is posted to GitHub. Each one uses one of the workspace's daily AI requests.`}
-        on={repo.auto_review}
-        canConfigure={canConfigure}
-        save={(token, enabled) => repoApi.setAutoReview(token, orgId, repo.id, enabled)}
-      />
-      <RepoSwitch
-        orgId={orgId}
-        title="Posting briefs to GitHub"
-        description="Let members post a pull request's merge brief as a comment on GitHub. Nothing is posted by itself: a person reads the exact comment and confirms it each time. One comment per pull request. Needs the GitHub App permission Pull requests: write."
-        on={repo.brief_comments}
-        canConfigure={canConfigure}
-        save={(token, enabled) => repoApi.setBriefComments(token, orgId, repo.id, enabled)}
-      />
-    </div>
+    </WithAside>
   );
 }
