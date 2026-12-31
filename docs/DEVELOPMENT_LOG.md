@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 3: a repository (2026-12-31)
+
+A repository's page was a list of settings. The useful part, which file leans on which, was hidden in tables on the last tab.
+
+- **It opens with "What the rest of the code leans on"**: the five files most others import, with a tick for each file that imports them. A repository without a map gets the
+  offer to make one there. CI, open work and a few facts stand beside it.
+- **A drawn map for every file**: what it uses on one side, what imports it on the other, and how many files could feel a change. Picking a neighbour draws its map. The rest
+  of the tab lists what could be affected by how many steps away it is.
+- **The index shows its two steps**: the dependency map, then AI search. When a run fails, it says that the earlier map is still in use.
+- **Commits by day, issues as rows, folders with the number of files in them.** "Go to file" now works inside folders too, and a source file leads to its map.
+- **Plans, test drafts and doc drafts share one frame.** The model's own "high" confidence is no longer green: nothing had checked it.
+- **On a phone the chosen tab is always in view.**
+- Fixed: "Copied" showed in these drafts even when the browser refused, and on a page without https the button did nothing at all.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout: assistant, code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 772 tests (28 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1024, 390 and 360 px: the overview with and without a map, commits, issues with a plan, files, a file
+  with both drafts, the map of the repository and of one file. Nothing is wider than the screen.
+- The files, plan and drafts in those pictures are stand-in answers, because the sample workspace isn't connected to GitHub and has no AI key. The map comes from the API.
+- The API is unchanged.
+- Known: an import of a missing file in the repository's own Python package is counted as an outside package. That is in the API and was so before.
+- Not checked: a real phone, Safari, Firefox.
+
 ## A refused stand-in key no longer stops AI work (2026-12-31)
 
 A CI analysis ended with "The AI provider rejected the API key", though the main key was fine. Gemini had given no answer for a minute, OpenRouter stood in for it, and

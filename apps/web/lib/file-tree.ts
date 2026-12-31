@@ -17,6 +17,16 @@ export function childrenOf(entries: TreeEntry[], dir: string): TreeEntry[] {
   });
 }
 
+/** How many files each folder holds, those in its subfolders included. */
+export function fileCounts(entries: TreeEntry[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.type !== "file") continue;
+    for (let dir = parentOf(entry.path); dir; dir = parentOf(dir)) counts.set(dir, (counts.get(dir) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Files whose path contains every word of the filter, shortest first. */
 export function findFiles(entries: TreeEntry[], filter: string, limit = 50): TreeEntry[] {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
