@@ -9,6 +9,10 @@ export function renderWithQuery(ui: ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
+/** Finds a path drawn by <FilePath>, whose folder and file name are separate pieces. */
+export const path = (name: string) => (_: string, el: Element | null) =>
+  el?.textContent === name && el.parentElement?.textContent !== name;
+
 export const ORG: OrgWithRole = {
   id: "org-1",
   name: "Acme",

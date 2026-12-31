@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangedFiles } from "@/components/code-reviews/changed-files";
 import { ApiError, type ChangedFile, type Finding, type PullRequestFiles } from "@/lib/api";
 import { openFindingsFor, placeFindings } from "@/lib/diff-findings";
-import { renderWithQuery } from "./helpers";
+import { path, renderWithQuery } from "./helpers";
 
 const files = vi.fn();
 
@@ -54,7 +54,7 @@ describe("<ChangedFiles>", () => {
 
     await user.click(screen.getByRole("button", { name: "Show changed files" }));
     expect(files).toHaveBeenCalledWith("token", "org-1", "pr-1");
-    expect(await screen.findByText("app/auth.py")).toBeInTheDocument();
+    expect(await screen.findByText(path("app/auth.py"))).toBeInTheDocument();
     expect(screen.getByText(/2 files/)).toBeInTheDocument();
     expect(screen.getByText("+4 −2")).toBeInTheDocument(); // totals across files
     expect(screen.getByText("@@ -10,3 +10,4 @@")).toBeInTheDocument();
@@ -85,13 +85,29 @@ describe("<ChangedFiles>", () => {
       <ChangedFiles orgId="org-1" prId="pr-1" findings={[finding(), finding({ id: "f2", start_line: 0, end_line: 0, title: "Whole file" })]} stale />,
     );
     await user.click(screen.getByRole("button", { name: "Show changed files" }));
-    const summary = (await screen.findByText("app/auth.py")).closest("summary")!;
+    const summary = (await screen.findByText(path("app/auth.py"))).closest("summary")!;
     expect(within(summary).getByText("2 findings")).toBeInTheDocument();
     expect(summary.closest("details")).toHaveAttribute("open");
     expect(screen.getByText("Retries forever")).toBeInTheDocument();
     expect(screen.getByText("lines 11-12")).toBeInTheDocument();
     expect(screen.getByText("whole file")).toBeInTheDocument();
     expect(screen.getByText(/changed after the review/)).toBeInTheDocument();
+  });
+
+  it("opens at the finding someone asked to see, and says when its file isn't listed", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const lookAt = { finding: finding() };
+    const { unmount } = renderWithQuery(<ChangedFiles orgId="org-1" prId="pr-1" findings={[finding()]} stale={false} lookAt={lookAt} />);
+    const note = (await screen.findByText("Retries forever")).closest("li")!;
+    expect(files).toHaveBeenCalledOnce();
+    expect(scroll.mock.instances.at(-1)).toBe(note);
+    expect(window.location.hash).toBe("#diff-f1");
+    expect(screen.getByRole("link", { name: "Retries forever" })).toHaveAttribute("href", "#finding-f1");
+    unmount();
+
+    renderWithQuery(<ChangedFiles orgId="org-1" prId="pr-1" findings={[]} stale={false} lookAt={{ finding: finding({ file: "gone.py" }) }} />);
+    expect(await screen.findByText(/isn’t among the changes listed here/)).toBeInTheDocument();
   });
 
   it("says when lines were hidden or the list is incomplete, and shows errors", async () => {

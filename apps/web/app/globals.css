@@ -213,6 +213,37 @@
   .segment-thumb {
     transition: transform var(--time-settle) var(--ease-spring);
   }
+  /* What was just loaded or asked for settles into its place. */
+  .arrive {
+    animation: rise var(--time-settle) var(--ease-out) backwards;
+  }
+  /* A gauge's bars and the ticks of a reach grow once from their foot, one after the other (--i). */
+  @media (prefers-reduced-motion: no-preference) {
+    .grow-up {
+      transform-origin: bottom;
+      animation: grow-up var(--time-settle) var(--ease-spring) calc(var(--i, 0) * var(--step, 60ms)) backwards;
+    }
+  }
+  /* The part a link on this page leads to answers with one short tint. */
+  .landing-spot {
+    scroll-margin-top: 5.5rem;
+  }
+  .landing-spot:target {
+    animation: landed 1.6s var(--ease-out);
+  }
+  /* A list that opens and closes by itself: only the arrow turns. */
+  .opens > summary {
+    list-style: none;
+  }
+  .opens > summary::-webkit-details-marker {
+    display: none;
+  }
+  .turns {
+    transition: rotate var(--time-quick) var(--ease-out);
+  }
+  .opens[open] > summary .turns {
+    rotate: 90deg;
+  }
   .key-cap {
     display: inline-flex;
     height: 1.25rem;
@@ -537,6 +568,18 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes landed {
+  from {
+    background-color: hsl(var(--primary) / 0.16);
   }
 }
 

@@ -1,15 +1,20 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { PostBrief } from "@/components/code-reviews/post-brief";
-import { SeverityBadge } from "@/components/review-panel";
+import { Reach } from "@/components/code-reviews/reach";
+import { FilePath } from "@/components/file-path";
+import { SeverityBadge } from "@/components/severity-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { ErrorState, LoadingState } from "@/components/ui/states";
-import { ApiError, reviewApi, type BriefFile, type MergeBrief } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Slab } from "@/components/ui/slab";
+import { ErrorState } from "@/components/ui/states";
+import { ApiError, reviewApi, type BriefFile, type Finding, type MergeBrief } from "@/lib/api";
+import { bySeverity, findingAnchor, openFindings } from "@/lib/findings";
 import { accessToken } from "@/lib/supabase/token";
 
 const FIRST_SHOWN = 8;
@@ -24,11 +29,13 @@ export function MergeBriefCard({
   prId,
   version,
   canPost = false,
+  findings = [],
 }: {
   orgId: string;
   prId: string;
   version: string;
   canPost?: boolean; // the person's role allows it; the repository's setting comes with the brief
+  findings?: Finding[]; // the review's, so a file can lead to its most serious one
 }) {
   const brief = useQuery({
     queryKey: ["org", orgId, "pull-request", prId, "brief", version],
@@ -37,30 +44,45 @@ export function MergeBriefCard({
     placeholderData: keepPreviousData,
   });
   return (
-    <Card className="mb-4" role="region" aria-label="Merge brief">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold">Merge brief</h2>
+    <Slab role="region" aria-label="Merge brief" className="p-5 sm:p-6 lg:p-7">
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium text-muted-foreground">Merge brief</h2>
         {brief.data && (
           <span className="text-xs text-muted-foreground">{count(brief.data.files.length, "file")} changed</span>
         )}
       </div>
-      <div className="px-4 py-3">
-        {brief.isPending && <LoadingState>Reading the change…</LoadingState>}
+      <div>
+        {brief.isPending && <BriefLoading />}
         {brief.isError && (
           <ErrorState onRetry={() => brief.refetch()}>
             {brief.error instanceof ApiError ? brief.error.message : "Couldn’t prepare the merge brief."}
           </ErrorState>
         )}
-        {brief.data && <Brief data={brief.data} />}
+        {brief.data && <Brief data={brief.data} findings={findings} />}
         {brief.data && ((canPost && brief.data.can_comment) || brief.data.comment_url) && (
           <PostBrief orgId={orgId} prId={prId} brief={canPost ? brief.data : { ...brief.data, can_comment: false }} />
         )}
       </div>
-    </Card>
+    </Slab>
   );
 }
 
-function Brief({ data }: { data: MergeBrief }) {
+function BriefLoading() {
+  return (
+    <div role="status" className="space-y-5">
+      <span className="sr-only">Reading the change…</span>
+      <Skeleton className="h-6 w-52" />
+      {["w-3/5", "w-2/5", "w-1/2"].map((width) => (
+        <div key={width} className="flex items-center gap-4">
+          <Skeleton className="h-7 w-7 shrink-0" />
+          <Skeleton className={`h-3.5 ${width}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Brief({ data, findings }: { data: MergeBrief; findings: Finding[] }) {
   const [all, setAll] = useState(false);
   if (data.files.length === 0)
     return <p className="text-sm text-muted-foreground">GitHub lists no changed files for this pull request.</p>;
@@ -69,32 +91,34 @@ function Brief({ data }: { data: MergeBrief }) {
   const unknown = rest.filter((f) => f.state !== "known");
   const known = rest.filter((f) => f.state === "known");
   const shown = all ? first : first.slice(0, FIRST_SHOWN);
+  const open = bySeverity(openFindings(findings));
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-4 text-sm">
       {first.length > 0 ? (
         <div>
-          <h3 className="mb-1.5 font-medium">Look at these first</h3>
-          <ol className="divide-y divide-border rounded-md border border-border">
-            {shown.map((f) => (
-              <li key={f.path} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                {f.worst && <SeverityBadge severity={f.worst} />}
-                <span className="min-w-0 break-all font-mono text-[0.8rem] font-medium">{f.path}</span>
-                <span className="text-xs text-muted-foreground sm:ml-auto">{reasons(f).join(" · ")}</span>
-              </li>
+          <h3 className="mb-2 text-xl font-medium tracking-[-0.01em] lg:text-2xl">Look at these first</h3>
+          <ol className="divide-y divide-border">
+            {shown.map((f, i) => (
+              <BriefRow key={f.path} file={f} place={i + 1} finding={open.find((o) => o.file === f.path)} />
             ))}
           </ol>
           {first.length > shown.length && (
-            <Button size="sm" className="mt-2" onClick={() => setAll(true)}>
+            <Button size="sm" className="mt-3" onClick={() => setAll(true)}>
               Show {first.length - shown.length} more
             </Button>
           )}
         </div>
       ) : (
-        <p>Nothing stands out by these rules. That isn’t a sign the change is safe: read it as you normally would.</p>
+        <div>
+          <h3 className="text-xl font-medium tracking-[-0.01em] lg:text-2xl">Nothing stands out by these rules</h3>
+          <p className="mt-2 text-muted-foreground">That isn’t a sign the change is safe: read it as you normally would.</p>
+        </div>
       )}
-      <FileList title={`Also changed: ${count(known.length, "file")} with no findings and little reach`} files={known} />
-      <FileList title={`Reach unknown: ${count(unknown.length, "file")} not in the import map`} files={unknown} />
-      <ul className="space-y-1 text-xs text-muted-foreground">
+      <div className="space-y-1">
+        <FileList title={`Also changed: ${count(known.length, "file")} with no findings and little reach`} files={known} />
+        <FileList title={`Reach unknown: ${count(unknown.length, "file")} not in the import map`} files={unknown} />
+      </div>
+      <ul className="space-y-1 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
         {notes(data).map((n) => (
           <li key={n}>{n}</li>
         ))}
@@ -103,13 +127,50 @@ function Brief({ data }: { data: MergeBrief }) {
   );
 }
 
-/** The facts that put a file where it is. */
-function reasons(f: BriefFile): string[] {
+/** One step of the reading order: the file, what puts it here, and a tick for every file that depends on it. */
+function BriefRow({ file, place, finding }: { file: BriefFile; place: number; finding?: Finding }) {
+  const found = findingWords(file);
+  return (
+    <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-2 py-3.5 lg:grid-cols-[1.75rem_minmax(0,1fr)_13.25rem]">
+      <span aria-hidden className="figure flex h-7 w-7 items-center justify-center rounded-md bg-foreground/8 text-xs font-medium">
+        {place}
+      </span>
+      <div className="min-w-0 self-center">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <FilePath path={file.path} className="text-sm" />
+          {file.worst && <SeverityBadge severity={file.worst} className="order-last" />}
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {found &&
+            (finding ? (
+              <a href={`#${findingAnchor(finding.id)}`} className="rounded-sm font-medium text-primary hover:underline">
+                {found}
+              </a>
+            ) : (
+              found
+            ))}
+          {found && reach(file).length > 0 && " · "}
+          {reach(file).join(" · ")}
+        </p>
+      </div>
+      {file.state === "known" && file.total > 0 && (
+        <span className="col-start-2 self-center lg:col-start-3">
+          <Reach total={file.total} tests={file.is_test ? 0 : file.tests} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function findingWords(f: BriefFile): string | null {
+  if (f.findings === 0) return null;
+  const rest = f.serious > 0 && f.serious < f.findings ? ` (${f.serious} serious)` : "";
+  return `${count(f.findings, f.serious === f.findings ? "serious finding" : "finding")}${rest}`;
+}
+
+/** What is known about the files that depend on this one. */
+function reach(f: BriefFile): string[] {
   const out: string[] = [];
-  if (f.findings > 0) {
-    const rest = f.serious > 0 && f.serious < f.findings ? ` (${f.serious} serious)` : "";
-    out.push(`${count(f.findings, f.serious === f.findings ? "serious finding" : "finding")}${rest}`);
-  }
   if (f.state !== "known") return out;
   if (f.total > 0) {
     out.push(`${count(f.total, "file")} ${f.total === 1 ? "depends" : "depend"} on it`);
@@ -122,13 +183,16 @@ function reasons(f: BriefFile): string[] {
 function FileList({ title, files }: { title: string; files: BriefFile[] }) {
   if (files.length === 0) return null;
   return (
-    <details>
-      <summary className="cursor-pointer text-muted-foreground">{title}</summary>
-      <ul className="mt-1.5 space-y-1 pl-4">
+    <details className="opens">
+      <summary className="-ml-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-muted-foreground hover:text-foreground">
+        <ChevronRight aria-hidden className="turns h-4 w-4 shrink-0" />
+        {title}
+      </summary>
+      <ul className="mb-2 mt-1 space-y-1.5 pl-6">
         {files.map((f) => (
-          <li key={f.path} className="flex flex-wrap items-center gap-2">
+          <li key={f.path} className="flex items-center gap-2.5">
             <Badge>{f.status}</Badge>
-            <span className="break-all font-mono text-xs">{f.path}</span>
+            <FilePath path={f.path} className="text-xs" />
           </li>
         ))}
       </ul>
@@ -165,6 +229,8 @@ function notes(data: MergeBrief): string[] {
       ? `Reach comes from the default branch as last indexed at ${data.indexed_commit.slice(0, 7)}.`
       : "This repository has no finished index, so nothing is known about which files depend on these.",
   );
+  if (data.files.some((f) => f.look_first && f.state === "known" && f.total > 0))
+    out.push("Each tick is a file that depends on the changed one; the tall ones are tests.");
   if (!data.complete) out.push("This pull request has more files than could be read, so some are missing here.");
   return out;
 }

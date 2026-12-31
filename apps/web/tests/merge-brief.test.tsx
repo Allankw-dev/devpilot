@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MergeBriefCard } from "@/components/code-reviews/merge-brief";
-import { ApiError, type BriefFile, type MergeBrief } from "@/lib/api";
+import { ApiError, type BriefFile, type Finding, type MergeBrief } from "@/lib/api";
 import { renderWithQuery } from "./helpers";
 
 const brief = vi.fn();
@@ -41,11 +41,31 @@ describe("<MergeBriefCard>", () => {
     const card = show(data({ files: [file(), file({ path: "b.py", findings: 3, worst: "critical", total: 1, tests: 2 }), quiet("c.py")] }));
     expect(await card.findByText("Look at these first")).toBeInTheDocument();
     const [a, b] = within(card.getAllByRole("list")[0]).getAllByRole("listitem");
-    expect(a).toHaveTextContent("app/auth.py1 serious finding · 28 files depend on it · no indexed test reaches it");
-    expect(b).toHaveTextContent("b.py3 findings (1 serious) · 1 file depends on it · 2 tests reach it");
+    expect(a).toHaveTextContent("app/auth.pyHigh1 serious finding · 28 files depend on it · no indexed test reaches it");
+    expect(b).toHaveTextContent("b.pyCritical3 findings (1 serious) · 1 file depends on it · 2 tests reach it");
     expect(card.getByText(/Also changed: 1 file/)).toBeInTheDocument();
     expect(card.getByText(/commit c1c2c3c: 1 open finding/)).toBeInTheDocument();
     expect(card.getByText(/last indexed at 4f2a91c/)).toBeInTheDocument();
+  });
+
+  it("leads from a file to its most serious open finding", async () => {
+    brief.mockResolvedValue(data({ files: [file({ findings: 2 }), file({ path: "b.py" })] }));
+    const finding = (id: string, severity: Finding["severity"], status: Finding["status"] = "open"): Finding => ({
+      id, file: "app/auth.py", start_line: 1, end_line: 2, category: "bug", severity, confidence: "high", title: id, explanation: "", suggestion: "", origin: "ai", status,
+    });
+    const findings = [finding("gone", "critical", "dismissed"), finding("small", "low"), finding("worst", "high")];
+    renderWithQuery(<MergeBriefCard orgId="org-1" prId="pr-1" version="v1" findings={findings} />);
+    expect(await screen.findByRole("link", { name: "2 findings (1 serious)" })).toHaveAttribute("href", "#finding-worst");
+    expect(screen.getByText(/^1 serious finding ·/)).toBeInTheDocument(); // b.py: nothing on this page to lead to
+  });
+
+  it("draws one tick for every file that depends on it, and none when that is unknown", async () => {
+    brief.mockResolvedValue(data({ files: [file({ total: 3, tests: 1 }), file({ path: "new.py", state: "not_indexed", total: 0 })] }));
+    const { container } = renderWithQuery(<MergeBriefCard orgId="org-1" prId="pr-1" version="v1" />);
+    await screen.findByText("Look at these first");
+    const reaches = container.querySelectorAll("[data-reach]");
+    expect(reaches).toHaveLength(1);
+    expect(reaches[0].children).toHaveLength(3);
   });
 
   it("never reads as a go-ahead when nothing stands out", async () => {
