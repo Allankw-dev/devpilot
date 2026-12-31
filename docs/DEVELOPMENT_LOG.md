@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The two failures GitHub found (2026-12-31)
+
+GitHub Actions runs again, and its API job failed.
+
+- **What plugins print was read one byte at a time.** The pipe is unbuffered, so every byte was a call to the operating system: about 3.6 seconds for each megabyte. Blank lines also
+  went through a queue one by one. On a slow computer a flood of them ended as a timeout, not as too much output. It was stopped either way. Output is now read in blocks,
+  and blank lines count towards the limit without entering the queue.
+- **The made-up data of the load checks** was written by a test without system mode, so PostgreSQL's row-level security rightly refused it. Only the test was wrong; the
+  script itself connects as the database's owner. It went unnoticed because our own PostgreSQL runs covered chosen files, and this one was not among them.
+
+Checks:
+
+- The whole API suite on Linux with PostgreSQL 16, as GitHub runs it: 2117 passed, 11 skipped. Migrations apply, no drift. ruff and mypy clean.
+- Three new tests; the two about reading fail on the old code. The third checks that a hidden process that keeps the pipe open can't hang the host.
+- The test that failed on GitHub was repeated in a container limited to a third of a processor. With only the queue fixed it still failed 15 times out of 15; with both fixes it
+  passed 6 times out of 6.
+- One answer of 60 KB took 60,025 reads of the pipe before, and takes fewer than 50 now.
+- The web app is unchanged.
+
 ## The home page follows one pull request (2026-12-31)
 
 Below the 3D scene the home page was still text in columns and two numbers. Both sections now show the product at work.

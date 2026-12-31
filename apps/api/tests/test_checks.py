@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 import yaml  # type: ignore[import-untyped]  # PyYAML ships no type hints; only safe_load is used
 from sqlalchemy import func, insert, select
-from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.db.models import PullRequest, User
@@ -50,13 +49,12 @@ def test_the_tools_are_pinned(compose: dict[str, Any]) -> None:
         assert re.search(r":[\w.\-]+@sha256:[0-9a-f]{64}$", image), image
 
 
-def test_the_made_up_data_still_fits_the_database(seed: ModuleType, engine: Engine) -> None:
+def test_the_made_up_data_still_fits_the_database(seed: ModuleType, db: Session) -> None:
     rows, known = seed.workspace(0)
-    with Session(engine) as db:
-        for table, values in rows.items():
-            db.execute(insert(table), values)
-        assert db.scalar(select(func.count()).select_from(User)) == len(known["people"])
-        assert db.scalar(select(func.count()).select_from(PullRequest)) == seed.REPOS * seed.PULLS
+    for table, values in rows.items():
+        db.execute(insert(table), values)
+    assert db.scalar(select(func.count()).select_from(User)) == len(known["people"])
+    assert db.scalar(select(func.count()).select_from(PullRequest)) == seed.REPOS * seed.PULLS
 
 
 def test_the_attack_uses_real_ids_and_spares_what_it_stands_on(

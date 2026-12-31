@@ -12,13 +12,13 @@ untrusted, so the client reads defensively:
 Calls are one at a time per plugin.
 """
 
+import io
 import itertools
 import json
 import queue
 import threading
-import time
 from collections import deque
-from typing import Any
+from typing import Any, cast
 
 from app.plugins.host.errors import PluginToolError, PluginViolation, ViolationKind
 from app.plugins.host.limits import Limits
@@ -141,25 +141,18 @@ class PluginClient:
         except (OSError, ValueError):
             self._violate("crashed")
 
-        deadline = time.monotonic() + timeout
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                self._violate("timeout")
-            try:
-                item = self._lines.get(timeout=remaining)
-            except queue.Empty:
-                self._violate("timeout")
-            if item is _EOF:
-                self._violate("crashed")
-            if item is _OVERSIZE:
-                self._violate("oversize_message")
-            if item is _FLOOD:
-                self._violate("output_flood")
-            assert isinstance(item, bytes)
-            if not item.strip():
-                continue
-            return self._check_reply(item, request_id)
+        try:
+            item = self._lines.get(timeout=timeout)
+        except queue.Empty:
+            self._violate("timeout")
+        if item is _EOF:
+            self._violate("crashed")
+        if item is _OVERSIZE:
+            self._violate("oversize_message")
+        if item is _FLOOD:
+            self._violate("output_flood")
+        assert isinstance(item, bytes)
+        return self._check_reply(item, request_id)
 
     def _check_reply(self, raw: bytes, request_id: int) -> dict[str, Any]:
         try:
@@ -197,7 +190,9 @@ class PluginClient:
 
     def _read_stdout(self) -> None:
         assert self._handle is not None
-        stream = self._handle.stdout
+        # The pipe is unbuffered: asked for lines, it would read byte by byte. The buffer stays in
+        # this thread: closing one from another thread waits for a read that may never end.
+        stream = io.BufferedReader(cast(io.RawIOBase, self._handle.stdout))
         limit = self._limits.max_message_bytes
         try:
             while True:
@@ -212,7 +207,9 @@ class PluginClient:
                 if self._call_bytes > self._limits.max_output_bytes_per_call:
                     self._lines.put(_FLOOD)
                     return
-                self._lines.put(line)
+                # A blank line counts, but never waits in the queue: a flood of them would fill it.
+                if line.strip():
+                    self._lines.put(line)
         except (OSError, ValueError):
             self._lines.put(_EOF)
 
