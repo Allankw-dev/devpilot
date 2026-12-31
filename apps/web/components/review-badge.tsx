@@ -26,7 +26,7 @@ export function ReviewBadge({ row }: { row: PullRequestRow }) {
     );
   return (
     <span className="text-xs">
-      <span className={cn("font-semibold", r.risk === "high" && "text-danger", r.risk === "low" && "text-success")}>
+      <span className={cn("font-semibold", r.risk === "high" && "text-danger", r.risk === "medium" && "text-warning")}>
         {r.risk} risk
       </span>
       <span className="text-muted-foreground">

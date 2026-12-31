@@ -1,14 +1,16 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { BookOpen, LogOut, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ViewTransition } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { UsageMeter } from "@/components/shell/usage-meter";
 import { WorkspaceSwitcher } from "@/components/shell/workspace-switcher";
 import { useWorkspace } from "@/components/shell/workspace-provider";
+import { Avatar } from "@/components/ui/avatar";
 import { config } from "@/lib/config";
 import { NAV_ITEMS, type NavGroup } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/client";
@@ -21,11 +23,13 @@ export function Sidebar({
   onToggleCollapsed,
   onNavigate,
   onClose,
+  onSearch,
 }: {
   collapsed: boolean;
   onToggleCollapsed?: () => void; // desktop only
   onNavigate?: () => void;
   onClose?: () => void; // mobile drawer only
+  onSearch?: () => void; // desktop only
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -42,7 +46,7 @@ export function Sidebar({
   const name = me.user.display_name || me.user.email;
   return (
     <div className="sidebar-ink flex h-full flex-col bg-sidebar">
-      <div className={cn("flex h-14 items-center gap-2 border-b border-border px-3", collapsed && "justify-center")}>
+      <div className={cn("flex h-16 items-center gap-2.5 px-4", collapsed && "justify-center px-3")}>
         <BrandMark className="h-8 w-8 shrink-0" />
         {!collapsed && <span className="flex-1 truncate text-sm font-semibold">{config.productName}</span>}
         {onClose && (
@@ -57,8 +61,29 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="px-3 pt-3">
+      <div className="space-y-2 px-3">
         <WorkspaceSwitcher collapsed={collapsed} />
+        {onSearch && (
+          <button
+            type="button"
+            onClick={onSearch}
+            aria-label="Search and go to"
+            aria-keyshortcuts="Control+K Meta+K"
+            title={collapsed ? "Search and go to (Ctrl+K)" : undefined}
+            className={cn(
+              "press flex h-9 w-full items-center gap-2.5 rounded-md bg-muted/60 px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <Search className="h-4 w-4 shrink-0" aria-hidden />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Search</span>
+                <kbd className="key-cap">Ctrl K</kbd>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-3">
@@ -81,14 +106,19 @@ export function Sidebar({
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? item.label : undefined}
                     className={cn(
-                      "relative flex items-center gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                      "relative isolate flex h-8 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
                       collapsed && "justify-center",
                       active
-                        ? "bg-muted font-medium text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    {active && (
+                      <ViewTransition name={onClose ? "nav-marker-drawer" : "nav-marker"} share="nav-marker" default="none">
+                        <span aria-hidden className="nav-marker absolute inset-0 -z-10 rounded-md bg-muted" />
+                      </ViewTransition>
+                    )}
+                    <Icon className={cn("h-4 w-4 shrink-0", active && "text-primary")} aria-hidden />
                     {collapsed ? <span className="sr-only">{item.label}</span> : <span>{item.label}</span>}
                   </Link>
                 );
@@ -99,7 +129,7 @@ export function Sidebar({
       </nav>
 
       {/* On short windows the bottom block is made smaller so the page links keep their room. */}
-      <div className="space-y-3 border-t border-border p-3 [@media(max-height:760px)]:space-y-1.5 [@media(max-height:760px)]:p-2">
+      <div className="space-y-3 p-3 [@media(max-height:760px)]:space-y-1.5 [@media(max-height:760px)]:p-2">
         {!collapsed && org && <UsageMeter orgId={org.id} />}
         <a
           href={config.docsUrl}
@@ -115,12 +145,7 @@ export function Sidebar({
           {collapsed ? <span className="sr-only">Help and documentation</span> : <span>Help and documentation</span>}
         </a>
         <div className={cn("flex items-center gap-2", collapsed && "flex-col")}>
-          <span
-            aria-hidden
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold"
-          >
-            {name.slice(0, 1).toUpperCase()}
-          </span>
+          <Avatar name={name} className="h-8 w-8 text-xs" />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm">{name}</p>

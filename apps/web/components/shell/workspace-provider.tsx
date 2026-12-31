@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { SlowStartNote } from "@/components/slow-start-note";
 import { ErrorState } from "@/components/ui/states";
 import { ApiError, authedApi, type Me, type OrgWithRole } from "@/lib/api";
@@ -56,6 +57,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   if (me.isPending) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center text-sm text-muted-foreground" role="status">
+        <BrandMark className="skeleton mb-4 h-10 w-10" />
         <span>Loading your workspace…</span>
         <SlowStartNote />
       </div>

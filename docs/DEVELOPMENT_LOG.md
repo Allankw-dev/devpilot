@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 1 (2026-12-31)
+
+The home page had been redesigned; the app behind it still looked plain. The home page promises "Know what to check before you merge", so the app now opens with exactly that.
+
+- **The dashboard opens with what to read first**: the most pressing pull request with the finding itself, its file and line, and beside it what comes next, each with its
+  reason. Fixed rules decide the order (`lib/attention.ts`), never a model. When nothing is waiting, it says that this doesn't make the changes safe to merge.
+- **Ctrl+K (⌘K) goes anywhere**: type parts of the name of a page, a repository or an open pull request.
+- **A new frame**: ink around the work, which lies on it as a rounded sheet. The marker in the sidebar slides to the page you choose.
+- **Lists are easier to scan**: code reviews, CI runs and repositories lead to our own page with a click anywhere on the row, show their state as a mark, and keep statuses in one
+  column. GitHub is one icon away. The repository list fits a phone.
+- **Risk is a gauge beside the words.** Low risk is neutral, never green.
+- Loading now has the shape of what is coming, and charts grow in under half a second instead of 1.5.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout, inside the new frame: a review's own page, a repository's own page, assistant, code search, analytics, team,
+settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 704 tests (37 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, light and dark, at 1440, 1024, 390 and 360 px: dashboard, repositories, code reviews, CI. Nothing is wider than the screen.
+  The other pages were looked at in their new frame at 1440 px.
+- The search window by keyboard in the same browser: Ctrl+K, typing, Enter, Escape. Nothing in it moves when the system asks for reduced motion.
+- Contrast computed for the new surfaces: every text pair is at least 4.5:1.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox. In the sample workspace GitHub isn't connected, and an opened assistant conversation wasn't seen.
+
 ## Signing in no longer leads to 0.0.0.0 (2026-12-31)
 
 In Docker, coming back from signing in opened `http://0.0.0.0:3000/dashboard`, which no browser can show. The callback built the full address from the one the web server listens
