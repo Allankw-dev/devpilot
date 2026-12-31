@@ -18,11 +18,11 @@ import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { UsageDashboard } from "@/components/usage-dashboard";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { aiApi, analyticsApi, ApiError, type Analytics } from "@/lib/api";
 import { formatPercent, formatSeconds } from "@/lib/duration";
 import { accessToken } from "@/lib/supabase/token";
-import { cn } from "@/lib/utils";
 
 const RANGES = [7, 14, 30, 90] as const;
 const fmt = new Intl.NumberFormat();
@@ -118,22 +118,7 @@ export function AnalyticsPage() {
         title="Analytics"
         description={`What the AI and CI did in this workspace, last ${days} days.`}
         actions={
-          <div className="flex gap-1" role="group" aria-label="Time period">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={days === r}
-                onClick={() => setDays(r)}
-                className={cn(
-                  "rounded-md border border-border px-2.5 py-1.5 text-xs",
-                  days === r ? "bg-muted font-medium" : "hover:bg-muted",
-                )}
-              >
-                {r} days
-              </button>
-            ))}
-          </div>
+          <Segmented label="Time period" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r, label: `${r} days` }))} />
         }
       />
 

@@ -41,18 +41,18 @@ describe("reviewActionLabel", () => {
 });
 
 describe("<ReviewList>", () => {
-  it("shows each pull request with its review result and a link to the review", async () => {
+  it("leads to each pull request here and on GitHub, with its review result", async () => {
     list.mockResolvedValue([pull({ review: brief() }), pull({ id: "pr-2", number: 8, title: "Add dark mode" })]);
     renderWithQuery(<ReviewList orgId="org-1" canReview />);
-    expect(await screen.findByRole("link", { name: "Fix login redirect" })).toHaveAttribute(
-      "href", "https://github.com/acme/web/pull/7",
-    );
+    expect(await screen.findByRole("link", { name: "Fix login redirect" })).toHaveAttribute("href", "/code-reviews/pr-1");
+    const github = screen.getByRole("link", { name: "Open acme/web #7 on GitHub" });
+    expect(github).toHaveAttribute("href", "https://github.com/acme/web/pull/7");
+    expect(github).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText(/high risk/)).toBeInTheDocument();
     expect(screen.getByText(/3 findings/)).toBeInTheDocument();
     expect(screen.getByText(/1 serious/)).toBeInTheDocument();
     expect(screen.getByText("Not reviewed")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "View review" })).toHaveLength(1); // only the reviewed one
-    expect(screen.getByRole("link", { name: "View review" })).toHaveAttribute("href", "/code-reviews/pr-1");
+    expect(screen.getByRole("link", { name: "Add dark mode" })).toHaveAttribute("href", "/code-reviews/pr-2");
   });
 
   it("starts a review only when you click, and re-runs ask for a fresh review", async () => {
@@ -70,15 +70,16 @@ describe("<ReviewList>", () => {
   it("hides the start buttons from viewers but still shows results", async () => {
     list.mockResolvedValue([pull({ review: brief() })]);
     renderWithQuery(<ReviewList orgId="org-1" canReview={false} />);
-    expect(await screen.findByRole("link", { name: "View review" })).toBeInTheDocument();
+    expect(await screen.findByText(/high risk/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Review|Re-run|Retry/ })).not.toBeInTheDocument();
   });
 
-  it("disables the button while a review is running", async () => {
+  it("offers only Cancel while a review is running", async () => {
     list.mockResolvedValue([pull({ review: brief({ status: "running" }) })]);
     renderWithQuery(<ReviewList orgId="org-1" canReview />);
-    expect(await screen.findByRole("button", { name: "Reviewing…" })).toBeDisabled();
-    expect(screen.queryByRole("link", { name: "View review" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Reviewing…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel review of Fix login redirect" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^(Review|Re-run|Retry)/ })).not.toBeInTheDocument();
   });
 
   it("filters by repository and passes it to the server", async () => {
@@ -103,7 +104,7 @@ describe("<ReviewList>", () => {
     const user = userEvent.setup();
     renderWithQuery(<ReviewList orgId="org-1" canReview />);
     await screen.findByText("No open pull requests.");
-    await user.click(screen.getByRole("button", { name: "all" }));
+    await user.click(screen.getByRole("button", { name: "All" }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("token", "org-1", "all", expect.anything()));
     expect(await screen.findByText("No pull requests.")).toBeInTheDocument();
   });

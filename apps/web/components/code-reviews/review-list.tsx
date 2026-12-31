@@ -1,21 +1,25 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { ReviewBadge } from "@/components/review-badge";
+import { RiskMark } from "@/components/risk-mark";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { ErrorState, LoadingState } from "@/components/ui/states";
+import { Row, RowAction, RowLink, RowStatus } from "@/components/ui/row";
+import { Segmented } from "@/components/ui/segmented";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, orgApi, reviewApi, type PullRequestRow } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { cancelErrorMessage } from "@/lib/cancel";
 import { accessToken } from "@/lib/supabase/token";
 import { useDebounced } from "@/lib/use-debounced";
-import { cn } from "@/lib/utils";
 
 const PAGE = 30;
 
@@ -71,23 +75,16 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="group" aria-label="Pull request state">
-          {(["open", "all"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={state === s}
-              onClick={() => setState(s)}
-              className={cn(
-                "rounded-md border border-border px-2.5 py-1.5 text-xs capitalize",
-                state === s ? "bg-muted font-medium" : "hover:bg-muted",
-              )}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Pull request state"
+          value={state}
+          onChange={setState}
+          options={[
+            { value: "open", label: "Open" },
+            { value: "all", label: "All" },
+          ]}
+        />
         {!repoId && (
           <>
             <label className="sr-only" htmlFor="review-repo">
@@ -112,11 +109,15 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
           placeholder="Search pull request titles"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-64 max-w-full"
+          className="w-full sm:w-64"
         />
       </div>
 
-      {list.isPending && <LoadingState>Loading pull requests…</LoadingState>}
+      {list.isPending && (
+        <Card>
+          <SkeletonRows label="Loading pull requests…" />
+        </Card>
+      )}
       {list.isError && (
         <ErrorState onRetry={() => list.refetch()}>Couldn’t load pull requests.</ErrorState>
       )}
@@ -138,48 +139,56 @@ export function ReviewList({ orgId, canReview, repoId }: { orgId: string; canRev
               const active = row.review?.status === "queued" || row.review?.status === "running";
               const label = reviewActionLabel(row);
               return (
-                <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                  {/* basis: on a narrow window the buttons drop to the next line instead of squeezing the title */}
-                  <div className="min-w-0 flex-1 basis-64">
-                    <a href={row.html_url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                      {row.title}
-                    </a>
+                <Row key={row.id}>
+                  <RiskMark review={row.review} />
+                  {/* basis: on a narrow window the rest drops to the next line instead of squeezing the title */}
+                  <div className="min-w-0 flex-1 basis-52">
+                    <RowLink href={`/code-reviews/${row.id}`}>{row.title}</RowLink>
                     {row.draft && <Badge className="ml-2">draft</Badge>}
                     {row.merged && <Badge tone="primary" className="ml-2">merged</Badge>}
                     {!row.merged && row.state === "closed" && <Badge className="ml-2">closed</Badge>}
-                    <p className="text-xs text-muted-foreground">
-                      {row.repository} #{row.number} · {row.author ?? "unknown"} · {ago(row.updated_at)}
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Avatar name={row.author ?? "unknown"} className="h-4 w-4 text-[0.5rem]" />
+                      <span className="truncate">
+                        {row.author ?? "unknown"} · {row.repository} #{row.number} · {ago(row.updated_at)}
+                      </span>
                     </p>
                   </div>
-                  <ReviewBadge row={row} />
-                  {row.review && !active && (
-                    <Link href={`/code-reviews/${row.id}`} className={buttonVariants({ size: "sm" })}>
-                      View review
-                    </Link>
-                  )}
-                  {canReview && (
-                    <>
+                  <RowStatus>
+                    <ReviewBadge row={row} />
+                  </RowStatus>
+                  <RowAction quiet={label === "Re-run" && !active}>
+                    <a
+                      href={row.html_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${row.repository} #${row.number} on GitHub`}
+                      title="Open on GitHub"
+                      className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "max-sm:hidden" })}
+                    >
+                      <ExternalLink aria-hidden className="h-4 w-4" />
+                    </a>
+                    {canReview && !active && (
                       <Button
                         size="sm"
-                        variant={label === "Re-run" ? "outline" : "primary"}
                         onClick={() => start.mutate({ row, force: label === "Re-run" })}
-                        disabled={active || (start.isPending && start.variables?.row.id === row.id)}
+                        disabled={start.isPending && start.variables?.row.id === row.id}
                       >
-                        {active ? "Reviewing…" : label}
+                        {label}
                       </Button>
-                      {active && (
-                        <Button
-                          size="sm"
-                          aria-label={`Cancel review of ${row.title}`}
-                          onClick={() => cancel.mutate(row)}
-                          disabled={cancel.isPending && cancel.variables?.id === row.id}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </li>
+                    )}
+                    {canReview && active && (
+                      <Button
+                        size="sm"
+                        aria-label={`Cancel review of ${row.title}`}
+                        onClick={() => cancel.mutate(row)}
+                        disabled={cancel.isPending && cancel.variables?.id === row.id}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </RowAction>
+                </Row>
               );
             })}
           </ul>

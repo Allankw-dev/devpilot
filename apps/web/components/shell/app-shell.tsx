@@ -1,10 +1,11 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { AiKeyNotice } from "@/components/shell/ai-key-notice";
+import { CommandPalette } from "@/components/shell/command-palette";
 import { Sidebar } from "@/components/shell/sidebar";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { useWorkspace } from "@/components/shell/workspace-provider";
@@ -24,6 +25,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setDrawer = (open: boolean) => setDrawerPath(open ? pathname : null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawerPanel = useRef<HTMLElement>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault(); // the browser's own search bar
+        setSearching((v) => !v);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerPath(null);
@@ -39,7 +51,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const title = titleFor(pathname);
   return (
-    <div className="min-h-screen">
+    // The frame is ink; the work lies on a sheet inside it. The page itself scrolls, so the sheet's rounded top belongs to the header.
+    <div className="min-h-screen bg-background lg:bg-sidebar">
+      <CommandPalette orgId={org?.id} open={searching} onClose={() => setSearching(false)} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
@@ -50,11 +64,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* desktop: a fixed column */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-20 hidden border-r border-border transition-[width] lg:block",
+          "fixed inset-y-0 left-0 z-20 hidden transition-[width] duration-200 lg:block",
           collapsed ? "w-16" : "w-64",
         )}
       >
-        <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
+        <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onSearch={() => setSearching(true)} />
       </aside>
 
       {/* mobile: a drawer */}
@@ -79,42 +93,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className={cn("transition-[padding]", collapsed ? "lg:pl-16" : "lg:pl-64")}>
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-4">
-          <button
-            ref={menuButton}
-            type="button"
-            onClick={() => setDrawer(true)}
-            aria-label="Open navigation"
-            aria-expanded={drawer}
-            className="-ml-1.5 rounded-md p-2 hover:bg-muted lg:hidden"
-          >
-            <Menu className="h-5 w-5" aria-hidden />
-          </button>
-          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center text-sm">
-            <span className="hidden shrink-0 text-muted-foreground md:inline">{config.productName}</span>
-            {org && (
-              <>
-                <span className="mx-2 hidden text-muted-foreground md:inline" aria-hidden>
-                  /
-                </span>
-                <span className="hidden max-w-48 truncate text-muted-foreground sm:inline">{org.name}</span>
-              </>
-            )}
-            {title && (
-              <>
-                <span className="mx-2 hidden text-muted-foreground sm:inline" aria-hidden>
-                  /
-                </span>
-                <span className="truncate font-medium" aria-current="page">
-                  {title}
-                </span>
-              </>
-            )}
-          </nav>
-          <ThemeToggle />
+      <div className={cn("transition-[padding] duration-200 lg:pr-2", collapsed ? "lg:pl-16" : "lg:pl-64")}>
+        <header className="sticky top-0 z-10 lg:bg-sidebar lg:pt-2">
+          <div className="flex h-14 items-center gap-3 border-b border-border bg-background px-4 lg:rounded-t-xl lg:px-6">
+            <button
+              ref={menuButton}
+              type="button"
+              onClick={() => setDrawer(true)}
+              aria-label="Open navigation"
+              aria-expanded={drawer}
+              className="-ml-1.5 rounded-md p-2 hover:bg-muted lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden />
+            </button>
+            <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center text-sm">
+              <span className="hidden shrink-0 text-muted-foreground md:inline">{config.productName}</span>
+              {org && (
+                <>
+                  <span className="mx-2 hidden text-muted-foreground md:inline" aria-hidden>
+                    /
+                  </span>
+                  <span className="hidden max-w-48 truncate text-muted-foreground sm:inline">{org.name}</span>
+                </>
+              )}
+              {title && (
+                <>
+                  <span className="mx-2 hidden text-muted-foreground sm:inline" aria-hidden>
+                    /
+                  </span>
+                  <span className="truncate font-medium" aria-current="page">
+                    {title}
+                  </span>
+                </>
+              )}
+            </nav>
+            <button
+              type="button"
+              onClick={() => setSearching(true)}
+              aria-label="Search and go to"
+              className="press flex h-9 items-center gap-2 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-foreground/6 hover:text-foreground lg:hidden"
+            >
+              <Search className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+            </button>
+            <ThemeToggle />
+          </div>
         </header>
-        <main id="main" className="rise mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 lg:py-10">
+        <main id="main" className="rise bg-background px-4 py-8 sm:px-8 lg:mb-2 lg:min-h-[calc(100vh-5rem)] lg:rounded-b-xl lg:px-10 lg:py-9 *:mx-auto *:max-w-7xl">
           <AiKeyNotice />
           {children}
         </main>

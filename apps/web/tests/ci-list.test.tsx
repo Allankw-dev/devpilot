@@ -53,15 +53,21 @@ describe("<CiList>", () => {
     list.mockResolvedValue([run({ analysis: analysis() }), run({ id: "run-2", run_number: 6, name: "Backend tests" })]);
     renderWithQuery(<CiList orgId="org-1" canAnalyze />);
     const link = await screen.findByRole("link", { name: "CI #7" });
-    expect(link).toHaveAttribute("href", "https://github.com/acme/web/actions/runs/7");
+    expect(link).toHaveAttribute("href", "/ci-cd/run-1");
+    expect(screen.getByRole("link", { name: "Open CI #7 on GitHub" })).toHaveAttribute("href", "https://github.com/acme/web/actions/runs/7");
     const row = link.closest("li")!;
     expect(within(row).getByText("failure")).toBeInTheDocument();
-    expect(within(row).getByText(/acme\/web · main · push/)).toBeInTheDocument();
+    expect(row).toHaveTextContent("acme/web · main · push");
     expect(within(row).getByText("Test failure")).toBeInTheDocument();
     expect(within(row).getByText(/high confidence/)).toBeInTheDocument();
     expect(screen.getByText("Not analyzed")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "View analysis" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "View analysis" })).toHaveAttribute("href", "/ci-cd/run-1");
+  });
+
+  it("writes out an outcome that isn't a plain failure", async () => {
+    list.mockResolvedValue([run({ conclusion: "timed_out" }), run({ id: "run-2", run_number: 6, conclusion: null, status: "in_progress" })]);
+    renderWithQuery(<CiList orgId="org-1" canAnalyze />);
+    expect(await screen.findByText("timed out")).toBeInTheDocument();
+    expect(screen.getByText("in progress")).toBeInTheDocument();
   });
 
   it("starts an analysis only on click; Re-run forces a fresh one", async () => {
@@ -87,16 +93,16 @@ describe("<CiList>", () => {
   it("is read-only for viewers", async () => {
     list.mockResolvedValue([run({ analysis: analysis() })]);
     renderWithQuery(<CiList orgId="org-1" canAnalyze={false} />);
-    expect(await screen.findByRole("link", { name: "View analysis" })).toBeInTheDocument();
+    expect(await screen.findByText("Test failure")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Analyze|Re-run|Retry/ })).not.toBeInTheDocument();
   });
 
-  it("disables the button while an analysis runs", async () => {
+  it("offers only Cancel while an analysis runs", async () => {
     list.mockResolvedValue([run({ analysis: analysis({ status: "running" }) })]);
     renderWithQuery(<CiList orgId="org-1" canAnalyze />);
-    expect(await screen.findByRole("button", { name: "Analyzing…" })).toBeDisabled();
-    expect(screen.getByText("Reading logs…")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "View analysis" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Reading logs…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel analysis of CI #7" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^(Analyze|Re-run|Retry)/ })).not.toBeInTheDocument();
   });
 
   it("filters by repository, state and search, and passes them to the server", async () => {
@@ -106,7 +112,7 @@ describe("<CiList>", () => {
     expect(list).toHaveBeenLastCalledWith("token", "org-1", "failed", { repoId: undefined, q: "", limit: 30, offset: 0 });
     await user.selectOptions(await screen.findByLabelText("Repository"), "r2");
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("token", "org-1", "failed", expect.objectContaining({ repoId: "r2" })));
-    await user.click(screen.getByRole("button", { name: "all" }));
+    await user.click(screen.getByRole("button", { name: "All" }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("token", "org-1", "all", expect.anything()));
     await user.type(screen.getByLabelText("Search runs"), "main");
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("token", "org-1", "all", expect.objectContaining({ q: "main" })));
@@ -117,7 +123,7 @@ describe("<CiList>", () => {
     const user = userEvent.setup();
     renderWithQuery(<CiList orgId="org-1" canAnalyze />);
     expect(await screen.findByText("No failed runs.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "all" }));
+    await user.click(screen.getByRole("button", { name: "All" }));
     expect(await screen.findByText(/No CI runs yet/)).toBeInTheDocument();
   });
 

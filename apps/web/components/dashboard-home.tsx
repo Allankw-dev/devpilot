@@ -14,13 +14,15 @@ import {
   YAxis,
 } from "recharts";
 
+import { ReadFirst } from "@/components/dashboard/read-first";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Row, ROW_LINK, RowLink } from "@/components/ui/row";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { aiApi, ApiError, authedApi, dashboardApi, type DashboardData } from "@/lib/api";
 import { config } from "@/lib/config";
@@ -30,17 +32,32 @@ import { cn } from "@/lib/utils";
 
 const RANGES = [7, 14, 30] as const;
 const fmt = new Intl.NumberFormat();
+const CHART_MS = 450;
 const CHART_COLORS = { commits: "hsl(var(--primary))", prs: "hsl(var(--border-strong))", calls: "hsl(var(--primary))" };
 
-// One cell of the summary strip. The strip draws the dividers (see the grid below), so a cell is plain.
-function StatCard({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: string }) {
+interface Figure {
+  label: string;
+  value: number;
+  hint: string;
+  href: string;
+  tone?: string;
+}
+
+/** One figure of the summary strip, leading to the page behind it. The strip draws the dividers. */
+function FigureCell({ label, value, hint, href, tone }: Figure) {
   return (
-    <div className="bg-card px-5 py-4">
-      <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>
-      <p className={cn("mt-2.5 text-[2.5rem] font-light leading-none tracking-[-0.02em] tabular-nums", tone)}>{fmt.format(value)}</p>
-      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    <Link href={href} className="group relative flex flex-col bg-card px-4 pb-4 xl:px-5 pt-4 transition-colors hover:bg-foreground/[0.035] focus-visible:-outline-offset-2">
+      <span className="text-[0.8125rem] font-medium text-muted-foreground group-hover:text-foreground">{label}</span>
+      <span className={cn("mt-2 text-[2.25rem] font-light leading-none tracking-[-0.02em] tabular-nums", tone)}>{fmt.format(value)}</span>
+      <span className="mt-2 text-xs text-muted-foreground">{hint}</span>
+    </Link>
   );
+}
+
+function greeting(hour: number): string {
+  if (hour < 5) return "Good night";
+  if (hour < 12) return "Good morning";
+  return hour < 18 ? "Good afternoon" : "Good evening";
 }
 
 function ListCard({
@@ -74,19 +91,34 @@ function ListCard({
       {isEmpty ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="divide-y divide-border">{children}</ul>
+        <ul className="divide-y divide-border border-t border-border">{children}</ul>
       )}
     </Card>
   );
 }
 
-function ExternalLink({ href, children }: { href: string | null; children: React.ReactNode }) {
-  if (!href) return <span className="font-medium">{children}</span>;
+/** Title and time on one line, where it is and how it stands below. Long names are cut, never wrapped, so every row has one height. */
+function CompactRow({ title, time, where, status, tone }: { title: React.ReactNode; time: string; where: string; status: string; tone?: "danger" }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-      {children}
-    </a>
+    <Row className="block py-2.5 text-sm">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate">{title}</span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>
+      </span>
+      <span className="mt-0.5 flex items-baseline justify-between gap-3 text-xs">
+        <span className="truncate text-muted-foreground">{where}</span>
+        <span className={cn("shrink-0", tone === "danger" ? "font-medium text-danger" : "text-muted-foreground")}>{status}</span>
+      </span>
+    </Row>
   );
+}
+
+function reviewStatus(review: DashboardData["recent_reviews"][number]): string {
+  if (review.status === "failed" || review.status === "cancelled") return review.status;
+  if (review.status !== "ready") return "in progress";
+  if (review.read_nothing && review.open_findings === 0) return "not reviewed (no file it could read)";
+  if (review.serious_findings > 0) return `${review.serious_findings} of ${review.open_findings} serious`;
+  return `${review.open_findings} open ${review.open_findings === 1 ? "finding" : "findings"}`;
 }
 
 function GuideLink() {
@@ -179,8 +211,8 @@ function ActivityChart({ data }: { data: DashboardData }) {
                 labelStyle={{ color: "hsl(var(--foreground))" }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="commits" name="Commits" fill={CHART_COLORS.commits} radius={[3, 3, 0, 0]} />
-              <Bar dataKey="pull_requests_opened" name="PRs opened" fill={CHART_COLORS.prs} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="commits" name="Commits" fill={CHART_COLORS.commits} animationDuration={CHART_MS} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="pull_requests_opened" name="PRs opened" fill={CHART_COLORS.prs} animationDuration={CHART_MS} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -217,13 +249,24 @@ function AiCallsChart({ orgId, days }: { orgId: string; days: number }) {
                 contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, boxShadow: "0 4px 16px hsl(var(--foreground) / 0.08)" }}
                 labelStyle={{ color: "hsl(var(--foreground))" }}
               />
-              <Bar dataKey="provider_calls" name="Calls" fill={CHART_COLORS.calls} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="provider_calls" name="Calls" fill={CHART_COLORS.calls} animationDuration={CHART_MS} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
     </Card>
   );
+}
+
+function figures({ days, stats }: DashboardData): Figure[] {
+  const period = `last ${days} days`;
+  return [
+    { label: "Open pull requests", value: stats.open_pull_requests, hint: "in all repositories", href: "/code-reviews" },
+    { label: "Open issues", value: stats.open_issues, hint: "in all repositories", href: "/repositories" },
+    { label: "AI reviews", value: stats.reviews_completed, hint: period, href: "/code-reviews" },
+    { label: "CI analyses", value: stats.ci_analyses_completed, hint: period, href: "/ci-cd" },
+    { label: "Failed CI runs", value: stats.failed_runs, hint: period, href: "/ci-cd", tone: stats.failed_runs > 0 ? "text-danger" : undefined },
+  ];
 }
 
 export function DashboardHome() {
@@ -250,25 +293,25 @@ export function DashboardHome() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description={`${org.name} · last ${days} days`}
+        title={`${greeting(new Date().getHours())}, ${first}`}
+        description={data?.github_connected ? `${org.name} · ${data.stats.repositories} ${data.stats.repositories === 1 ? "repository" : "repositories"} · GitHub synced ${ago(data.last_synced_at)}` : org.name}
         actions={
-          <>
-            <Segmented
-              label="Time period"
-              value={days}
-              onChange={setDays}
-              options={RANGES.map((r) => ({ value: r, label: `${r} days` }))}
-            />
-            <Link href="/repositories" className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Repositories
-            </Link>
-          </>
+          <Segmented
+            label="Time period"
+            value={days}
+            onChange={setDays}
+            options={RANGES.map((r) => ({ value: r, label: `${r} days` }))}
+          />
         }
       />
 
       {dash.isPending && (
-        <LoadingState>Loading your dashboard…</LoadingState>
+        <div className="space-y-5">
+          <LoadingState className="sr-only">Loading your dashboard…</LoadingState>
+          <Skeleton className="h-60 rounded-lg" />
+          <Skeleton className="h-28 rounded-lg" />
+          <Skeleton className="h-72 rounded-lg" />
+        </div>
       )}
       {dash.isError && (
         <ErrorState onRetry={() => dash.refetch()}>
@@ -293,51 +336,26 @@ export function DashboardHome() {
       )}
 
       {data && data.github_connected && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          <section aria-label="What to read first">
+            <ReadFirst orgId={org.id} openPulls={data.stats.open_pull_requests} />
+          </section>
+
           <section
             aria-label="Summary"
-            className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3 xl:grid-cols-6"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-panel *:last:max-lg:col-span-full lg:grid-cols-5"
           >
-            <StatCard label="Repositories" value={data.stats.repositories} />
-            <StatCard label="Open pull requests" value={data.stats.open_pull_requests} />
-            <StatCard label="Open issues" value={data.stats.open_issues} />
-            <StatCard label="AI reviews" value={data.stats.reviews_completed} hint={`last ${days} days`} />
-            <StatCard label="CI analyses" value={data.stats.ci_analyses_completed} hint={`last ${days} days`} />
-            <StatCard
-              label="Failed CI runs"
-              value={data.stats.failed_runs}
-              hint={`last ${days} days`}
-              tone={data.stats.failed_runs > 0 ? "text-danger" : undefined}
-            />
+            {figures(data).map((figure) => (
+              <FigureCell key={figure.label} {...figure} />
+            ))}
           </section>
-          <p className="-mt-3 text-xs text-muted-foreground">
-            GitHub data last synced {ago(data.last_synced_at)}.
-          </p>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
             <ActivityChart data={data} />
             <AiCallsChart orgId={org.id} days={days} />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ListCard
-              title="Open pull requests"
-              description="Most recently updated"
-              empty="No open pull requests."
-              viewAllHref={"/code-reviews"}
-              isEmpty={data.recent_pull_requests.length === 0}
-            >
-              {data.recent_pull_requests.map((pr) => (
-                <li key={pr.id} className="px-4 py-2.5 text-sm">
-                  <ExternalLink href={pr.html_url}>{pr.title}</ExternalLink>
-                  <p className="text-xs text-muted-foreground">
-                    {pr.repository} #{pr.number} · {pr.author ?? "unknown"}
-                    {pr.draft ? " · draft" : ""} · {ago(pr.updated_at)}
-                  </p>
-                </li>
-              ))}
-            </ListCard>
-
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
             <ListCard
               title="Recent AI reviews"
               description="Latest pull request reviews"
@@ -346,31 +364,14 @@ export function DashboardHome() {
               isEmpty={data.recent_reviews.length === 0}
             >
               {data.recent_reviews.map((r) => (
-                <li key={r.id} className="px-4 py-2.5 text-sm">
-                  <span className="font-medium">{r.title}</span>
-                  <p className="text-xs text-muted-foreground">
-                    {r.repository} #{r.number} ·{" "}
-                    {r.status === "ready" && r.read_nothing && r.open_findings === 0 ? (
-                      "not reviewed (no file it could read)"
-                    ) : r.status === "ready" ? (
-                      <>
-                        {r.open_findings} open {r.open_findings === 1 ? "finding" : "findings"}
-                        {r.serious_findings > 0 && (
-                          <Badge tone="danger" className="ml-1.5">
-                            {r.serious_findings} serious
-                          </Badge>
-                        )}
-                      </>
-                    ) : r.status === "failed" ? (
-                      "failed"
-                    ) : r.status === "cancelled" ? (
-                      "cancelled"
-                    ) : (
-                      "in progress"
-                    )}
-                    {r.finished_at ? ` · ${ago(r.finished_at)}` : ""}
-                  </p>
-                </li>
+                <CompactRow
+                  key={r.id}
+                  title={<RowLink href={`/code-reviews/${r.pull_request_id}`}>{r.title}</RowLink>}
+                  time={r.finished_at ? ago(r.finished_at) : ""}
+                  where={`${r.repository} #${r.number}`}
+                  status={reviewStatus(r)}
+                  tone={r.serious_findings > 0 || r.status === "failed" ? "danger" : undefined}
+                />
               ))}
             </ListCard>
 
@@ -382,14 +383,14 @@ export function DashboardHome() {
               isEmpty={data.recent_failed_runs.length === 0}
             >
               {data.recent_failed_runs.map((run) => (
-                <li key={run.id} className="px-4 py-2.5 text-sm">
-                  <ExternalLink href={run.html_url}>{run.name ?? "Workflow"}</ExternalLink>
-                  <p className="text-xs text-muted-foreground">
-                    {run.repository} · {run.branch ?? "unknown branch"} ·{" "}
-                    <Badge tone="danger">{run.conclusion}</Badge> · {ago(run.updated_at)}
-                    {run.analysis_status === "ready" && " · analyzed"}
-                  </p>
-                </li>
+                <CompactRow
+                  key={run.id}
+                  title={<RowLink href={`/ci-cd/${run.id}`}>{run.name ?? "Workflow"}</RowLink>}
+                  time={ago(run.updated_at)}
+                  where={`${run.repository} · ${run.branch ?? "unknown branch"}`}
+                  status={run.analysis_status === "ready" ? "Explained" : (run.conclusion ?? "failed").replaceAll("_", " ")}
+                  tone={run.analysis_status === "ready" ? undefined : "danger"}
+                />
               ))}
             </ListCard>
 
@@ -401,13 +402,21 @@ export function DashboardHome() {
               isEmpty={data.open_issues.length === 0}
             >
               {data.open_issues.map((issue) => (
-                <li key={issue.id} className="px-4 py-2.5 text-sm">
-                  <ExternalLink href={issue.html_url}>{issue.title}</ExternalLink>
-                  <p className="text-xs text-muted-foreground">
-                    {issue.repository} #{issue.number} · {issue.author ?? "unknown"} · {issue.comments}{" "}
-                    {issue.comments === 1 ? "comment" : "comments"} · {ago(issue.updated_at)}
-                  </p>
-                </li>
+                <CompactRow
+                  key={issue.id}
+                  title={
+                    issue.html_url ? (
+                      <a href={issue.html_url} target="_blank" rel="noopener noreferrer" className={ROW_LINK}>
+                        {issue.title}
+                      </a>
+                    ) : (
+                      <span className="font-medium">{issue.title}</span>
+                    )
+                  }
+                  time={ago(issue.updated_at)}
+                  where={`${issue.repository} #${issue.number} · ${issue.author ?? "unknown"}`}
+                  status={`${issue.comments} ${issue.comments === 1 ? "comment" : "comments"}`}
+                />
               ))}
             </ListCard>
           </div>

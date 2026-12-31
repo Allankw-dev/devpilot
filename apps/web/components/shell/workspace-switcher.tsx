@@ -58,9 +58,9 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
         aria-expanded={open}
         aria-label={`Workspace: ${org?.name ?? "none"}. Change workspace`}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-2 text-left text-sm hover:bg-muted"
+        className="flex w-full items-center gap-2 press rounded-md bg-muted/60 px-2 py-2 text-left text-sm hover:bg-muted"
       >
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-border-strong bg-elevated text-xs font-semibold text-foreground">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-primary text-xs font-semibold text-primary-foreground">
           {initial}
         </span>
         {!collapsed && (
@@ -72,7 +72,7 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 min-w-56 rounded-md border border-border-strong bg-elevated p-1 shadow-[0_1px_2px_hsl(var(--foreground)/0.12)]">
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 min-w-56 rounded-lg border border-border-strong bg-elevated p-1 shadow-menu">
           <ul aria-label="Workspaces">
             {orgs.map((o) => (
               <li key={o.id}>
