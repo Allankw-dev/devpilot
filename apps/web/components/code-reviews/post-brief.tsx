@@ -40,7 +40,7 @@ export function PostBrief({ orgId, prId, brief }: { orgId: string; prId: string;
   const posted = post.data?.url ?? brief.comment_url;
 
   return (
-    <div className="mt-3 border-t border-border pt-3 text-sm">
+    <div className="mt-4 border-t border-border pt-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {brief.can_comment && !open && (
           <Button size="sm" onClick={begin}>
@@ -59,7 +59,7 @@ export function PostBrief({ orgId, prId, brief }: { orgId: string; prId: string;
         )}
       </div>
       {open && (
-        <div role="region" aria-label="Comment to post" className="space-y-3">
+        <div role="region" aria-label="Comment to post" className="arrive space-y-3">
           {preview.isFetching && <LoadingState>Preparing the comment…</LoadingState>}
           {preview.isError && !preview.isFetching && (
             <ErrorState onRetry={() => preview.refetch()}>

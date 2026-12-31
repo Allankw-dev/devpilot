@@ -9,9 +9,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { IconTile, Row, RowLink } from "@/components/ui/row";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { Slab } from "@/components/ui/slab";
 import { ErrorState } from "@/components/ui/states";
 import { type Finding, orgApi, reviewApi } from "@/lib/api";
 import { type Attention, whatNeedsYou } from "@/lib/attention";
+import { findingPlace } from "@/lib/findings";
 import { ago } from "@/lib/format";
 import type { Tone } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
@@ -43,15 +45,12 @@ function WorstFinding({ orgId, prId }: { orgId: string; prId: string }) {
   if (review.isPending) return <Skeleton className="h-32" />;
   const finding = worstFinding(review.data?.findings ?? []);
   if (!finding) return null;
-  const { start_line: start, end_line: end } = finding;
-  const lines = start === 0 ? "" : end > start ? `:${start}-${end}` : `:${start}`;
   return (
     <div className="arrive rounded-md bg-foreground/[0.06] p-4">
       <p className="font-medium leading-snug">{finding.title}</p>
       <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{finding.explanation}</p>
       <p className="mt-3 truncate font-mono text-xs text-primary">
-        {finding.file}
-        {lines}
+        {findingPlace(finding)}
       </p>
     </div>
   );
@@ -72,7 +71,7 @@ function Meta({ item }: { item: Attention }) {
 function First({ item, orgId }: { item: Attention; orgId: string }) {
   const { icon: Icon, action, why } = KIND[item.kind];
   return (
-    <article className="sidebar-ink slab mb-[7px] flex min-w-0 dark:ring-1 dark:ring-border flex-col justify-between gap-6 rounded-lg bg-sidebar p-6 lg:p-7">
+    <Slab className="flex flex-col justify-between gap-6 p-6 lg:p-7">
       <div>
         <p className="inline-flex items-center gap-1.5 rounded-sm bg-warning/15 px-2 py-1 text-xs font-medium text-warning">Read first</p>
         <h3 className="mt-4 text-xl font-medium leading-snug tracking-[-0.01em] lg:text-2xl">{item.title}</h3>
@@ -91,7 +90,7 @@ function First({ item, orgId }: { item: Attention; orgId: string }) {
           <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
-    </article>
+    </Slab>
   );
 }
 

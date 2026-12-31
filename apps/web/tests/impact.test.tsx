@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Impact } from "@/components/code-reviews/impact";
 import { ApiError, type FileImpact, type PullRequestImpact } from "@/lib/api";
-import { renderWithQuery } from "./helpers";
+import { path, renderWithQuery } from "./helpers";
 
 const impact = vi.fn();
 
@@ -44,8 +44,8 @@ describe("<Impact>", () => {
     expect(impact).toHaveBeenCalledWith("token", "org-1", "pr-1");
     expect(await screen.findByText(/1 changed file can affect 2 other files/)).toBeInTheDocument();
     expect(screen.getByText(/2 files, 1 directly/)).toHaveTextContent("1 test reaches it");
-    expect(screen.getByText("app/api.py").parentElement).toHaveTextContent("imports it");
-    expect(screen.getByText("tests/test_api.py").parentElement).toHaveTextContent("through 1 other file");
+    expect(screen.getByText(path("app/api.py")).closest("li")).toHaveTextContent("imports it");
+    expect(screen.getByText(path("tests/test_api.py")).closest("li")).toHaveTextContent("through 1 other file");
     expect(screen.getByText("4f2a91c")).toBeInTheDocument();
   });
 

@@ -81,6 +81,14 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
   in a column, and what you can do. The whole row leads to its page. Buttons in rows are outlined; solid cobalt is for a page's one main action.
 - **Risk is a gauge of one to three bars** (`components/risk-mark.tsx`) beside the words. Low risk is neutral, never green: a review doesn't say a change
   is safe.
+- **A page about one thing has a column beside it** (`WithAside`): how it stands in big words, a few facts, and on a review the way around the page. It
+  follows along on a wide window and comes first on a small one.
+- **A review reads from the top down**: what to look at first (the merge brief, in ink), the findings with the most serious first, the impact, the diff.
+  Each part leads to the next: a file in the brief to its worst finding, a finding to its lines in the diff, and back.
+- **A tick stands for a file** (`code-reviews/reach.tsx`): one for each file that depends on the changed one, tall for tests. Past 36 the last ones fade. The
+  words beside it always say the number.
+- **Severity is a sign, a word and a color** (`components/severity-badge.tsx`). Critical is red, high is amber, the rest is neutral.
+- **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
 - **Loading has the shape of what comes** (`Skeleton`, `SkeletonRows`). It breathes slowly and says in words, for screen readers, what is loading.
 
@@ -94,6 +102,9 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Pages in the app | the old page fades out, the new one rises in; the sidebar and top bar stay (`app/(app)/template.tsx`) |
 | Phone menu | slides in |
 | Search window | drops in by 12px |
+| Risk bars, reach ticks | grow once from their foot, one after the other (`.grow-up`) |
+| A part a link leads to | answers with one short tint of cobalt (`.landing-spot`) |
+| What was just asked for | rises into place (`.arrive`); arrows of lists that open turn (`.opens`, `.turns`) |
 | Sidebar marker, switches (`Segmented`) | slide to the new choice |
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, in under half a second |
@@ -143,8 +154,10 @@ sidebar. The lowest is 4.56:1 (amber on its tint, on the page). Control borders 
 ## State
 
 **The app's new frame (31 December 2026).** Looked at in a headless browser with sample data, light and dark, at 1440, 1024, 390 and 360px: dashboard,
-repositories, code reviews and CI lists, and the search window (also by keyboard). The other pages have the new frame, panels and buttons but keep their
-old layout. Not checked: a real phone, Safari, Firefox.
+repositories, code reviews and CI lists, and the search window (also by keyboard). A single review was looked at in the same way at 1440, 1024, 390 and 360px, with
+stand-in answers for the parts that come from GitHub: finished, low risk, running, not reviewed, and with the impact, the diff and the comment to post
+open. A single CI run was looked at at the same widths. The other pages have the new frame, panels and buttons but keep their old layout. Not checked: a
+real phone, Safari, Firefox.
 
 **Drafting-paper palette (December 2026).** Checked by eye in the app's browser pane against a real
 workspace's data:
@@ -188,6 +201,10 @@ Use these instead of styling a control or a state by hand.
 | `Row`, `RowLink`, `RowStatus`, `RowAction`, `IconTile` | `components/ui/row.tsx` | one line of a list |
 | `Skeleton`, `SkeletonRows` | `components/ui/skeleton.tsx` | content on its way whose shape is known |
 | `Avatar` | `components/ui/avatar.tsx` | initials beside a name; a small robot for bots |
+| `WithAside`, `Facts`, `PageSkeleton` | `components/ui/` | a page about one thing: its layout, its small facts, its loading shape |
+| `Slab` | `components/ui/slab.tsx` | the ink block; one per screen |
+| `CopyButton` | `components/ui/copy-button.tsx` | copying a text, and saying whether it worked |
+| `FilePath`, `SeverityBadge` | `components/` | a path with a clear file name; how serious a finding is |
 | `RiskMark` | `components/risk-mark.tsx` | a review's risk or state at a glance |
 | `Button`, `Badge`, `Card`, `Pager`, `Segmented`, `SectionTabs` | `components/ui/` | as before |
 

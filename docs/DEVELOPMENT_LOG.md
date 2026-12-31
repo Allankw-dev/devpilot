@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 2: a review and a CI run (2026-12-31)
+
+"Read the findings" on the dashboard led to a page in the old layout. That page is where the product does its job, so it got the same care.
+
+- **It opens with what to look at first**, as a numbered reading order in ink. Each file shows a tick for every file that depends on it, tall ones for tests, and leads to its
+  most serious finding.
+- **How the review stands is always in view**: a risk gauge, the open findings, what was read, and links to every part of the page. Low risk is neutral, never green.
+- **Findings are easier to read**: the most serious first, with severity as a sign and a word, the file and lines, and the suggestion set apart.
+- **"See it in the diff"** goes from a finding to its lines, and the note there leads back. The diff and the impact are still read from GitHub only when asked for.
+- **Dismissing a finding can be undone** with one press.
+- **The page of a failed CI run** opens with the likely cause and the log lines it rests on.
+- Fixed: after dismissing a finding, the page kept showing the old number of findings, and the merge brief wasn't read again.
+- Fixed: "Copied" showed even when the browser refused to copy. A review or analysis that couldn't be loaded now offers Try again.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout: a repository's own page, assistant, code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 744 tests (40 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, light and dark: a review at 1440, 1024, 390 and 360 px, a CI run at the same widths. Nothing is wider than the screen.
+  Also looked at: a review that runs, one with low risk and none at all; the impact, the diff and the comment to post opened.
+- In the same browser: "See it in the diff" lands on the note, and dismissing a finding and pressing Undo keeps every number on the page in step.
+- The merge brief, impact and diff in those pictures are stand-in answers, because the sample workspace isn't connected to GitHub. Their data comes from the API as before.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox.
+
 ## The app gets a new look, part 1 (2026-12-31)
 
 The home page had been redesigned; the app behind it still looked plain. The home page promises "Know what to check before you merge", so the app now opens with exactly that.

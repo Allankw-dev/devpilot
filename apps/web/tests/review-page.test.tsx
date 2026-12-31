@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { ORG, pull, renderWithQuery } from "./helpers";
 const getPull = vi.fn();
 const getBrief = vi.fn();
 const start = vi.fn();
+const cancel = vi.fn();
 let role: "owner" | "viewer" = "owner";
 
 vi.mock("@/lib/supabase/token", () => ({ accessToken: async () => "token" }));
@@ -27,6 +28,8 @@ vi.mock("@/lib/api", async (orig) => {
       ...actual.reviewApi,
       pull: (...a: unknown[]) => getPull(...a),
       start: (...a: unknown[]) => start(...a),
+      cancel: (...a: unknown[]) => cancel(...a),
+      get: async () => null,
       brief: (...a: unknown[]) => getBrief(...a),
     },
   };
@@ -41,6 +44,7 @@ beforeEach(() => {
   role = "owner";
   getPull.mockReset();
   start.mockReset().mockResolvedValue({});
+  cancel.mockReset().mockResolvedValue({});
   getBrief.mockReset().mockResolvedValue({
     review_status: "none", review_stale: false, review_read_nothing: false, reviewed_commit: null, index_status: "none", indexed_commit: null,
     complete: true, findings: 0, unplaced_findings: 0, files: [],
@@ -82,6 +86,24 @@ describe("<ReviewPage>", () => {
     renderWithQuery(<ReviewPage prId="pr-1" />);
     await user.click(await screen.findByRole("button", { name: "Re-run" }));
     await waitFor(() => expect(start).toHaveBeenCalledWith("token", "org-1", "pr-1", true));
+  });
+
+  it("says how the review stands, never in green, and leads around the page", async () => {
+    getPull.mockResolvedValue(pull({ review: brief({ risk: "low", open_findings: 1 }) }));
+    renderWithQuery(<ReviewPage prId="pr-1" />);
+    const standing = within(await screen.findByRole("complementary", { name: "How the review stands" }));
+    expect(standing.getByText("Low risk")).not.toHaveClass("text-success");
+    expect(standing.getByText("1 open finding")).toBeInTheDocument();
+    const links = standing.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["#merge-brief", "#ai-review", "#impact", "#changed-files"]);
+    for (const href of links) expect(document.querySelector(href!)).not.toBeNull();
+  });
+
+  it("offers to cancel a review that runs", async () => {
+    getPull.mockResolvedValue(pull({ review: brief({ status: "running" }) }));
+    renderWithQuery(<ReviewPage prId="pr-1" />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith("token", "org-1", "pr-1"));
   });
 
   it("is read-only for viewers", async () => {
