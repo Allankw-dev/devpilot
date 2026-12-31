@@ -13,7 +13,7 @@ Indexing builds two things for a repository, in this order:
    you get the dependency map.
 2. Start the **worker** (below), or set `JOB_BACKEND=inline` to run jobs inside the API instead.
 3. Open **Repositories**, open a repository, and click **Index** on its Overview tab.
-4. When it says "N chunks", use **Search code** under the table.
+4. When it says "N chunks", open **Code Search** in the sidebar.
 
 Members, admins and owners can index and search. Viewers can see index status only.
 
