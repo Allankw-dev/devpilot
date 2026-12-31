@@ -8,8 +8,8 @@ import { useRef, useState } from "react";
 
 import { Composer } from "@/components/assistant/composer";
 import { AnswerLoading, UserMessage } from "@/components/assistant/message";
+import { Suggestions } from "@/components/suggestions";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { ApiError, conversationApi, graphApi, type Repo } from "@/lib/api";
@@ -22,34 +22,6 @@ export const EXAMPLES = [
   "What are the main entry points?",
   "How are errors handled?",
 ];
-
-/** Questions that are asked with one press. */
-function Questions({ title, questions, onAsk }: { title: string; questions: string[]; onAsk: (question: string) => void }) {
-  return (
-    <section aria-label={title} className="mt-7">
-      <h2 className="mb-2 text-sm font-medium text-muted-foreground">{title}</h2>
-      <Card>
-        <ul className="divide-y divide-border">
-          {questions.map((q) => (
-            <li key={q}>
-              <button
-                type="button"
-                onClick={() => onAsk(q)}
-                className="group flex w-full items-center gap-4 px-4 py-3 text-left text-[0.9375rem] leading-6 transition-colors hover:bg-foreground/[0.035] focus-visible:-outline-offset-2"
-              >
-                <span className="min-w-0 flex-1 wrap-anywhere">{q}</span>
-                <ArrowUp
-                  aria-hidden
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-[translate,color] duration-(--time-quick) group-hover:-translate-y-0.5 group-hover:text-primary"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </section>
-  );
-}
 
 export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos: Repo[]; canAsk: boolean }) {
   const router = useRouter();
@@ -139,8 +111,8 @@ export function NewConversation({ orgId, repos, canAsk }: { orgId: string; repos
         </div>
       ) : (
         <>
-          {about && own.length > 0 && <Questions title={`What ${about.full_name} leans on`} questions={own} onAsk={(q) => start.mutate(q)} />}
-          <Questions title="To find your way around" questions={EXAMPLES} onAsk={(q) => start.mutate(q)} />
+          {about && own.length > 0 && <Suggestions title={`What ${about.full_name} leans on`} items={own} icon={<ArrowUp />} onPick={(q) => start.mutate(q)} />}
+          <Suggestions title="To find your way around" items={EXAMPLES} icon={<ArrowUp />} onPick={(q) => start.mutate(q)} />
         </>
       )}
     </>

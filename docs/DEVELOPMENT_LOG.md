@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 5: code search (2026-12-31)
+
+Search listed boxes of code under a form, each with a "match 72%" that wasn't a percentage of anything.
+
+- **A ruler shows how close each result is**: one tick for each, from the closest to the furthest. A gap shows where the good answers end.
+- **The code stands beside the list** (under its row on a small window), with its true line numbers and the words of your question marked. The arrow keys move through the results.
+- **From a result you can go on**: the whole file, its dependency map, or the exact lines on GitHub.
+- **Your last search is still there when you come back** from a file, for half an hour, without a second AI request.
+- **Four examples** to start from, and a plain sentence that search always shows the closest code, even when nothing fits.
+- Fixed: viewers got a search box that was always refused. They now read why they can't search.
+- Fixed: a long piece of code said that fewer lines were left out than really were.
+
+Still in the old layout: analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 815 tests (19 more than before) and the production build pass. Search had no tests of its own before.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the empty page, searching, the results. Nothing is wider than the screen.
+- The results in those pictures are stand-in answers, because the sample workspace has no AI key. No request was sent to an AI provider.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 4: the assistant (2026-12-31)
 
 The assistant looked like any chat. What sets it apart, that every answer rests on lines you can check, was a small list under the text.

@@ -15,14 +15,13 @@ import { ApiError, docDraftApi, repoApi, testDraftApi, type Repo, type RepoFile,
 import { config } from "@/lib/config";
 import { canDraftDocs } from "@/lib/doc-draft";
 import { formatSize } from "@/lib/file-tree";
-import { dependenciesHref } from "@/lib/graph";
+import { dependenciesHref, isMapped } from "@/lib/graph";
 import { accessToken } from "@/lib/supabase/token";
 import { canDraftTests } from "@/lib/test-draft";
 import { cn } from "@/lib/utils";
 
 const WITHHELD = "[line withheld: looked like a credential]";
 export const STALE = 5 * 60_000;
-const MAPPED_LANGUAGES = new Set(["python", "javascript", "typescript"]);
 
 const NOT_SHOWN: Record<NonNullable<RepoFile["not_shown"]>, string> = {
   secret_file: `This file’s name says it usually holds credentials, so ${config.productName} never reads or shows it.`,
@@ -55,7 +54,7 @@ export function FileView({ orgId, repo, entry }: { orgId: string; repo: Repo; en
     );
   const f = file.data;
   const facts = [f.content !== null && `${f.lines.toLocaleString()} ${f.lines === 1 ? "line" : "lines"}`, formatSize(f.size), f.language];
-  const mapped = repo.index.mapped_at !== null && f.language !== null && MAPPED_LANGUAGES.has(f.language);
+  const mapped = isMapped(repo, f.language);
 
   return (
     <Card>

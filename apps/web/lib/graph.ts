@@ -6,6 +6,13 @@ export function dependenciesHref(repoId: string, file?: string): string {
   return file ? `${base}&file=${encodeURIComponent(file)}` : base;
 }
 
+const MAPPED_LANGUAGES = new Set(["python", "javascript", "typescript"]);
+
+/** Whether a file of this language is on the repository's dependency map. */
+export function isMapped(repo: Pick<Repo, "index">, language: string | null): boolean {
+  return repo.index.mapped_at !== null && language !== null && MAPPED_LANGUAGES.has(language);
+}
+
 /** The line on GitHub, at the commit that was indexed (not the branch, which may have moved on). */
 export function sourceLink(
   repo: Pick<Repo, "html_url">,

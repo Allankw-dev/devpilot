@@ -98,6 +98,9 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
   leads back to the text. On a narrow window the sources stand below and only light up. Each [n] and each source is a link, so nothing depends on seeing the thread.
 - **The question box is ink and always the same one**: large on the assistant's first page, one row at the foot of a conversation, and it travels between the two. The latest
   question goes to the top of the window with room for its answer below.
+- **Search shows distance, not a score** (`code-search.tsx`): one tick for each result between the closest and the furthest, so a gap shows where the good answers end. How alike
+  two texts are is no percentage of anything, so no number is shown. The code of the chosen result stands beside the list, or under its row on a small window, with its true line
+  numbers and the words of the question marked. Up and down move through the list.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
@@ -113,7 +116,7 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Pages in the app | the old page fades out, the new one rises in; the sidebar and top bar stay (`app/(app)/template.tsx`) |
 | Phone menu | slides in |
 | Search window | drops in by 12px |
-| Risk bars, reach ticks | grow once from their foot, one after the other (`.grow-up`) |
+| Risk bars, reach ticks, the ticks of a search | grow once from their foot, one after the other (`.grow-up`) |
 | A part a link leads to | answers with one short tint of cobalt (`.landing-spot`) |
 | What was just asked for | rises into place (`.arrive`); arrows of lists that open turn (`.opens`, `.turns`) |
 | Threads of a file's map | draw themselves outwards, then one pulse follows each the way a change travels (`.map-thread`, `.map-pulse`) |
@@ -219,6 +222,7 @@ Use these instead of styling a control or a state by hand.
 | `WithAside`, `Facts`, `PageSkeleton` | `components/ui/` | a page about one thing: its layout, its small facts, its loading shape |
 | `Slab` | `components/ui/slab.tsx` | the ink block; one per screen |
 | `Switch` | `components/ui/switch.tsx` | something on or off that is saved at once; say On or Off beside it |
+| `Suggestions` | `components/suggestions.tsx` | things to ask or search with one press, on a page that is still empty |
 | `ConfirmButton` | `components/ui/confirm-button.tsx` | something that can't be undone: asks in place before doing it |
 | `CopyButton` | `components/ui/copy-button.tsx` | copying a text, and saying whether it worked |
 | `DraftFrame`, `CodeBox`, `TextList` | `components/repositories/draft-parts.tsx` | something AI drafted, with its sources and cautions |
