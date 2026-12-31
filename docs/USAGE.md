@@ -1,26 +1,25 @@
 # AI usage
 
-The **AI usage** section at the bottom of the **Analytics** page shows where your AI requests, tokens and errors
-went, so you can see why you're hitting limits before you hit them. Everyone in the organization
-can see it. Nothing about prompts or replies is stored or shown: only counts, token numbers,
-model names and error types.
+The **Analytics** page shows where your AI requests, tokens and errors went, next to your CI runs and reviews, so you can see why you're hitting
+limits before you hit them. Everyone in the organization can see it. Nothing about prompts or replies is stored or shown: only counts, token
+numbers, model names and error types.
 
 ## What you see
 
 | Item | Meaning |
 |---|---|
-| **Operations** | things DevPilot asked the AI to do (a review, an analysis, a question) |
-| **Provider calls** | requests actually sent to the provider, **retries included**. This is the number your quota counts |
-| **Failed operations** | operations that ended in an error |
-| **Avg response** | average time of the successful ones |
-| **Input / output tokens** | text sent and received. Output includes the model's hidden thinking |
-| **Last 24 hours** | provider calls in the last 24 hours, against your daily limit if you set one |
-| **Provider calls per day** | bars per UTC day; a red bar had failures |
-| **By feature** | Ask, code search, indexing, pull request review, CI analysis, connection test |
-| **By model** | calls per model. Provider daily limits are usually **per model** |
+| **The dark panel** | four tracks on the same days: CI runs, AI work finished, AI calls, tokens. Point at a day and every figure beside the tracks is that day's. Click to keep it, or use the arrow keys |
+| **AI calls** | requests actually sent to the provider, **repeated tries included**. This is the number your quota counts |
+| **Requests** | things DevPilot asked the AI to do (a review, an analysis, a question) |
+| **Requests failed** | requests that ended in an error |
+| **Tokens sent / received** | what went to the provider and came back. Received includes the model's hidden thinking |
+| **AI calls, last 24 hours** | against your daily limit if you set one |
+| **Average AI answer** | average time of the successful requests |
+| **Where the AI calls went** | calls by purpose, or by model. Provider daily limits are usually **per model** |
 | **What went wrong** | error types: daily quota used up, rate limited, provider unavailable, timeout, API key rejected, and so on |
+| **Every day in numbers** | the same days as a table |
 
-When the provider says a daily quota is used up, a banner appears for 24 hours with when it was last
+When the provider says a daily quota is used up, a warning appears for 24 hours with when it was last
 seen. DevPilot stops retrying at that point (`docs/AI.md`), so one bad day doesn't burn requests.
 
 ## Show your limit
@@ -32,14 +31,14 @@ AI_DAILY_REQUEST_LIMIT=20
 ```
 
 Use the number from your provider's rate-limits page (the Google AI Studio free tier is small). The
-**Last 24 hours** bar then fills up and turns red at the limit. Leave it unset to hide the bar.
+**AI calls, last 24 hours** bar then fills up and turns red at the limit. Leave it unset to hide the bar.
 A workspace that uses its own AI keys (`docs/AI.md`) doesn't see the bar: the number is about the server's key.
 Restart the API after changing it.
 
 ## Limits DevPilot enforces itself
 
 These stop one person, or one workspace, from using up your AI allowance. They are separate from
-the provider's own limits and from the **Last 24 hours** bar above.
+the provider's own limits and from the bar for the last 24 hours above.
 
 | Limit | Setting | Default |
 |---|---|---|

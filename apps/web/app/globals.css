@@ -223,6 +223,10 @@
       transform-origin: bottom;
       animation: grow-up var(--time-settle) var(--ease-spring) calc(var(--i, 0) * var(--step, 60ms)) backwards;
     }
+    .grow-across {
+      transform-origin: left;
+      animation: grow-across var(--time-settle) var(--ease-out) calc(var(--i, 0) * 40ms) backwards;
+    }
   }
   .switch-thumb {
     transition:
@@ -598,6 +602,12 @@
 @keyframes grow-up {
   from {
     transform: scaleY(0);
+  }
+}
+
+@keyframes grow-across {
+  from {
+    transform: scaleX(0);
   }
 }
 

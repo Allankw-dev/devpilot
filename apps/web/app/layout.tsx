@@ -10,6 +10,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import type { Metadata } from "next";
 
 import { Providers } from "@/components/providers";
+import { VisitCounter } from "@/components/visit-counter";
 import { config } from "@/lib/config";
 import { site, siteUrl } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Providers>{children}</Providers>
+        {process.env.VERCEL_ENV === "production" && <VisitCounter />}
       </body>
     </html>
   );

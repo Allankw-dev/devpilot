@@ -131,7 +131,7 @@ AI search indexing fail at once with a clear message (the dependency map is alre
 the same, including roughly when it resets if Google says. Fix it by waiting, turning on billing,
 or switching to a model with a bigger allowance.
 
-The **AI usage** section on the Analytics page shows calls, tokens and errors per feature and
+The Analytics page shows calls, tokens and errors per feature and
 model (`docs/USAGE.md`).
 
 ## Rules when writing prompts
