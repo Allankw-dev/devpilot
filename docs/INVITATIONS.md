@@ -12,7 +12,7 @@ is put into a workspace without agreeing to it, and a mistyped address adds no s
 3. The person opens the link, signs in or creates an account **with the invited email address**,
    and joins with the role they were invited with. They land in the new workspace.
 
-Invitations waiting to be accepted are listed under **Waiting to accept**, with **Resend** (a new
+Invitations waiting to be accepted are listed under **Waiting to accept**, with **Send again** (a new
 link and expiry; the old link stops working) and **Withdraw**.
 
 ## What keeps it safe

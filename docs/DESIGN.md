@@ -104,7 +104,12 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **Analytics is one strip of days** (`analytics/recorder.tsx`), like the paper of a chart recorder: CI runs, AI work, AI calls and tokens above each other, one line through all
   of them, and every large figure follows the day it stands on. In each track one thing goes up from the line and the other goes down, on one scale, so nothing hangs on telling
   green from red. Weekends are shaded. The arrow keys move the line, and the same days are in a table below. Three days that stand out can be picked.
-- **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back.
+- **Roles are stairs with people on them** (`team/stairs.tsx`). Each role is a slab lying on the ones it includes, so what someone may do is everything from their step down, and
+  those steps light up. Whoever is being invited is a dashed disc on the step chosen for them. What a step says comes from `ROLE_ADDS` in `lib/roles.ts` and has to match the
+  checks in the API. On a small window the steps lie under each other, each a little longer.
+- **A team is a row of people to press** (`team/teams.tsx`): on or off, saved at once. The audit log is grouped by day.
+- **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back. Making someone an admin or
+  owner asks too, and says what they will be able to do.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
 - **Ctrl+K (or ⌘K) goes anywhere** (`components/shell/command-palette.tsx`): pages, repositories and open pull requests, by typing parts of a name.
 - **Loading has the shape of what comes** (`Skeleton`, `SkeletonRows`). It breathes slowly and says in words, for screen readers, what is loading.
@@ -128,6 +133,7 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Sidebar marker, the line under tabs, switches (`Segmented`, `Switch`) | slide to the new choice |
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, from the first day to the last; bars in a list grow from the left (`.grow-across`) |
+| People on the stairs | hop to their new step when their role changes, and the others close up; a new one pops in (`useWalk`). The steps light from the lowest up |
 | The line through the days | stays under the mouse; glides when a key or a button sends it somewhere |
 | Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; four worked examples turn to face you, joined by a thread that draws itself; the review score's keys drop into place; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
 
@@ -227,7 +233,7 @@ Use these instead of styling a control or a state by hand.
 | `Slab` | `components/ui/slab.tsx` | the ink block; one per screen |
 | `Switch` | `components/ui/switch.tsx` | something on or off that is saved at once; say On or Off beside it |
 | `Suggestions` | `components/suggestions.tsx` | things to ask or search with one press, on a page that is still empty |
-| `ConfirmButton` | `components/ui/confirm-button.tsx` | something that can't be undone: asks in place before doing it |
+| `ConfirmButton` | `components/ui/confirm-button.tsx` | something that can't be undone: asks in place before doing it. `label` says what it is about when many stand in a list |
 | `CopyButton` | `components/ui/copy-button.tsx` | copying a text, and saying whether it worked |
 | `DraftFrame`, `CodeBox`, `TextList` | `components/repositories/draft-parts.tsx` | something AI drafted, with its sources and cautions |
 | `FilePath`, `SeverityBadge` | `components/` | a path with a clear file name; how serious a finding is |

@@ -44,4 +44,16 @@ describe("<ConfirmButton>", () => {
     expect(screen.queryByRole("button", { name: "Delete conversation" })).not.toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("can say what it is about, and what the way back is", async () => {
+    render(
+      <ConfirmButton label="Remove Grace" question="Sure?" confirm="Remove" keep="Keep them" onConfirm={vi.fn()}>
+        Remove
+      </ConfirmButton>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Remove Grace" }));
+    await user.click(screen.getByRole("button", { name: "Keep them" }));
+    expect(screen.getByRole("button", { name: "Remove Grace" })).toBeInTheDocument();
+  });
 });

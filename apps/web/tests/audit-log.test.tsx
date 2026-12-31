@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuditLogCard } from "@/components/team/audit-log-card";
+import { AuditLog } from "@/components/team/audit-log";
 import { ApiError, type AuditEntry, type AuditPage, type Role } from "@/lib/api";
 import { ME, ORG, renderWithQuery } from "./helpers";
 
@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("<AuditLogCard>", () => {
+describe("<AuditLog>", () => {
   it("lists who did what, newest first, as plain sentences", async () => {
     list.mockResolvedValue(
       page([
@@ -47,22 +47,31 @@ describe("<AuditLogCard>", () => {
         entry(),
       ]),
     );
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     const items = await screen.findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Ada Lovelace changed grace@example.com from member to admin");
     expect(items[1]).toHaveTextContent("Ada Lovelace added grace@example.com as member");
     expect(list).toHaveBeenCalledWith("token", "org-1", undefined);
   });
 
+  it("puts entries under the day they happened on", async () => {
+    list.mockResolvedValue(page([entry({ id: "e2" }), entry({ created_at: "2025-03-04T12:00:00Z", action: "team.created", details: { name: "Core" } })]));
+    renderWithQuery(<AuditLog orgId="org-1" />);
+    expect(await screen.findByRole("region", { name: "Today" })).toHaveTextContent("added grace@example.com");
+    const old = screen.getAllByRole("region")[1];
+    expect(old).toHaveAccessibleName(/2025/);
+    expect(old).toHaveTextContent("created the team “Core”");
+  });
+
   it("puts the request id in the tooltip so it can be matched to the server log", async () => {
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     const time = (await screen.findByRole("listitem")).querySelector("time");
     expect(time?.getAttribute("title")).toContain("request req-12345678");
   });
 
   it.each(["member", "viewer"] as Role[])("is not shown to a %s and never asks the API", async (r) => {
     role = r;
-    const { container } = renderWithQuery(<AuditLogCard orgId="org-1" />);
+    const { container } = renderWithQuery(<AuditLog orgId="org-1" />);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(container).toBeEmptyDOMElement();
     expect(list).not.toHaveBeenCalled();
@@ -70,20 +79,20 @@ describe("<AuditLogCard>", () => {
 
   it("is shown to admins", async () => {
     role = "admin";
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     expect(await screen.findByText(/Ada Lovelace/)).toBeInTheDocument();
   });
 
   it("says so when nothing has been recorded", async () => {
     list.mockResolvedValue(page([]));
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     expect(await screen.findByText("Nothing recorded yet.")).toBeInTheDocument();
   });
 
   it("shows loading, then an error if the request fails", async () => {
     list.mockRejectedValue(new ApiError("boom", 500));
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    renderWithQuery(<AuditLog orgId="org-1" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the audit log…");
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the audit log.");
   });
 
@@ -91,7 +100,7 @@ describe("<AuditLogCard>", () => {
     list.mockResolvedValueOnce(page([entry({ id: "e2" })], "marker-1")).mockResolvedValueOnce(
       page([entry({ id: "e1", actor_name: null, actor_email: "old@example.com" })]),
     );
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Load older entries" }));
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
     expect(list).toHaveBeenLastCalledWith("token", "org-1", "marker-1");
@@ -100,7 +109,7 @@ describe("<AuditLogCard>", () => {
 
   it("shows a removed user's entries without breaking", async () => {
     list.mockResolvedValue(page([entry({ actor_id: null, actor_name: null, actor_email: null })]));
-    renderWithQuery(<AuditLogCard orgId="org-1" />);
+    renderWithQuery(<AuditLog orgId="org-1" />);
     expect(await screen.findByText("A removed user")).toBeInTheDocument();
   });
 
@@ -108,7 +117,7 @@ describe("<AuditLogCard>", () => {
     list.mockResolvedValue(
       page([entry({ action: "team.created", details: { name: "<img src=x onerror=alert(1)>" } })]),
     );
-    const { container } = renderWithQuery(<AuditLogCard orgId="org-1" />);
+    const { container } = renderWithQuery(<AuditLog orgId="org-1" />);
     expect(await screen.findByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
   });

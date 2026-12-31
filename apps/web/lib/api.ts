@@ -905,6 +905,8 @@ export interface Team {
   org_id: string;
   name: string;
   member_count: number;
+  /** The first few people on it; `teamsApi.members` has them all. */
+  member_ids: string[];
   created_at: string;
 }
 

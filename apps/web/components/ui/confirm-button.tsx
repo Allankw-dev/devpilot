@@ -6,18 +6,22 @@ import { Button } from "@/components/ui/button";
 
 /**
  * A button for what can't be undone: the first press asks, the second does it. Escape, or moving on, takes the question back.
- * `children` names the action, `confirm` says it again in full.
+ * `children` names the action, `confirm` says it again in full. `label` names it when several stand on one page, `keep` is the way back.
  */
 export function ConfirmButton({
   children,
   question,
   confirm,
+  label,
+  keep = "Keep it",
   busy,
   onConfirm,
 }: {
   children: React.ReactNode;
   question: string;
   confirm: string;
+  label?: string;
+  keep?: string;
   busy?: boolean;
   onConfirm: () => void;
 }) {
@@ -25,7 +29,7 @@ export function ConfirmButton({
   const first = useRef<HTMLButtonElement>(null);
   if (!asking)
     return (
-      <Button ref={first} size="sm" onClick={() => setAsking(true)} disabled={busy}>
+      <Button ref={first} size="sm" aria-label={label} onClick={() => setAsking(true)} disabled={busy}>
         {children}
       </Button>
     );
@@ -54,7 +58,7 @@ export function ConfirmButton({
         {confirm}
       </Button>
       <Button size="sm" variant="ghost" onClick={takeBack}>
-        Keep it
+        {keep}
       </Button>
     </span>
   );

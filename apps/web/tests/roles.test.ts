@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignableRoles, canManageMember, isAdmin, ROLE_HELP, ROLE_LABEL } from "@/lib/roles";
+import { assignableRoles, canManageMember, isAdmin, ROLE_ADDS, ROLE_LABEL, ROLES, aRole, includesRole } from "@/lib/roles";
 
 describe("assignableRoles", () => {
   it("lets owners grant anything, admins only member or viewer, and others nothing", () => {
@@ -35,8 +35,16 @@ describe("labels", () => {
   it("has a label and a description for every role", () => {
     for (const role of ["viewer", "member", "admin", "owner"] as const) {
       expect(ROLE_LABEL[role]).toBeTruthy();
-      expect(ROLE_HELP[role]).toBeTruthy();
+      expect(ROLE_ADDS[role]).toBeTruthy();
     }
+  });
+
+  it("orders the roles so that each includes the ones before it", () => {
+    ROLES.forEach((role, n) => expect(ROLES.filter((other) => includesRole(role, other))).toEqual(ROLES.slice(0, n + 1)));
+  });
+
+  it("names a role with the right article", () => {
+    expect(ROLES.map(aRole)).toEqual(["a viewer", "a member", "an admin", "an owner"]);
   });
 
   it("knows who is an admin", () => {
