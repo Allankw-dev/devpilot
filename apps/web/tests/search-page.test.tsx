@@ -1,15 +1,18 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SearchPage } from "@/components/search/search-page";
+import type { Role } from "@/lib/api";
 import { ORG, renderWithQuery, repo } from "./helpers";
 
 const repos = vi.fn();
 let hasOrg = true;
+let role: Role = "owner";
 
 vi.mock("@/lib/supabase/token", () => ({ accessToken: async () => "token" }));
 vi.mock("@/components/shell/workspace-provider", () => ({
-  useWorkspace: () => ({ me: {}, orgs: [], org: hasOrg ? ORG : null, select: vi.fn() }),
+  useWorkspace: () => ({ me: {}, orgs: [], org: hasOrg ? { ...ORG, role } : null, select: vi.fn() }),
 }));
 vi.mock("@/components/code-search", () => ({
   CodeSearch: ({ repos: r }: { repos: unknown[] }) => <div>search box for {r.length} repos</div>,
@@ -23,6 +26,7 @@ const ready = { ...repo().index, status: "ready" as const, chunks: 40, searchabl
 
 beforeEach(() => {
   hasOrg = true;
+  role = "owner";
   repos.mockReset();
 });
 
@@ -48,9 +52,19 @@ describe("<SearchPage>", () => {
     expect(screen.queryByText(/search box for/)).not.toBeInTheDocument();
   });
 
-  it("shows an error when repositories can't load", async () => {
-    repos.mockRejectedValue(new Error("boom"));
+  it("tells viewers why they can't search, instead of a box that would be refused", async () => {
+    role = "viewer";
+    repos.mockResolvedValue([repo({ index: ready })]);
+    renderWithQuery(<SearchPage />);
+    expect(await screen.findByText(/Viewers can’t search/)).toBeInTheDocument();
+    expect(screen.queryByText(/search box for/)).not.toBeInTheDocument();
+  });
+
+  it("shows an error when repositories can't load, and tries again", async () => {
+    repos.mockRejectedValueOnce(new Error("boom")).mockResolvedValue([repo({ index: ready })]);
     renderWithQuery(<SearchPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your repositories.");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("search box for 1 repos")).toBeInTheDocument();
   });
 });

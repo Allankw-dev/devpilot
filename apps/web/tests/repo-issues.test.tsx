@@ -84,6 +84,16 @@ describe("<RepoIssues> planning", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
+  it("marks only a low confidence, and never a high one as good: it is the model's own guess", async () => {
+    const user = userEvent.setup();
+    plan.mockResolvedValueOnce(aPlan({ confidence: "high" })).mockResolvedValueOnce(aPlan({ confidence: "low" }));
+    renderWithQuery(<RepoIssues orgId="org-1" repo={repo()} canPlan />);
+    await user.click(await screen.findByRole("button", { name: "Plan issue #12" }));
+    expect((await screen.findByText("high")).className).not.toMatch(/success/);
+    await user.click(screen.getByRole("button", { name: "Plan issue #12" }));
+    expect(await screen.findByText("low")).toHaveClass("text-warning");
+  });
+
   it("says why a plan could not be made", async () => {
     plan.mockRejectedValue(new ApiError("acme/web isn't indexed yet. Index it first, then plan this issue.", 409));
     const user = userEvent.setup();

@@ -7,8 +7,10 @@ import { CodeSearch } from "@/components/code-search";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { buttonVariants } from "@/components/ui/button";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { orgApi } from "@/lib/api";
+import { canWrite } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
 
 export function SearchPage() {
@@ -34,12 +36,15 @@ export function SearchPage() {
     <>
       <PageHeader
         title="Code search"
-        description="Find code by meaning, not just by words. Searches the repositories you have indexed."
+        description="Say what the code does, in your own words. Search compares meaning, so it finds the place even when the code uses other words."
       />
-      {repos.isPending && <LoadingState>Loading…</LoadingState>}
-      {repos.isError && (
-        <ErrorState>Couldn’t load your repositories.</ErrorState>
+      {repos.isPending && (
+        <div role="status">
+          <span className="sr-only">Loading your repositories…</span>
+          <Skeleton className="h-36 rounded-lg" />
+        </div>
       )}
+      {repos.isError && <ErrorState onRetry={() => void repos.refetch()}>Couldn’t load your repositories.</ErrorState>}
       {repos.isSuccess && indexed.length === 0 && (
         <EmptyState
           title="Index a repository to search it"
@@ -53,7 +58,10 @@ export function SearchPage() {
           Secrets and build output are skipped.
         </EmptyState>
       )}
-      {repos.isSuccess && indexed.length > 0 && <CodeSearch orgId={orgId} repos={repos.data} />}
+      {repos.isSuccess && indexed.length > 0 && !canWrite(org.role) && (
+        <p className="text-sm text-muted-foreground">Viewers can’t search, because each search is an AI request. Ask an admin to make you a member.</p>
+      )}
+      {repos.isSuccess && indexed.length > 0 && canWrite(org.role) && <CodeSearch key={orgId} orgId={orgId} repos={repos.data} />}
     </>
   );
 }

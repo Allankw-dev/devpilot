@@ -9,15 +9,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground shadow-[inset_0_-1px_0_hsl(var(--foreground)/0.18),0_1px_2px_hsl(var(--foreground)/0.12)] hover:bg-primary/92 active:shadow-none",
+          "bg-primary text-primary-foreground shadow-[inset_0_-2px_0_hsl(var(--shade)/0.22),0_1px_2px_hsl(var(--shade)/0.16)] hover:bg-primary/92 active:shadow-none",
         outline:
-          "border border-border-strong bg-card shadow-[0_1px_0_hsl(var(--foreground)/0.04)] hover:bg-elevated",
+          "border border-border-strong/60 bg-card shadow-[0_1px_2px_hsl(var(--shade)/0.06)] hover:border-border-strong hover:bg-elevated",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
       },
       size: {
         sm: "h-8 px-3 text-xs",
         md: "h-9 px-4",
         icon: "h-9 w-9",
+        "icon-sm": "h-8 w-8 shrink-0",
       },
     },
     defaultVariants: { variant: "outline", size: "md" },

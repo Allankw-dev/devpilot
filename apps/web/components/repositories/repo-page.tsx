@@ -1,12 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { ExternalLink, Lock } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
 import { ReviewList } from "@/components/code-reviews/review-list";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { RepoCommits } from "@/components/repositories/repo-commits";
 import { RepoDependencies } from "@/components/repositories/repo-dependencies";
 import { RepoFiles } from "@/components/repositories/repo-files";
@@ -14,8 +13,10 @@ import { RepoIssues } from "@/components/repositories/repo-issues";
 import { RepoOverview } from "@/components/repositories/repo-overview";
 import { useWorkspace } from "@/components/shell/workspace-provider";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { SectionTabs } from "@/components/ui/section-tabs";
-import { ErrorState, LoadingState } from "@/components/ui/states";
+import { ErrorState } from "@/components/ui/states";
 import { orgApi } from "@/lib/api";
 import { canWrite } from "@/lib/labels";
 import { isAdmin } from "@/lib/roles";
@@ -38,13 +39,9 @@ export function RepoPage({ repoId }: { repoId: string }) {
       q.state.data?.some((r) => r.index.status === "queued" || r.index.status === "running") ? 3000 : false,
   });
 
-  const back = (
-    <Link href="/repositories" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="h-4 w-4" aria-hidden /> Repositories
-    </Link>
-  );
+  const back = <BackLink href="/repositories">Repositories</BackLink>;
 
-  if (!org || repos.isPending) return <LoadingState>Loading repository…</LoadingState>;
+  if (!org || repos.isPending) return <PageSkeleton label="Loading repository…" />;
   if (repos.isError)
     return (
       <>
@@ -70,15 +67,20 @@ export function RepoPage({ repoId }: { repoId: string }) {
         description={repo.description ?? undefined}
         actions={
           <>
-            {repo.private && <Badge>private</Badge>}
+            {repo.private && (
+              <Badge>
+                <Lock aria-hidden className="mr-1 h-3 w-3" />
+                private
+              </Badge>
+            )}
             {repo.archived && <Badge tone="warning">archived</Badge>}
             <a
               href={`https://github.com/${repo.full_name}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted"
+              className={buttonVariants()}
             >
-              Open on GitHub
+              Open on GitHub <ExternalLink aria-hidden className="h-4 w-4" />
             </a>
           </>
         }

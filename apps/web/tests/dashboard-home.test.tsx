@@ -1,15 +1,16 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardHome } from "@/components/dashboard-home";
 import { ApiError, type DashboardData } from "@/lib/api";
-import { ME, ORG, renderWithQuery } from "./helpers";
+import { ME, ORG, pull, renderWithQuery } from "./helpers";
 
 let currentOrg: typeof ORG | null = ORG;
 const dashboardGet = vi.fn();
 const usageGet = vi.fn();
 const createOrg = vi.fn();
+const pulls = vi.fn();
 
 vi.mock("recharts", () => {
   const Box = ({ children }: { children?: React.ReactNode }) => <div data-testid="chart">{children}</div>;
@@ -28,6 +29,8 @@ vi.mock("@/lib/api", async (orig) => {
     ...actual,
     dashboardApi: { get: (...a: unknown[]) => dashboardGet(...a) },
     aiApi: { ...actual.aiApi, usage: (...a: unknown[]) => usageGet(...a) },
+    orgApi: { ...actual.orgApi, repos: async () => [] },
+    reviewApi: { ...actual.reviewApi, list: (...a: unknown[]) => pulls(...a) },
     authedApi: { ...actual.authedApi, createOrg: (...a: unknown[]) => createOrg(...a) },
   };
 });
@@ -64,6 +67,7 @@ beforeEach(() => {
   dashboardGet.mockReset();
   usageGet.mockReset().mockResolvedValue(EMPTY_USAGE);
   createOrg.mockReset();
+  pulls.mockReset().mockResolvedValue([]);
 });
 
 describe("<DashboardHome>", () => {
@@ -99,11 +103,11 @@ describe("<DashboardHome>", () => {
     expect(screen.queryByRole("link", { name: /getting started/ })).not.toBeInTheDocument();
   });
 
-  it("shows the page title and the workspace", async () => {
+  it("greets the person and says which workspace and how fresh it is", async () => {
     dashboardGet.mockResolvedValue(data());
     renderWithQuery(<DashboardHome />);
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByText(/Acme · last 14 days/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /^Good (night|morning|afternoon|evening), Ada$/ })).toBeInTheDocument();
+    expect(await screen.findByText(/Acme · 4 repositories · GitHub synced/)).toBeInTheDocument();
   });
 
   it("shows a Connect GitHub call to action when nothing is connected", async () => {
@@ -118,15 +122,42 @@ describe("<DashboardHome>", () => {
     dashboardGet.mockResolvedValue(data());
     renderWithQuery(<DashboardHome />);
     const summary = await screen.findByRole("region", { name: "Summary" });
-    expect(summary).toHaveTextContent("Repositories");
-    expect(summary).toHaveTextContent("4");
-    expect(summary).toHaveTextContent("AI reviews");
-    expect(summary).toHaveTextContent("5");
-    const pr = screen.getByRole("link", { name: "Fix login redirect" });
-    expect(pr).toHaveAttribute("href", "https://github.com/acme/web/pull/7");
-    expect(pr).toHaveAttribute("rel", "noopener noreferrer");
-    expect(screen.getByText(/3 open findings/)).toBeInTheDocument();
-    expect(screen.getByText(/1 serious/)).toBeInTheDocument();
+    const figure = (name: RegExp) => within(summary).getByRole("link", { name });
+    expect(figure(/Open pull requests\s*2/)).toHaveAttribute("href", "/code-reviews");
+    expect(figure(/AI reviews\s*5\s*last 14 days/)).toHaveAttribute("href", "/code-reviews");
+    expect(figure(/Failed CI runs\s*2/)).toHaveAttribute("href", "/ci-cd");
+    expect(screen.getByRole("link", { name: "Fix login redirect" })).toHaveAttribute("href", "/code-reviews/p1");
+    expect(screen.getByText("1 of 3 serious")).toBeInTheDocument();
+  });
+
+  it("leads each failed run to its explanation, and each issue to GitHub in a new tab", async () => {
+    const updated_at = new Date().toISOString();
+    dashboardGet.mockResolvedValue(
+      data({
+        recent_failed_runs: [
+          { id: "c1", repository: "acme/web", name: "CI", branch: "main", conclusion: "timed_out", html_url: null, updated_at, analysis_status: null },
+          { id: "c2", repository: "acme/web", name: "Deploy", branch: "main", conclusion: "failure", html_url: null, updated_at, analysis_status: "ready" },
+        ],
+        open_issues: [{ id: "i1", repository: "acme/web", number: 4, title: "Slow search", author: "ada", comments: 1, html_url: "https://github.com/acme/web/issues/4", updated_at }],
+      }),
+    );
+    renderWithQuery(<DashboardHome />);
+    const run = await screen.findByRole("link", { name: "CI" });
+    expect(run).toHaveAttribute("href", "/ci-cd/c1");
+    expect(run.closest("li")).toHaveTextContent("timed out");
+    expect(screen.getByRole("link", { name: "Deploy" }).closest("li")).toHaveTextContent("Explained");
+    const issue = screen.getByRole("link", { name: "Slow search" });
+    expect(issue).toHaveAttribute("href", "https://github.com/acme/web/issues/4");
+    expect(issue).toHaveAttribute("rel", "noopener noreferrer");
+    expect(issue.closest("li")).toHaveTextContent("1 comment");
+  });
+
+  it("opens with what to read first", async () => {
+    dashboardGet.mockResolvedValue(data());
+    pulls.mockResolvedValue([pull({ id: "p9", title: "Add dark mode" })]);
+    renderWithQuery(<DashboardHome />);
+    const first = await screen.findByRole("region", { name: "What to read first" });
+    expect(await within(first).findByRole("heading", { name: "Add dark mode" })).toBeInTheDocument();
   });
 
   it("sends each list's View all to the page that really lists those things", async () => {
@@ -134,8 +165,7 @@ describe("<DashboardHome>", () => {
     renderWithQuery(<DashboardHome />);
     await screen.findByRole("region", { name: "Summary" });
     const hrefs = screen.getAllByRole("link", { name: "View all" }).map((l) => l.getAttribute("href"));
-    expect(hrefs).toEqual(["/code-reviews", "/code-reviews", "/ci-cd"]); // issues have no all-issues page
-    expect(screen.getByRole("link", { name: "Repositories" })).toHaveAttribute("href", "/repositories");
+    expect(hrefs).toEqual(["/code-reviews", "/ci-cd"]); // issues have no all-issues page
     expect(document.querySelector('a[href^="/orgs/"]')).toBeNull(); // the old page is gone
   });
 
@@ -149,7 +179,7 @@ describe("<DashboardHome>", () => {
       }),
     );
     renderWithQuery(<DashboardHome />);
-    expect(await screen.findByText(/acme\/web #9 ·\s*cancelled/)).toBeInTheDocument();
+    expect((await screen.findByRole("link", { name: "Add dark mode" })).closest("li")).toHaveTextContent("acme/web #9cancelled");
     expect(screen.queryByText(/in progress/)).not.toBeInTheDocument();
   });
 
@@ -163,7 +193,7 @@ describe("<DashboardHome>", () => {
       }),
     );
     renderWithQuery(<DashboardHome />);
-    expect(await screen.findByText(/acme\/web #12 ·\s*not reviewed/)).toBeInTheDocument();
+    expect((await screen.findByRole("link", { name: "Bump a package" })).closest("li")).toHaveTextContent("not reviewed (no file it could read)");
   });
 
   it("explains empty lists instead of leaving blanks", async () => {
@@ -171,8 +201,7 @@ describe("<DashboardHome>", () => {
       data({ recent_pull_requests: [], recent_reviews: [], activity: [{ day: "2026-11-17", commits: 0, pull_requests_opened: 0 }] }),
     );
     renderWithQuery(<DashboardHome />);
-    expect(await screen.findByText("No open pull requests.")).toBeInTheDocument();
-    expect(screen.getByText(/No AI reviews yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No AI reviews yet/)).toBeInTheDocument();
     expect(screen.getByText("No failed runs. Nice.")).toBeInTheDocument();
     expect(screen.getByText("No open issues.")).toBeInTheDocument();
     expect(screen.getByText(/No commits or pull requests in the last 14 days/)).toBeInTheDocument();

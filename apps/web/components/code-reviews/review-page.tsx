@@ -1,23 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { ExternalLink } from "lucide-react";
+import { useState } from "react";
 
 import { ChangedFiles } from "@/components/code-reviews/changed-files";
 import { Impact } from "@/components/code-reviews/impact";
 import { MergeBriefCard } from "@/components/code-reviews/merge-brief";
 import { reviewActionLabel } from "@/components/code-reviews/review-list";
-import { PageHeader } from "@/components/page-header";
+import { ReviewStanding, SECTIONS } from "@/components/code-reviews/review-standing";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { cancelErrorMessage } from "@/lib/cancel";
-import { ReviewBadge } from "@/components/review-badge";
 import { ReviewPanel } from "@/components/review-panel";
 import { useWorkspace } from "@/components/shell/workspace-provider";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ErrorState, LoadingState } from "@/components/ui/states";
-import { ApiError, reviewApi } from "@/lib/api";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { ErrorState } from "@/components/ui/states";
+import { WithAside } from "@/components/ui/with-aside";
+import { ApiError, type Finding, reviewApi } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { canWrite } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
@@ -27,6 +30,7 @@ export function ReviewPage({ prId }: { prId: string }) {
   const orgId = org?.id ?? "";
   const queryClient = useQueryClient();
   const canReview = canWrite(org?.role);
+  const [lookAt, setLookAt] = useState<{ finding: Finding }>();
 
   const pr = useQuery({
     queryKey: ["org", orgId, "pull-request", prId],
@@ -59,18 +63,14 @@ export function ReviewPage({ prId }: { prId: string }) {
     enabled: !!org && !!pr.data?.review,
   });
 
-  const back = (
-    <Link href="/code-reviews" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="h-4 w-4" aria-hidden /> Code reviews
-    </Link>
-  );
+  const back = <BackLink href="/code-reviews">Code reviews</BackLink>;
 
-  if (pr.isPending) return <LoadingState>Loading pull request…</LoadingState>;
+  if (pr.isPending) return <PageSkeleton label="Loading pull request…" />;
   if (pr.isError || !pr.data) {
     const notFound = pr.error instanceof ApiError && pr.error.status === 404;
     return (
       <>
-        {back}
+        <div>{back}</div>
         <ErrorState>{notFound ? "Pull request not found in this workspace." : "Couldn’t load this pull request."}</ErrorState>
         {!notFound && (
           <Button size="sm" className="mt-2" onClick={() => pr.refetch()}>
@@ -86,10 +86,15 @@ export function ReviewPage({ prId }: { prId: string }) {
   const label = reviewActionLabel(row);
   return (
     <>
-      {back}
+      <div>{back}</div>
       <PageHeader
         title={row.title}
-        description={`${row.repository} #${row.number} · ${row.author ?? "unknown"} · updated ${ago(row.updated_at)}`}
+        description={
+          <p className="flex items-center gap-2">
+            {row.author && <Avatar name={row.author} />}
+            <span className="min-w-0">{`${row.repository} #${row.number} · ${row.author ?? "unknown"} · updated ${ago(row.updated_at)}`}</span>
+          </p>
+        }
         actions={
           <>
             {row.draft && <Badge>draft</Badge>}
@@ -99,17 +104,18 @@ export function ReviewPage({ prId }: { prId: string }) {
               href={row.html_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted"
+              className={buttonVariants()}
             >
               Open on GitHub
+              <ExternalLink aria-hidden className="h-3.5 w-3.5" />
             </a>
             {canReview && (
               <>
-                <Button size="sm" variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
+                <Button variant={label === "Re-run" ? "outline" : "primary"} disabled={active || start.isPending} onClick={() => start.mutate(label === "Re-run")}>
                   {active ? "Reviewing…" : label}
                 </Button>
                 {active && (
-                  <Button size="sm" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+                  <Button onClick={() => cancel.mutate()} disabled={cancel.isPending}>
                     Cancel
                   </Button>
                 )}
@@ -122,34 +128,41 @@ export function ReviewPage({ prId }: { prId: string }) {
         <ErrorState className="mb-3">{start.error instanceof ApiError ? start.error.message : "Could not start the review."}</ErrorState>
       )}
       {cancelMessage && <ErrorState className="mb-3">{cancelMessage}</ErrorState>}
-      {/* Read again when the review moves on or a finding is dismissed. */}
-      <MergeBriefCard
-        orgId={orgId}
-        prId={prId}
-        canPost={canReview}
-        version={row.review ? `${row.review.id}:${row.review.status}:${row.review.open_findings}` : "none"}
-      />
-      <Card>
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">AI review</h2>
-          <ReviewBadge row={row} />
+      <WithAside label="How the review stands" aside={<ReviewStanding row={row} review={review.data ?? undefined} />}>
+        <div id={SECTIONS.brief} className="scroll-mt-22">
+          {/* Read again when the review moves on or a finding is dismissed. */}
+          <MergeBriefCard
+            orgId={orgId}
+            prId={prId}
+            canPost={canReview}
+            version={row.review ? `${row.review.id}:${row.review.status}:${row.review.open_findings}` : "none"}
+            findings={review.data?.findings}
+          />
         </div>
-        {row.review ? (
-          <ReviewPanel orgId={orgId} row={row} canEdit={canReview} />
-        ) : (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            This pull request has not been reviewed.
-            {canReview ? " Click Review to start. It uses AI tokens." : " Ask a member to start a review."}
-          </p>
-        )}
-      </Card>
-      <Impact orgId={orgId} prId={prId} />
-      <ChangedFiles
-        orgId={orgId}
-        prId={prId}
-        findings={review.data?.findings ?? []}
-        stale={review.data?.stale ?? false}
-      />
+        <Card id={SECTIONS.review} className="scroll-mt-22">
+          <h2 className="border-b border-border px-4 py-4 text-[0.9375rem] font-semibold tracking-[-0.005em] sm:px-6">AI review</h2>
+          {row.review ? (
+            <ReviewPanel orgId={orgId} row={row} canEdit={canReview} onShowInDiff={(finding) => setLookAt({ finding })} />
+          ) : (
+            <p className="px-4 py-6 text-sm text-muted-foreground sm:px-6">
+              This pull request has not been reviewed.
+              {canReview ? " Click Review to start. It uses AI tokens." : " Ask a member to start a review."}
+            </p>
+          )}
+        </Card>
+        <div id={SECTIONS.impact} className="scroll-mt-22">
+          <Impact orgId={orgId} prId={prId} />
+        </div>
+        <div id={SECTIONS.files} className="scroll-mt-22">
+          <ChangedFiles
+            orgId={orgId}
+            prId={prId}
+            findings={review.data?.findings ?? []}
+            stale={review.data?.stale ?? false}
+            lookAt={lookAt}
+          />
+        </div>
+      </WithAside>
     </>
   );
 }

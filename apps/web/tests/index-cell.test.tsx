@@ -43,15 +43,26 @@ describe("<IndexCell> and the dependency map", () => {
   it("calls it a plain failure when the map is from an earlier run, or there is none", () => {
     const { unmount } = show({ status: "failed", mapped_files: 3, mapped_at: BEFORE, queued_at: QUEUED });
     expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText(/Still the earlier map: 3 files/)).toBeInTheDocument(); // it is what Impact and the briefs still read
     unmount();
     show({ status: "failed", queued_at: QUEUED });
     expect(screen.getByText("Failed")).toBeInTheDocument();
-    expect(screen.queryByText(/Dependency map/)).not.toBeInTheDocument();
+    expect(screen.getByText("Dependency map: not finished")).toBeInTheDocument();
   });
 
   it("says AI search still works from the last finished index", () => {
     show({ status: "mapped", mapped_at: AFTER, searchable: true });
     expect(screen.getByText("AI search still uses the last finished index.")).toBeInTheDocument();
+  });
+
+  it("shows which of the two steps is running", () => {
+    const { unmount } = show({ status: "running", queued_at: QUEUED, mapped_at: null });
+    expect(screen.getByText("Dependency map: comes first")).toBeInTheDocument();
+    expect(screen.getByText("AI search: not ready yet")).toBeInTheDocument();
+    unmount();
+    show({ status: "running", queued_at: QUEUED, mapped_at: AFTER, mapped_files: 34, files: 12 });
+    expect(screen.getByText(/Dependency map: 34 files/)).toBeInTheDocument();
+    expect(screen.getByText("AI search: 12 files read so far")).toBeInTheDocument();
   });
 
   it("does not say that for an index that is finished", () => {

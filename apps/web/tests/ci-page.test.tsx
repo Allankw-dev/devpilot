@@ -34,7 +34,7 @@ describe("<CiPage>", () => {
     getRun.mockResolvedValue(run({ analysis }));
     renderWithQuery(<CiPage runId="run-1" />);
     expect(await screen.findByRole("heading", { name: "CI #7" })).toBeInTheDocument();
-    expect(screen.getByText("failure")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText(/acme\/web · main · push/)).toBeInTheDocument();
     expect(screen.getByText("analysis panel")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute("rel", "noopener noreferrer");

@@ -16,6 +16,7 @@ vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { signOut
 vi.mock("@/components/shell/workspace-provider", () => ({
   useWorkspace: () => ({ me: ME, orgs: [ORG], org: ORG, select: vi.fn() }),
 }));
+vi.mock("@/components/shell/command-palette", () => ({ CommandPalette: ({ open }: { open: boolean }) => (open ? <div>palette</div> : null) }));
 vi.mock("@/components/shell/workspace-switcher", () => ({ WorkspaceSwitcher: () => <div>switcher</div> }));
 vi.mock("@/components/shell/ai-key-notice", () => ({ AiKeyNotice: () => <div>key notice</div> }));
 vi.mock("@/components/shell/usage-meter", () => ({ UsageMeter: () => <div>usage meter</div> }));
@@ -55,6 +56,32 @@ describe("<AppShell>", () => {
       </AppShell>,
     );
     expect(screen.getByRole("banner").className).not.toMatch(/blur/);
+  });
+
+  it.each(["{Control>}k{/Control}", "{Meta>}k{/Meta}"])("opens and closes the search window with %s", async (keys) => {
+    const user = userEvent.setup();
+    render(
+      <AppShell>
+        <p>content</p>
+      </AppShell>,
+    );
+    await user.keyboard("k");
+    expect(screen.queryByText("palette")).not.toBeInTheDocument(); // a plain letter is just typing
+    await user.keyboard(keys);
+    expect(screen.getByText("palette")).toBeInTheDocument();
+    await user.keyboard(keys);
+    expect(screen.queryByText("palette")).not.toBeInTheDocument();
+  });
+
+  it("opens the search window with its button", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell>
+        <p>content</p>
+      </AppShell>,
+    );
+    await user.click(screen.getAllByRole("button", { name: /Search/ })[0]);
+    expect(screen.getByText("palette")).toBeInTheDocument();
   });
 
   it("moves focus into the phone menu when it opens, and back to the button on Escape", async () => {

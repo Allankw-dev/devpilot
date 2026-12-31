@@ -3,6 +3,256 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 6: analytics, and visits are counted (2027-01-01)
+
+Analytics had four boxes of figures, four charts and, below them, a second set of figures with its own period. To compare a bad day in CI with what the AI did you looked in four
+places.
+
+- **All days stand on one strip**: CI runs, finished AI work, AI calls and tokens above each other. Point at a day, or use the arrow keys, and every figure is that day's.
+- **Up is one thing and down the other**: passed and failed, sent and received. Weekends are shaded.
+- **Days that stand out** (most failed runs, most work, most tokens) can be picked with one press.
+- **One period for the whole page**, 90 days for the AI numbers too. Changing it keeps the old numbers until the new ones arrive.
+- **Every day in numbers** is a table for who prefers one, or can't see the drawing.
+- Fixed: the AI usage details read "ask" where they meant answers from the assistant. A failed load had no way to try again. The server setting's name was shown to people who can't
+  change it.
+- **Visits and loading times of the live site at Vercel are counted** (`docs/MARKETING.md`), without cookies, and with the address reduced to the kind of page. A copy you run
+  yourself counts nothing.
+
+Still in the old layout: team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 855 tests (40 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the whole period, a chosen day, 7 and 90 days, by model, the table. Nothing is
+  wider than the screen.
+- Vercel's real scripts in that browser, behind a stand-in for Vercel's network: see `docs/SECURITY.md`. **Not checked: the counters on the live site**, which start with the first
+  deployment after this change.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
+## The app gets a new look, part 5: code search (2026-12-31)
+
+Search listed boxes of code under a form, each with a "match 72%" that wasn't a percentage of anything.
+
+- **A ruler shows how close each result is**: one tick for each, from the closest to the furthest. A gap shows where the good answers end.
+- **The code stands beside the list** (under its row on a small window), with its true line numbers and the words of your question marked. The arrow keys move through the results.
+- **From a result you can go on**: the whole file, its dependency map, or the exact lines on GitHub.
+- **Your last search is still there when you come back** from a file, for half an hour, without a second AI request.
+- **Four examples** to start from, and a plain sentence that search always shows the closest code, even when nothing fits.
+- Fixed: viewers got a search box that was always refused. They now read why they can't search.
+- Fixed: a long piece of code said that fewer lines were left out than really were.
+
+Still in the old layout: analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 815 tests (19 more than before) and the production build pass. Search had no tests of its own before.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the empty page, searching, the results. Nothing is wider than the screen.
+- The results in those pictures are stand-in answers, because the sample workspace has no AI key. No request was sent to an AI provider.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
+## The app gets a new look, part 4: the assistant (2026-12-31)
+
+The assistant looked like any chat. What sets it apart, that every answer rests on lines you can check, was a small list under the text.
+
+- **Sources stand in the margin of the answer.** Point at a [n], or tab to it, and a thread runs to the file and lines it names. Point at a source and it leads back to the text.
+- **The first page is one large question box in ink**, with the repository to ask about inside it. Below it are questions about the files most others import, taken from the
+  dependency map without AI, and four general ones.
+- **A conversation reads like a document**: the question as the title, follow-ups as headings, each with its answer. The question box stays at the foot of the window.
+- **Your earlier conversations** are grouped by when you last used them and fold into one button on a small screen. Only the newest 50 could be reached before; now the older ones
+  load too.
+- **Deleting asks in place** instead of in a browser window, and says so when it fails.
+- The model's own "high" confidence is no longer green, and "low" is a warning.
+- Fixed: "Copied" showed even when the browser refused. If the repositories couldn't be loaded, the page asked you to index one. Enter sent a question while a word was still being
+  composed, as in Japanese or Chinese.
+- Fixed on every page: a pale strip showed under the sheet at the end of a long page.
+
+Still in the old layout: code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 796 tests (24 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1280, 1024, 390 and 360 px: the first page, a conversation, the thread, a question being answered,
+  the answer, the folded list, deleting. Nothing is wider than the screen.
+- The follow-up answer in those pictures is a stand-in, because the sample workspace has no AI key. No request was sent to an AI provider.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
+## The app gets a new look, part 3: a repository (2026-12-31)
+
+A repository's page was a list of settings. The useful part, which file leans on which, was hidden in tables on the last tab.
+
+- **It opens with "What the rest of the code leans on"**: the five files most others import, with a tick for each file that imports them. A repository without a map gets the
+  offer to make one there. CI, open work and a few facts stand beside it.
+- **A drawn map for every file**: what it uses on one side, what imports it on the other, and how many files could feel a change. Picking a neighbour draws its map. The rest
+  of the tab lists what could be affected by how many steps away it is.
+- **The index shows its two steps**: the dependency map, then AI search. When a run fails, it says that the earlier map is still in use.
+- **Commits by day, issues as rows, folders with the number of files in them.** "Go to file" now works inside folders too, and a source file leads to its map.
+- **Plans, test drafts and doc drafts share one frame.** The model's own "high" confidence is no longer green: nothing had checked it.
+- **On a phone the chosen tab is always in view.**
+- Fixed: "Copied" showed in these drafts even when the browser refused, and on a page without https the button did nothing at all.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout: assistant, code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 772 tests (28 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1024, 390 and 360 px: the overview with and without a map, commits, issues with a plan, files, a file
+  with both drafts, the map of the repository and of one file. Nothing is wider than the screen.
+- The files, plan and drafts in those pictures are stand-in answers, because the sample workspace isn't connected to GitHub and has no AI key. The map comes from the API.
+- The API is unchanged.
+- Known: an import of a missing file in the repository's own Python package is counted as an outside package. That is in the API and was so before.
+- Not checked: a real phone, Safari, Firefox.
+
+## A refused stand-in key no longer stops AI work (2026-12-31)
+
+A CI analysis ended with "The AI provider rejected the API key", though the main key was fine. Gemini had given no answer for a minute, OpenRouter stood in for it, and
+OpenRouter refused its key. That refusal hid the temporary problem, and a refused key is never retried.
+
+- **A stand-in that can't help is skipped.** The next one is asked, and if nobody answers, the temporary error decides, so the usual retries ask the main provider again.
+  The log names the stand-in. A key the main provider refuses is still reported at once.
+- **Signed links stay out of the logs.** The HTTP client logged every address in full, including the signature in GitHub's link to a CI log (valid for 10 minutes).
+  The API and the worker now log addresses without their query.
+
+Checks:
+
+- API on Linux with PostgreSQL: 2130 tests pass, 11 skipped. Eleven of the new tests failed before the change. Lint, types and migrations pass.
+- The web app is unchanged. No request was sent to an AI provider for this.
+
+## The app gets a new look, part 2: a review and a CI run (2026-12-31)
+
+"Read the findings" on the dashboard led to a page in the old layout. That page is where the product does its job, so it got the same care.
+
+- **It opens with what to look at first**, as a numbered reading order in ink. Each file shows a tick for every file that depends on it, tall ones for tests, and leads to its
+  most serious finding.
+- **How the review stands is always in view**: a risk gauge, the open findings, what was read, and links to every part of the page. Low risk is neutral, never green.
+- **Findings are easier to read**: the most serious first, with severity as a sign and a word, the file and lines, and the suggestion set apart.
+- **"See it in the diff"** goes from a finding to its lines, and the note there leads back. The diff and the impact are still read from GitHub only when asked for.
+- **Dismissing a finding can be undone** with one press.
+- **The page of a failed CI run** opens with the likely cause and the log lines it rests on.
+- Fixed: after dismissing a finding, the page kept showing the old number of findings, and the merge brief wasn't read again.
+- Fixed: "Copied" showed even when the browser refused to copy. A review or analysis that couldn't be loaded now offers Try again.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout: a repository's own page, assistant, code search, analytics, team, settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 744 tests (40 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, light and dark: a review at 1440, 1024, 390 and 360 px, a CI run at the same widths. Nothing is wider than the screen.
+  Also looked at: a review that runs, one with low risk and none at all; the impact, the diff and the comment to post opened.
+- In the same browser: "See it in the diff" lands on the note, and dismissing a finding and pressing Undo keeps every number on the page in step.
+- The merge brief, impact and diff in those pictures are stand-in answers, because the sample workspace isn't connected to GitHub. Their data comes from the API as before.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox.
+
+## The app gets a new look, part 1 (2026-12-31)
+
+The home page had been redesigned; the app behind it still looked plain. The home page promises "Know what to check before you merge", so the app now opens with exactly that.
+
+- **The dashboard opens with what to read first**: the most pressing pull request with the finding itself, its file and line, and beside it what comes next, each with its
+  reason. Fixed rules decide the order (`lib/attention.ts`), never a model. When nothing is waiting, it says that this doesn't make the changes safe to merge.
+- **Ctrl+K (⌘K) goes anywhere**: type parts of the name of a page, a repository or an open pull request.
+- **A new frame**: ink around the work, which lies on it as a rounded sheet. The marker in the sidebar slides to the page you choose.
+- **Lists are easier to scan**: code reviews, CI runs and repositories lead to our own page with a click anywhere on the row, show their state as a mark, and keep statuses in one
+  column. GitHub is one icon away. The repository list fits a phone.
+- **Risk is a gauge beside the words.** Low risk is neutral, never green.
+- Loading now has the shape of what is coming, and charts grow in under half a second instead of 1.5.
+
+The rules for all this are in `DESIGN.md`. Still in the old layout, inside the new frame: a review's own page, a repository's own page, assistant, code search, analytics, team,
+settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 704 tests (37 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, light and dark, at 1440, 1024, 390 and 360 px: dashboard, repositories, code reviews, CI. Nothing is wider than the screen.
+  The other pages were looked at in their new frame at 1440 px.
+- The search window by keyboard in the same browser: Ctrl+K, typing, Enter, Escape. Nothing in it moves when the system asks for reduced motion.
+- Contrast computed for the new surfaces: every text pair is at least 4.5:1.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox. In the sample workspace GitHub isn't connected, and an opened assistant conversation wasn't seen.
+
+## Signing in no longer leads to 0.0.0.0 (2026-12-31)
+
+In Docker, coming back from signing in opened `http://0.0.0.0:3000/dashboard`, which no browser can show. The callback built the full address from the one the web server listens
+on. It now redirects by path, so the browser stays where it is. The Docker setup and the one-server setup were affected; Vercel was not.
+
+- **A stricter check of `?next=`.** Browsers drop tabs and tidy up dots, so `/<tab>/evil.example` and `/.//evil.example` lead to another site once they are used without the
+  site's own address in front. They now go to the dashboard.
+- `AUTH.md`, `GITHUB.md` and `SELF_HOSTING.md` named port 3001 for the development server; it is 3009.
+
+Checks:
+
+- Web: lint, types, 667 tests (24 new) and the production build pass. The redirect tests fail on the old code.
+- The real Docker image with a stand-in for Supabase: a whole sign-in return ends at `localhost/dashboard`, signed in, and a failed one at the sign-in page. The old image sent
+  the browser to `0.0.0.0:3000`.
+- The API is unchanged.
+- Not checked: a real sign-in with GitHub on the new image.
+
+## The two failures GitHub found (2026-12-31)
+
+GitHub Actions runs again, and its API job failed.
+
+- **What plugins print was read one byte at a time.** The pipe is unbuffered, so every byte was a call to the operating system: about 3.6 seconds for each megabyte. Blank lines also
+  went through a queue one by one. On a slow computer a flood of them ended as a timeout, not as too much output. It was stopped either way. Output is now read in blocks,
+  and blank lines count towards the limit without entering the queue.
+- **The made-up data of the load checks** was written by a test without system mode, so PostgreSQL's row-level security rightly refused it. Only the test was wrong; the
+  script itself connects as the database's owner. It went unnoticed because our own PostgreSQL runs covered chosen files, and this one was not among them.
+
+Checks:
+
+- The whole API suite on Linux with PostgreSQL 16, as GitHub runs it: 2117 passed, 11 skipped. Migrations apply, no drift. ruff and mypy clean.
+- Three new tests; the two about reading fail on the old code. The third checks that a hidden process that keeps the pipe open can't hang the host.
+- The test that failed on GitHub was repeated in a container limited to a third of a processor. With only the queue fixed it still failed 15 times out of 15; with both fixes it
+  passed 6 times out of 6.
+- One answer of 60 KB took 60,025 reads of the pipe before, and takes fewer than 50 now.
+- The web app is unchanged.
+
+## The home page follows one pull request (2026-12-31)
+
+Below the 3D scene the home page was still text in columns and two numbers. Both sections now show the product at work.
+
+- **One pull request, all the way through** replaces "What it does". The hero's change to `session.ts` goes through Impact, a review, a failed CI run and the Assistant, in four
+  worked examples joined by a thread. In two of them visitors can try things: press a file to see what depends on it, press a citation to see its source.
+- **How good are the reviews?** is a keyboard with one key for each of the 30 examples, false alarms included. Press one to read the change and what the review said.
+  The texts are copied from `REVIEW_SCORE.md`; a test fails when they differ.
+- The section on what to read first is told by the pinned story above, so it isn't repeated.
+- The ink areas now use the bright status colors in the light theme too. The dark ones were hard to read there.
+
+Checks:
+
+- Web: lint, types, 643 tests (14 new) and the production build pass.
+- In a real browser: every demo and all 30 keys, light and dark, by mouse and by arrow keys, on screens from 360x740 to 1920x1080 and a phone held sideways. 95% of frames
+  within 16.8 ms while scrolling the whole page. Layout shift at most 0.03. The screen keeps its height for every example.
+- With motion turned off everything is there at once.
+- The first load grows from 223 to 230 KB of compressed scripts. No new packages.
+- The API is unchanged.
+- Not checked: a real phone, Safari and Firefox.
+
+## The home page shows in 3D what a change can break (2026-12-31)
+
+The illustration at the top of the home page said little: grey bars for code, leaning a few degrees. It is now a 3D scene that tells what DevPilot does, in real code.
+One line of `session.ts` changes, threads run to the four files that import it, a pulse lights each import, and the finding lands in front.
+
+- **Flat first.** The server sends a flat picture with the same story. Three.js is downloaded only once the page is quiet and only where it makes sense: not when motion is
+  turned off, data is saved, or the device is weak. If the graphics card gives up, the flat picture returns.
+- **It draws only while something moves**, and with fewer pixels on a device that can't keep up.
+- **Story, timing and drawing are apart** (`hero-story.ts`, `hero-timeline.ts`, `hero-3d.ts`), so tests can hold the code, the finding and the screen reader's text together
+  and check the order of events without a graphics card.
+- The sign-in page shows the flat picture too.
+- Found on the way: asking the graphics card for shader errors held the page for half a second at the first start; that is off now. Browsers call a fast line far from the
+  server "3g", so that no longer counts as slow.
+
+Checks:
+
+- Web: lint, types, 629 tests (54 new) and the production build pass.
+- In a real browser with a graphics card: the story from start to end, turning, scrolling apart, leaving for the sign-in page, a finger on a phone, and screens
+  from 360x640 to 1920x1080. 95% of frames within 16.8 ms while turning and scrolling. Layout shift at most 0.03.
+- The first load grows by about 1 KB. The 3D part, 138 KB, comes after the page is quiet. Starting it held the page for up to 0.2 s on this computer.
+- With motion turned off, or without WebGL, the flat picture stays and nothing fails.
+- The API is unchanged.
+- Not checked: a real phone, Safari and Firefox.
+
 ## Motion (2026-12-30)
 
 The design guide allowed one quiet movement. At the owner's request the home page now tells its story with motion, and the app moves smoothly between pages.

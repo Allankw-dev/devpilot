@@ -14,6 +14,7 @@ from celery.signals import celeryd_init
 
 from app.core.config import get_settings
 from app.core.error_tracking import start_error_tracking
+from app.core.logging import hide_url_queries
 
 QUEUE = "devpilot"
 
@@ -49,6 +50,12 @@ def report_worker_errors(**_: Any) -> None:
     """Runs only in a worker, before it starts its processes. The API imports this module too, to
     queue jobs, and sets up its own reporting."""
     start_error_tracking(get_settings(), "worker")
+
+
+@celeryd_init.connect
+def keep_links_out_of_logs(**_: Any) -> None:
+    """GitHub hands out CI logs through signed links, and the HTTP client logs every address."""
+    hide_url_queries()
 
 
 celery_app = make_celery()

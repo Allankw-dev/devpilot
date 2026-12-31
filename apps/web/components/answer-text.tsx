@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 /**
  * Renders a model's Markdown-ish answer as plain React nodes. It never produces HTML from the
  * text, so nothing the model (or the code it read) says can inject markup or scripts. Only
@@ -8,11 +10,13 @@ import type { ReactNode } from "react";
 export function AnswerText({
   text,
   linkFor,
+  className,
 }: {
   text: string;
   linkFor: (n: number) => string | null;
+  className?: string;
 }) {
-  return <div className="space-y-3 text-sm leading-relaxed">{blocks(text, linkFor)}</div>;
+  return <div className={cn("space-y-3 text-sm leading-relaxed", className)}>{blocks(text, linkFor)}</div>;
 }
 
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[\d{1,3}\])/g;
@@ -40,7 +44,8 @@ function inline(text: string, linkFor: (n: number) => string | null, key: string
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="align-super text-[0.7em] font-medium text-primary hover:underline"
+          data-cite={cite[1]}
+          className="figure rounded-sm bg-primary/10 px-1 py-px text-[0.75em] font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
         >
           [{cite[1]}]
         </a>

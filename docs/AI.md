@@ -41,7 +41,11 @@ Embeddings stay on Gemini, as with Anthropic.
 If `GROQ_API_KEY` and `GROQ_MODEL` are set, and the main provider is not Groq, Groq becomes a fallback
 for answers; the same goes for OpenRouter. When the main provider is rate-limited, out of quota, timing
 out or unavailable, the same request is sent to Groq, then to OpenRouter. Any other error (a rejected key,
-a request the provider refuses) is reported at once, without trying the next one.
+a request the provider refuses) from the main provider is reported at once, without trying the next one.
+
+A fallback that can't help, for example because its key was refused, is skipped and named in the log
+(`AI stand-in openrouter could not answer (auth)`). If nobody answers, what counts is the last temporary error, so the
+usual retries still ask the main provider again.
 
 - **Only answers fall back, never embeddings.** Vectors from different models can't be compared, so
   indexing and search keep using the one embedding model.
@@ -127,7 +131,7 @@ AI search indexing fail at once with a clear message (the dependency map is alre
 the same, including roughly when it resets if Google says. Fix it by waiting, turning on billing,
 or switching to a model with a bigger allowance.
 
-The **AI usage** section on the Analytics page shows calls, tokens and errors per feature and
+The Analytics page shows calls, tokens and errors per feature and
 model (`docs/USAGE.md`).
 
 ## Rules when writing prompts

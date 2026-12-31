@@ -17,8 +17,8 @@ works better for overview questions, because DevPilot then also gives the model 
 
 ## How an answer is made
 
-1. Your question is embedded and the closest pieces of code are found (the same search as **Search
-   code**), only within your organization. Identical copies are collapsed.
+1. Your question is embedded and the closest pieces of code are found (the same search as **Code
+   Search**), only within your organization. Identical copies are collapsed.
 2. Those pieces, up to `ASK_TOP_K` and `ASK_MAX_CONTEXT_CHARS`, are numbered and given to the
    configured model (`GEMINI_MODEL`). The model never sees the whole repository.
    No single file supplies more than `ASK_MAX_CHUNKS_PER_FILE` of them (default 3), so a long README

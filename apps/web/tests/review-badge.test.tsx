@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ReviewBadge } from "@/components/review-badge";
@@ -35,5 +35,12 @@ describe("<ReviewBadge>", () => {
   it("says when a review failed or was cancelled, however it started", () => {
     expect(badge({ status: "failed", automatic: true })).toBe("Review failed");
     expect(badge({ status: "cancelled", automatic: true })).toBe("Review cancelled");
+  });
+
+  it("never paints low risk green: a review doesn't say that a change is safe", () => {
+    const { rerender } = render(<ReviewBadge row={pull({ review: { ...brief(), risk: "low" } })} />);
+    expect(screen.getByText("low risk").className).not.toMatch(/success/);
+    rerender(<ReviewBadge row={pull({ review: { ...brief(), risk: "medium" } })} />);
+    expect(screen.getByText("medium risk").className).toMatch(/warning/);
   });
 });

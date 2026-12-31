@@ -1,21 +1,23 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
+import { Check, CircleDashed, ExternalLink, X } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { ErrorState, LoadingState } from "@/components/ui/states";
+import { IconTile, Row, RowAction, RowLink, RowStatus } from "@/components/ui/row";
+import { Segmented } from "@/components/ui/segmented";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, ciApi, orgApi, type CiRunRow } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/ci-markdown";
 import { ago } from "@/lib/format";
 import { cancelErrorMessage } from "@/lib/cancel";
 import { accessToken } from "@/lib/supabase/token";
 import { useDebounced } from "@/lib/use-debounced";
-import { cn } from "@/lib/utils";
 
 const PAGE = 30;
 
@@ -32,6 +34,16 @@ export function conclusionTone(conclusion: string | null): "danger" | "success" 
   if (conclusion === "failure" || conclusion === "timed_out") return "danger";
   if (conclusion === "success") return "success";
   return "neutral";
+}
+
+function OutcomeMark({ row }: { row: CiRunRow }) {
+  const tone = conclusionTone(row.conclusion);
+  const Icon = tone === "danger" ? X : tone === "success" ? Check : CircleDashed;
+  return (
+    <IconTile tone={tone}>
+      <Icon className="h-[1.125rem] w-[1.125rem]" />
+    </IconTile>
+  );
 }
 
 function AnalysisSummary({ row }: { row: CiRunRow }) {
@@ -89,23 +101,16 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="group" aria-label="Run state">
-          {(["failed", "all"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={state === s}
-              onClick={() => setState(s)}
-              className={cn(
-                "rounded-md border border-border px-2.5 py-1.5 text-xs capitalize",
-                state === s ? "bg-muted font-medium" : "hover:bg-muted",
-              )}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Run state"
+          value={state}
+          onChange={setState}
+          options={[
+            { value: "failed", label: "Failed" },
+            { value: "all", label: "All" },
+          ]}
+        />
         <label className="sr-only" htmlFor="ci-repo">
           Repository
         </label>
@@ -126,11 +131,15 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
           placeholder="Search workflow or branch"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-64 max-w-full"
+          className="w-full sm:w-64"
         />
       </div>
 
-      {list.isPending && <LoadingState>Loading runs…</LoadingState>}
+      {list.isPending && (
+        <Card>
+          <SkeletonRows label="Loading runs…" />
+        </Card>
+      )}
       {list.isError && (
         <ErrorState onRetry={() => list.refetch()}>Couldn’t load CI runs.</ErrorState>
       )}
@@ -157,53 +166,61 @@ export function CiList({ orgId, canAnalyze }: { orgId: string; canAnalyze: boole
               const active = a?.status === "queued" || a?.status === "running";
               const label = analysisActionLabel(row);
               return (
-                <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    {row.html_url ? (
-                      <a href={row.html_url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                        {row.name ?? "Workflow"} #{row.run_number ?? "?"}
-                      </a>
+                <Row key={row.id}>
+                  <OutcomeMark row={row} />
+                  <div className="min-w-0 flex-1 basis-52">
+                    <RowLink href={`/ci-cd/${row.id}`}>
+                      {row.name ?? "Workflow"} #{row.run_number ?? "?"}
+                    </RowLink>
+                    {/* The red cross says "failure"; anything rarer is written out. */}
+                    {row.conclusion === "failure" ? (
+                      <span className="sr-only"> failure</span>
                     ) : (
-                      <span className="font-medium">
-                        {row.name ?? "Workflow"} #{row.run_number ?? "?"}
-                      </span>
+                      <Badge tone={conclusionTone(row.conclusion)} className="ml-2">
+                        {(row.conclusion ?? row.status ?? "unknown").replaceAll("_", " ")}
+                      </Badge>
                     )}
-                    <Badge tone={conclusionTone(row.conclusion)} className="ml-2">
-                      {row.conclusion ?? row.status ?? "unknown"}
-                    </Badge>
-                    <p className="text-xs text-muted-foreground">
-                      {row.repository} · {row.branch ?? "unknown branch"} · {row.event ?? "unknown event"} · {ago(row.updated_at)}
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {row.repository} · <span className="font-mono text-[0.6875rem]">{row.branch ?? "unknown branch"}</span> · {row.event ?? "unknown event"} · {ago(row.updated_at)}
                     </p>
                   </div>
-                  <AnalysisSummary row={row} />
-                  {a && !active && (
-                    <Link href={`/ci-cd/${row.id}`} className={buttonVariants({ size: "sm" })}>
-                      View analysis
-                    </Link>
-                  )}
-                  {canAnalyze && row.analyzable && (
-                    <>
+                  <RowStatus>
+                    <AnalysisSummary row={row} />
+                  </RowStatus>
+                  <RowAction quiet={(label === "Re-run" && !active) || !row.analyzable}>
+                    {row.html_url && (
+                      <a
+                        href={row.html_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${row.name ?? "workflow"} #${row.run_number ?? "?"} on GitHub`}
+                        title="Open on GitHub"
+                        className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "max-sm:hidden" })}
+                      >
+                        <ExternalLink aria-hidden className="h-4 w-4" />
+                      </a>
+                    )}
+                    {canAnalyze && row.analyzable && !active && (
                       <Button
                         size="sm"
-                        variant={label === "Re-run" ? "outline" : "primary"}
                         onClick={() => start.mutate({ row, force: label === "Re-run" })}
-                        disabled={active || (start.isPending && start.variables?.row.id === row.id)}
+                        disabled={start.isPending && start.variables?.row.id === row.id}
                       >
-                        {active ? "Analyzing…" : label}
+                        {label}
                       </Button>
-                      {active && (
-                        <Button
-                          size="sm"
-                          aria-label={`Cancel analysis of ${row.name ?? "workflow"} #${row.run_number ?? "?"}`}
-                          onClick={() => cancel.mutate(row)}
-                          disabled={cancel.isPending && cancel.variables?.id === row.id}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </li>
+                    )}
+                    {canAnalyze && active && (
+                      <Button
+                        size="sm"
+                        aria-label={`Cancel analysis of ${row.name ?? "workflow"} #${row.run_number ?? "?"}`}
+                        onClick={() => cancel.mutate(row)}
+                        disabled={cancel.isPending && cancel.variables?.id === row.id}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </RowAction>
+                </Row>
               );
             })}
           </ul>
