@@ -28,9 +28,33 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+class _WithoutUrlQueries(logging.Filter):
+    """Cuts the query off every address in a log line. A signed link carries its secret there."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_without_query(arg) for arg in record.args)
+        return True
+
+
+def _without_query(arg: object) -> object:
+    text = str(arg)
+    return text.split("?", 1)[0] if text.startswith(("http://", "https://")) else arg
+
+
+_without_url_queries = _WithoutUrlQueries()
+_HTTP_CLIENT_LOGGERS = ("httpx", "httpx2")  # each logs the full address of every request
+
+
+def hide_url_queries() -> None:
+    for name in _HTTP_CLIENT_LOGGERS:
+        logging.getLogger(name).addFilter(_without_url_queries)  # adding it again changes nothing
+
+
 def configure_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level.upper())
+    hide_url_queries()

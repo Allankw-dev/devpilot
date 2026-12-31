@@ -1,11 +1,13 @@
 """Provider fallback for generation calls.
 
 The primary provider is tried first; on a rate limit, a spent quota or another retryable error the
-next one is tried. Embeddings never fall back: vectors from different models can't be mixed in one
-index. See docs/AI.md, "Fallback providers".
+next one is tried. A stand-in that can't help (a refused key, say) is skipped: it never turns the
+primary's temporary error into a final one. Embeddings never fall back: vectors from different
+models can't be mixed in one index. See docs/AI.md, "Fallback providers".
 """
 
 import dataclasses
+import logging
 from collections.abc import Sequence
 
 from app.services.llm.base import (
@@ -15,7 +17,9 @@ from app.services.llm.base import (
     GenerationResult,
     LLMProvider,
 )
-from app.services.llm.errors import RETRYABLE, LLMNotSupported, LLMQuotaExhausted
+from app.services.llm.errors import RETRYABLE, LLMError, LLMNotSupported, LLMQuotaExhausted
+
+logger = logging.getLogger(__name__)
 
 _FALL_THROUGH: tuple[type[Exception], ...] = (LLMQuotaExhausted, *RETRYABLE)
 
@@ -43,8 +47,13 @@ class FallbackProvider(LLMProvider):
             except _FALL_THROUGH as exc:
                 last_error = exc
                 continue
+            except LLMError as exc:
+                if provider is self.primary:
+                    raise
+                logger.warning("AI stand-in %s could not answer (%s)", provider.name, exc.code)
+                continue
             return dataclasses.replace(result, provider=result.provider or provider.name)
-        assert last_error is not None  # there is always at least the primary
+        assert last_error is not None  # the primary's, at least: its other errors are raised above
         raise last_error
 
     def embed(
