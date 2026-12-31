@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The home page shows in 3D what a change can break (2026-12-31)
+
+The illustration at the top of the home page said little: grey bars for code, leaning a few degrees. It is now a 3D scene that tells what DevPilot does, in real code.
+One line of `session.ts` changes, threads run to the four files that import it, a pulse lights each import, and the finding lands in front.
+
+- **Flat first.** The server sends a flat picture with the same story. Three.js is downloaded only once the page is quiet and only where it makes sense: not when motion is
+  turned off, data is saved, or the device is weak. If the graphics card gives up, the flat picture returns.
+- **It draws only while something moves**, and with fewer pixels on a device that can't keep up.
+- **Story, timing and drawing are apart** (`hero-story.ts`, `hero-timeline.ts`, `hero-3d.ts`), so tests can hold the code, the finding and the screen reader's text together
+  and check the order of events without a graphics card.
+- The sign-in page shows the flat picture too.
+- Found on the way: asking the graphics card for shader errors held the page for half a second at the first start; that is off now. Browsers call a fast line far from the
+  server "3g", so that no longer counts as slow.
+
+Checks:
+
+- Web: lint, types, 629 tests (54 new) and the production build pass.
+- In a real browser with a graphics card: the story from start to end, turning, scrolling apart, leaving for the sign-in page, a finger on a phone, and screens
+  from 360x640 to 1920x1080. 95% of frames within 16.8 ms while turning and scrolling. Layout shift at most 0.03.
+- The first load grows by about 1 KB. The 3D part, 138 KB, comes after the page is quiet. Starting it held the page for up to 0.2 s on this computer.
+- With motion turned off, or without WebGL, the flat picture stays and nothing fails.
+- The API is unchanged.
+- Not checked: a real phone, Safari and Firefox.
+
 ## Motion (2026-12-30)
 
 The design guide allowed one quiet movement. At the owner's request the home page now tells its story with motion, and the app moves smoothly between pages.

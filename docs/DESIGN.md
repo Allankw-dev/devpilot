@@ -36,10 +36,10 @@ See "State" below.
 6. **Say exactly what was verified.** A finding's file and lines are checked against the real diff, so
    it gets a green *location verified* tag. That does not mean the AI's reasoning is verified, and the
    interface must never imply it does.
-7. **Motion explains or answers, like a precise instrument settling.** See "Motion" below. Nothing moves by
+7. **Motion explains or answers, like a precise instrument settling.** Be bold in one place: the home page's hero. See "Motion" below. Nothing moves by
    itself for long, and every movement is off when the system asks for reduced motion.
-8. **Art is drawn in code and true to the product.** The illustration shows a question linked to the
-   lines that answer it. No stock photos, no invented logos, quotes or statistics.
+8. **Art is drawn in code and true to the product.** The illustration shows one changed line, the files that
+   import it, and what a review says about it. No stock photos, no invented logos, quotes or statistics.
 9. **Plain language.** Sentence case, ordinary verbs, no sparkle icons, no "AI-powered" copy.
 
 ## Tokens
@@ -80,7 +80,7 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Buttons | give 3% when pressed and spring back (`.press`) |
 | Pages in the app | the old page fades out, the new one rises in; the sidebar and top bar stay (`app/(app)/template.tsx`) |
 | Phone menu | slides in |
-| Home page only | the illustration's three layers lean towards the mouse and drift apart on scroll; the merge brief is explained in a pinned section that scrolling plays; blocks rise in; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
+| Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; blocks rise in; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
 
 - Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
   `--ease-spring`). Use those, not new numbers.
@@ -89,7 +89,15 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
   to the first step. Search engines and people with motion turned off get everything.
 - Scroll effects belong on the home page. Dashboards, lists and forms stay quick and still.
 - The home page uses `motion` (springs, scroll position) and `lenis` (wheel scrolling, loaded only for a mouse). Together about 12 KB more
-  on the first load. No 3D engine: the depth is CSS.
+  on the first load.
+- **The hero scene** (`components/landing/hero-3d.ts`, Three.js, about 138 KB) is downloaded only once the page is quiet, and plays when it is in view:
+  one line changes in `session.ts`, threads run to the four files that import it, a pulse lights each import, and the finding lands in front.
+  It then rests, turns with the mouse or a finger, sends its pulses again when someone comes to it, and fans out on scroll. It draws only while
+  something moves.
+- **It tells what the product does, in real code.** The story is in `hero-story.ts` and its timing in `hero-timeline.ts`; tests keep the code, the
+  finding and the text for screen readers in step. Matte panels, one light from the side, real shadows. No glow, haze or floating particles.
+- The flat picture tells the same story. It shows first, and stays for people who turn motion off or save data, on weak devices, and when the
+  graphics card can't draw 3D. A device that can't keep up gets fewer pixels.
 
 **Type sizes**
 

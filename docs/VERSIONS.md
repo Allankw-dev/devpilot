@@ -93,6 +93,7 @@ take its version number and regenerate the two `requirements` files as above, wi
 | @sentry/browser (optional crash reports) | 11.30.x |
 | motion (springs and scroll position, home page) | 15.0.4 |
 | lenis (smooth wheel scrolling, home page) | 1.3.32 |
+| three / @types/three (3D illustration, home page; loaded after the page) | 0.188.0 |
 | @testing-library/jest-dom (dev) | 8.x |
 
 Tailwind 4 is configured in CSS (the `@theme` block in `app/globals.css`), and `tailwind-merge` 3 matches

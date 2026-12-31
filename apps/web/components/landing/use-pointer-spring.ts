@@ -8,9 +8,14 @@ const SPRING = { stiffness: 140, damping: 16 };
 
 /**
  * Follows a mouse over `area` with a spring and hands `apply` its place, from -1 to 1 on each axis (0, 0 at rest).
- * Does nothing for touch, or when motion is turned off.
+ * A finger counts only with `touch`; the area then needs `touch-action: pan-y`, so the page still scrolls. Does nothing when
+ * motion is turned off.
  */
-export function usePointerSpring(area: RefObject<HTMLElement | null>, apply: (x: number, y: number) => void): void {
+export function usePointerSpring(
+  area: RefObject<HTMLElement | null>,
+  apply: (x: number, y: number) => void,
+  { touch = false }: { touch?: boolean } = {},
+): void {
   const reduced = useReducedMotion();
   const x = useSpring(0, SPRING);
   const y = useSpring(0, SPRING);
@@ -21,7 +26,7 @@ export function usePointerSpring(area: RefObject<HTMLElement | null>, apply: (x:
     const element = area.current;
     if (!element || reduced) return;
     const onMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
+      if (event.pointerType !== "mouse" && !touch) return;
       const box = element.getBoundingClientRect();
       x.set(((event.clientX - box.left) / box.width) * 2 - 1);
       y.set(((event.clientY - box.top) / box.height) * 2 - 1);
@@ -36,5 +41,5 @@ export function usePointerSpring(area: RefObject<HTMLElement | null>, apply: (x:
       element.removeEventListener("pointermove", onMove);
       element.removeEventListener("pointerleave", onLeave);
     };
-  }, [area, reduced, x, y]);
+  }, [area, reduced, touch, x, y]);
 }
