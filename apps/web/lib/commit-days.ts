@@ -8,13 +8,18 @@ export interface CommitDay {
 const DAY = 24 * 60 * 60 * 1000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
+/** Whole days between then and now, in the reader's time zone: 0 is today. */
+export function daysAgo(iso: string, now: Date): number {
+  // Rounded, because a day with a clock change isn't exactly 24 hours long.
+  return Math.round((startOfDay(now) - startOfDay(new Date(iso))) / DAY);
+}
+
 function dayLabel(iso: string | null, now: Date): string {
   if (!iso) return "Date unknown";
   const day = new Date(iso);
-  // Rounded, because a day with a clock change isn't exactly 24 hours long.
-  const daysAgo = Math.round((startOfDay(now) - startOfDay(day)) / DAY);
-  if (daysAgo === 0) return "Today";
-  if (daysAgo === 1) return "Yesterday";
+  const ago = daysAgo(iso, now);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
   const sameYear = day.getFullYear() === now.getFullYear();
   return day.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }

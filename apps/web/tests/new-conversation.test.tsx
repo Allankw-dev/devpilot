@@ -8,13 +8,15 @@ import { renderWithQuery, repo } from "./helpers";
 
 const create = vi.fn();
 const ask = vi.fn();
+const get = vi.fn();
 const push = vi.fn();
+const summary = vi.fn();
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/supabase/token", () => ({ accessToken: async () => "token" }));
 vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
-  return { ...actual, conversationApi: { ...actual.conversationApi, create: (...a: unknown[]) => create(...a), ask: (...a: unknown[]) => ask(...a) } };
+  return { ...actual, graphApi: { ...actual.graphApi, summary: (...a: unknown[]) => summary(...a) }, conversationApi: { ...actual.conversationApi, create: (...a: unknown[]) => create(...a), ask: (...a: unknown[]) => ask(...a), get: (...a: unknown[]) => get(...a) } };
 });
 
 const ready = { ...repo().index, status: "ready" as const, searchable: true };
@@ -23,7 +25,9 @@ const repos = [repo({ id: "r1", full_name: "acme/web", index: ready }), repo({ i
 beforeEach(() => {
   create.mockReset().mockResolvedValue({ id: "c9" });
   ask.mockReset().mockResolvedValue({});
+  get.mockReset().mockResolvedValue({ messages: [] });
   push.mockReset();
+  summary.mockReset().mockResolvedValue({ hotspots: [] });
 });
 
 describe("<NewConversation>", () => {
@@ -49,6 +53,15 @@ describe("<NewConversation>", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/assistant?c=c9"));
     expect(create).toHaveBeenCalledWith("token", "org-1", "r1");
     expect(ask).toHaveBeenCalledWith("token", "org-1", "c9", "Where is login handled?");
+    expect(get).toHaveBeenCalledWith("token", "org-1", "c9"); // fetched before the page opens
+  });
+
+  it("opens the conversation even when fetching it ahead fails", async () => {
+    get.mockRejectedValue(new Error("boom"));
+    const user = userEvent.setup();
+    renderWithQuery(<NewConversation orgId="org-1" repos={repos} canAsk />);
+    await user.click(screen.getByRole("button", { name: EXAMPLES[1] }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/assistant?c=c9"));
   });
 
   it("asks across all repositories when none is chosen", async () => {
@@ -64,6 +77,41 @@ describe("<NewConversation>", () => {
     renderWithQuery(<NewConversation orgId="org-1" repos={repos} canAsk />);
     await user.click(screen.getByRole("button", { name: EXAMPLES[1] }));
     await waitFor(() => expect(ask).toHaveBeenCalledWith("token", "org-1", "c9", EXAMPLES[1]));
+  });
+
+  it("offers questions about the files most others import, from the map of the chosen repository", async () => {
+    const mapped = { ...ready, mapped_at: "2026-12-31T08:00:00Z" };
+    const two = [repo({ id: "r1", full_name: "acme/web", index: mapped }), repo({ id: "r2", full_name: "acme/api", index: mapped })];
+    summary.mockImplementation(async (_t, _o, id) => ({ hotspots: [{ path: id === "r1" ? "lib/http.ts" : "api/db.py", imported_by: 12 }] }));
+    const user = userEvent.setup();
+    renderWithQuery(<NewConversation orgId="org-1" repos={two} canAsk />);
+    expect(await screen.findByRole("heading", { name: "What acme/web leans on" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Repository"), "r2");
+    const own = await screen.findByRole("button", { name: "What does api/db.py do, and why do 12 files rely on it?" });
+    await user.click(own);
+    await waitFor(() => expect(ask).toHaveBeenCalledWith("token", "org-1", "c9", "What does api/db.py do, and why do 12 files rely on it?"));
+    expect(create).toHaveBeenCalledWith("token", "org-1", "r2");
+  });
+
+  it("works without the map: the general questions stay", async () => {
+    summary.mockRejectedValue(new Error("boom"));
+    const mapped = [repo({ id: "r1", index: { ...ready, mapped_at: "2026-12-31T08:00:00Z" } })];
+    renderWithQuery(<NewConversation orgId="org-1" repos={mapped} canAsk />);
+    await waitFor(() => expect(summary).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: EXAMPLES[0] })).toBeInTheDocument();
+    expect(screen.queryByText(/leans on/)).not.toBeInTheDocument();
+  });
+
+  it("shows the question and that it is being answered, and takes no second one meanwhile", async () => {
+    ask.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderWithQuery(<NewConversation orgId="org-1" repos={repos} canAsk />);
+    await user.click(screen.getByRole("button", { name: EXAMPLES[1] }));
+    expect(await screen.findByRole("heading", { name: EXAMPLES[1] })).toBeInTheDocument();
+    expect(screen.getByText("Searching the code and writing an answer…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: EXAMPLES[0] })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled();
+    expect(screen.getByLabelText("Repository")).toBeDisabled();
   });
 
   it("shows the server's reason and retries into the same conversation, not a new one", async () => {

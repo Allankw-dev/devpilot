@@ -239,6 +239,11 @@
       stroke-dasharray: 1;
       animation: draw 560ms var(--ease-out) calc(80ms + var(--i, 0) * 40ms) backwards;
     }
+    /* From a [n] in an answer to the source it names. */
+    .cite-thread {
+      stroke-dasharray: 1;
+      animation: draw 280ms var(--ease-out) backwards;
+    }
     .map-pulse {
       animation: map-pulse 900ms ease-in-out calc(700ms + var(--i, 0) * 60ms) backwards;
     }

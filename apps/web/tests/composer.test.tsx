@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,20 +40,30 @@ describe("<Composer>", () => {
     expect(button).toBeEnabled();
   });
 
-  it("is blocked while an answer is pending or when disabled", async () => {
+  it("is blocked while an answer is pending", async () => {
     const { onSend, user } = setup({ pending: true });
     expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled();
     await user.type(screen.getByLabelText("Question"), "A real question{Enter}");
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("can be disabled entirely", () => {
-    setup({ disabled: true });
-    expect(screen.getByLabelText("Question")).toBeDisabled();
+  it("limits the length of a question, and counts down only near the end", () => {
+    setup();
+    const box = screen.getByLabelText("Question");
+    expect(box).toHaveAttribute("maxlength", "1000");
+    fireEvent.change(box, { target: { value: "x".repeat(899) } });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "x".repeat(940) } });
+    expect(screen.getByRole("status")).toHaveTextContent("60 left");
   });
 
-  it("limits the length of a question", () => {
-    setup();
-    expect(screen.getByLabelText("Question")).toHaveAttribute("maxlength", "1000");
+  it("doesn't send while a word is still being composed, as in Japanese", () => {
+    const { onSend } = setup();
+    const box = screen.getByLabelText("Question");
+    fireEvent.change(box, { target: { value: "認証はどこ" } });
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("認証はどこ");
   });
 });

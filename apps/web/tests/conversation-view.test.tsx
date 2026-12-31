@@ -54,6 +54,8 @@ describe("<ConversationView>", () => {
     view();
     expect(await screen.findByText("Asking across all indexed repositories")).toBeInTheDocument();
     expect(screen.getByText(/No questions yet/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Ask about this code…")).toBeInTheDocument();
+    expect(screen.queryByText(/earlier questions/)).not.toBeInTheDocument(); // nothing to follow up on yet
   });
 
   it("asks a question, shows it straight away, then adds the saved answer", async () => {
@@ -111,15 +113,37 @@ describe("<ConversationView>", () => {
   });
 
   it("deletes only after you confirm, then goes back to the start", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const user = userEvent.setup();
     view();
-    await user.click(await screen.findByRole("button", { name: "Delete conversation" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("button", { name: "Delete conversation" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(remove).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Delete conversation" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("token", "org-1", "c1"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/assistant"));
-    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why deleting failed and stays", async () => {
+    remove.mockRejectedValue(new ApiError("The server is busy.", 503));
+    const user = userEvent.setup();
+    view();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server is busy.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("doesn't repeat a first question that is already the title, but shows the rest of a shortened one", async () => {
+    get.mockResolvedValue(detail([question("Where is login handled?"), answer()], { title: "Where is login handled?" }));
+    const { unmount } = view();
+    await screen.findByText(/Login is handled in/);
+    expect(screen.getAllByText("Where is login handled?")).toHaveLength(1);
+    unmount();
+    get.mockResolvedValue(detail([question("Where is login handled, and why there?"), answer()], { title: "Where is login handled, and…" }));
+    view();
+    expect(await screen.findByRole("heading", { name: "Where is login handled, and why there?" })).toBeInTheDocument();
   });
 
   it("is read-only for viewers: they can read but not ask or regenerate", async () => {

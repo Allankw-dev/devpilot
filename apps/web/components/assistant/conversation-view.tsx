@@ -1,15 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
-import { AssistantAnswer, UserMessage } from "@/components/assistant/message";
 import { Composer } from "@/components/assistant/composer";
-import { Button } from "@/components/ui/button";
-import { ErrorState, LoadingState } from "@/components/ui/states";
+import { AnswerLoading, AssistantAnswer, UserMessage } from "@/components/assistant/message";
+import { PageHeader } from "@/components/page-header";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
 import { ApiError, conversationApi, type AssistantMessage, type ConversationDetail, type Repo } from "@/lib/api";
+import { isTitle, turnsOf } from "@/lib/conversations";
 import { accessToken } from "@/lib/supabase/token";
+import { cn } from "@/lib/utils";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
@@ -27,7 +31,8 @@ export function ConversationView({
   const router = useRouter();
   const queryClient = useQueryClient();
   const key = ["org", orgId, "conversation", conversationId];
-  const bottom = useRef<HTMLDivElement>(null);
+  const latest = useRef<HTMLElement>(null);
+  const placed = useRef(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
 
@@ -70,100 +75,98 @@ export function ConversationView({
     },
   });
 
-  const messages = detail.data?.messages ?? [];
-  useEffect(() => {
-    bottom.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
-  }, [messages.length, pendingQuestion]);
+  const turns = turnsOf(detail.data?.messages ?? []);
+  const asking = pendingQuestion ?? failedQuestion;
+  const shown = turns.length + (asking ? 1 : 0);
 
-  if (detail.isPending) return <LoadingState>Loading conversation…</LoadingState>;
+  // The latest question goes to the top of the window, with room below it for its answer. A single one is there already.
+  useEffect(() => {
+    if (shown === 0) return;
+    const calm = !placed.current || !window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
+    if (shown > 1) latest.current?.scrollIntoView?.({ behavior: calm ? "auto" : "smooth", block: "start" });
+    placed.current = true;
+  }, [shown]);
+
+  if (detail.isPending)
+    return (
+      <div role="status">
+        <span className="sr-only">Loading conversation…</span>
+        <Skeleton className="mb-3 h-10 w-4/5" />
+        <Skeleton className="mb-7 h-4 w-48" />
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
+    );
   if (detail.isError || !detail.data) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
     return (
-      <div>
-        <ErrorState>{notFound ? "This conversation doesn’t exist, or isn’t yours." : "Couldn’t load this conversation."}</ErrorState>
-        {!notFound && (
-          <Button size="sm" className="mt-2" onClick={() => detail.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <ErrorState onRetry={notFound ? undefined : () => void detail.refetch()}>
+        {notFound ? "This conversation doesn’t exist, or isn’t yours." : "Couldn’t load this conversation."}
+      </ErrorState>
     );
   }
 
-  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const { title, repository, follow_up_turns = 0 } = detail.data;
   const busy = ask.isPending || regenerate.isPending;
-  const error = ask.isError ? ask.error : regenerate.isError ? regenerate.error : null;
+  const turnClass = (last: boolean) => cn("scroll-mt-20", last && shown > 1 && "min-h-[calc(100dvh-15rem)]");
 
   return (
-    <div className="flex min-h-112 flex-col">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{detail.data.title}</h2>
-          <p className="text-xs text-muted-foreground">
-            {detail.data.repository ? `Asking about ${detail.data.repository}` : "Asking across all indexed repositories"}
-          </p>
-        </div>
-        <Button
-          size="sm"
-          className="text-danger"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm("Delete this conversation? This can’t be undone.")) remove.mutate();
-          }}
-        >
-          Delete conversation
-        </Button>
+    <>
+      <PageHeader
+        title={title}
+        description={
+          <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="wrap-anywhere">{repository ? `Asking about ${repository}` : "Asking across all indexed repositories"}</span>
+            <ConfirmButton question="Delete it for good?" confirm="Delete conversation" busy={remove.isPending} onConfirm={() => remove.mutate()}>
+              {remove.isPending ? "Deleting…" : "Delete"}
+            </ConfirmButton>
+          </div>
+        }
+      />
+      {remove.isError && <ErrorState className="mb-6">{messageOf(remove.error, "Couldn’t delete this conversation.")}</ErrorState>}
+
+      <div className="space-y-10">
+        {shown === 0 && <p className="text-sm text-muted-foreground">No questions yet. Ask something about the code below.</p>}
+        {turns.map(({ question, answer }, i) => {
+          const last = i === turns.length - 1;
+          return (
+            <section key={question?.id ?? answer?.id} ref={last && !asking ? latest : undefined} aria-label={`Question ${i + 1}`} className={turnClass(last && !asking)}>
+              {question && !(i === 0 && isTitle(title, question.content)) && <UserMessage text={question.content} />}
+              {answer && (
+                <AssistantAnswer
+                  message={answer}
+                  repos={repos}
+                  canRegenerate={canAsk && last && !busy}
+                  regenerating={regenerate.isPending && regenerate.variables === answer.id}
+                  onRegenerate={() => regenerate.mutate(answer.id)}
+                />
+              )}
+              {last && regenerate.isError && <ErrorState className="mt-3">{messageOf(regenerate.error, "Couldn’t generate this answer again.")}</ErrorState>}
+            </section>
+          );
+        })}
+        {asking && (
+          <section ref={latest} aria-label={`Question ${shown}`} className={cn("arrive", turnClass(true))}>
+            <UserMessage text={asking} />
+            {pendingQuestion ? (
+              <AnswerLoading>Searching the code and writing an answer…</AnswerLoading>
+            ) : (
+              <ErrorState onRetry={canAsk ? () => ask.mutate(asking) : undefined}>{messageOf(ask.error, "Could not get an answer.")}</ErrorState>
+            )}
+          </section>
+        )}
       </div>
 
-      <div className="flex-1 space-y-4">
-        {messages.length === 0 && !pendingQuestion && (
-          <p className="text-sm text-muted-foreground">No questions yet. Ask something about the code below.</p>
-        )}
-        {messages.map((m) =>
-          m.role === "user" ? (
-            <UserMessage key={m.id} text={m.content} />
-          ) : (
-            <AssistantAnswer
-              key={m.id}
-              message={m}
-              repos={repos}
-              canRegenerate={canAsk && m.id === lastAssistant?.id && !busy}
-              regenerating={regenerate.isPending && regenerate.variables === m.id}
-              onRegenerate={() => regenerate.mutate(m.id)}
-            />
-          ),
-        )}
-        {pendingQuestion && (
-          <>
-            <UserMessage text={pendingQuestion} />
-            <LoadingState>Searching the code and writing an answer…</LoadingState>
-          </>
-        )}
-        <div ref={bottom} />
-      </div>
-
-      {error && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-border px-3 py-2 text-sm text-danger">
-          <span>{messageOf(error, "Something went wrong.")}</span>
-          {failedQuestion && canAsk && (
-            <Button size="sm" onClick={() => ask.mutate(failedQuestion)}>
-              Try again
-            </Button>
-          )}
-        </div>
+      {canAsk ? (
+        <>
+          {shown > 0 && <p className="mt-6 max-w-[72ch] text-xs leading-relaxed text-muted-foreground">{followUpHint(follow_up_turns)}</p>}
+          <div className="sticky bottom-0 z-10 -mx-1 bg-background px-1 pb-3 pt-2">
+            <Composer pending={busy} placeholder={shown > 0 ? "Ask a follow-up question…" : "Ask about this code…"} onSend={(q) => ask.mutate(q)} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-8 border-t border-border pt-4 text-sm text-muted-foreground">Viewers can read conversations but not ask new questions.</p>
       )}
-
-      <div className="mt-4 border-t border-border pt-4">
-        {canAsk ? (
-          <>
-            <Composer pending={busy} placeholder="Ask about this code…" onSend={(q) => ask.mutate(q)} />
-            <p className="mt-2 text-xs text-muted-foreground">{followUpHint(detail.data?.follow_up_turns ?? 0)}</p>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Viewers can read conversations but not ask new questions.</p>
-        )}
-      </div>
-    </div>
+    </>
   );
 }
 

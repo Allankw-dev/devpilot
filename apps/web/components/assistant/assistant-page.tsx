@@ -1,22 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 
+import { ConversationList } from "@/components/assistant/conversation-list";
 import { ConversationView } from "@/components/assistant/conversation-view";
 import { NewConversation } from "@/components/assistant/new-conversation";
 import { PageHeader } from "@/components/page-header";
 import { useWorkspace } from "@/components/shell/workspace-provider";
-import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { ErrorState, LoadingState } from "@/components/ui/states";
-import { conversationApi, orgApi } from "@/lib/api";
-import { ago } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
+import { orgApi } from "@/lib/api";
 import { canWrite } from "@/lib/labels";
 import { accessToken } from "@/lib/supabase/token";
-import { cn } from "@/lib/utils";
 
 export function AssistantPage() {
   const { org } = useWorkspace();
@@ -27,11 +24,6 @@ export function AssistantPage() {
   const repos = useQuery({
     queryKey: ["org", orgId, "repos"],
     queryFn: async () => orgApi.repos(await accessToken(), orgId),
-    enabled: !!org,
-  });
-  const conversations = useQuery({
-    queryKey: ["org", orgId, "conversations"],
-    queryFn: async () => conversationApi.list(await accessToken(), orgId),
     enabled: !!org,
   });
   const repoMap = useMemo(() => new Map((repos.data ?? []).map((r) => [r.id, r])), [repos.data]);
@@ -46,53 +38,28 @@ export function AssistantPage() {
   }
 
   return (
-    <>
-      <PageHeader
-        title="Assistant"
-        description="Ask questions about your indexed code. Your conversations are private to you."
-      />
-      <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside aria-label="Conversations">
-          <Link href="/assistant" className={cn(buttonVariants({ variant: "primary", size: "sm" }), "mb-3 w-full")}>
-            New conversation
-          </Link>
-          <Card>
-            {conversations.isPending && <LoadingState className="px-3 py-3">Loading…</LoadingState>}
-            {conversations.isError && (
-              <ErrorState className="px-3 py-3">Couldn’t load conversations.</ErrorState>
-            )}
-            {conversations.isSuccess && conversations.data.length === 0 && (
-              <p className="px-3 py-3 text-sm text-muted-foreground">No conversations yet.</p>
-            )}
-            <ul className="divide-y divide-border">
-              {(conversations.data ?? []).map((c) => (
-                <li key={c.id}>
-                  <Link
-                    href={`/assistant?c=${c.id}`}
-                    aria-current={c.id === activeId ? "page" : undefined}
-                    className={cn("block px-3 py-2.5 text-sm hover:bg-muted", c.id === activeId && "bg-muted")}
-                  >
-                    <span className="line-clamp-2 font-medium">{c.title}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {c.repository ?? "All repositories"} · {ago(c.updated_at)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </aside>
-
+    <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 xl:grid-cols-[14rem_minmax(0,1fr)]">
+      <ConversationList orgId={orgId} activeId={activeId} />
+      {activeId ? (
         <section aria-label="Conversation" className="min-w-0">
-          {repos.isPending ? (
-            <LoadingState>Loading…</LoadingState>
-          ) : activeId ? (
-            <ConversationView key={activeId} orgId={orgId} conversationId={activeId} repos={repoMap} canAsk={canAsk} />
-          ) : (
-            <NewConversation orgId={orgId} repos={repos.data ?? []} canAsk={canAsk} />
-          )}
+          <ConversationView key={activeId} orgId={orgId} conversationId={activeId} repos={repoMap} canAsk={canAsk} />
         </section>
-      </div>
-    </>
+      ) : (
+        <section aria-label="New conversation" className="min-w-0 max-w-3xl">
+          <PageHeader
+            title="Assistant"
+            description="Ask about your indexed code. Each answer shows the lines it rests on, and says what they don’t cover. Your conversations are private to you."
+          />
+          {repos.isPending && (
+            <div role="status">
+              <span className="sr-only">Loading your repositories…</span>
+              <Skeleton className="h-44 rounded-lg" />
+            </div>
+          )}
+          {repos.isError && <ErrorState onRetry={() => void repos.refetch()}>Couldn’t load your repositories.</ErrorState>}
+          {repos.isSuccess && <NewConversation orgId={orgId} repos={repos.data} canAsk={canAsk} />}
+        </section>
+      )}
+    </div>
   );
 }
