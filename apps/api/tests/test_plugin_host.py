@@ -6,12 +6,14 @@ and never passes anything internal to the plugin. Real process isolation is test
 the Docker runner is tested at the level of the exact command it would run.
 """
 
+import io
 import json
 import os
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -23,7 +25,12 @@ from app.plugins.host.errors import (
     RunnerUnavailable,
 )
 from app.plugins.host.limits import Limits
-from app.plugins.host.runners import DockerConfig, DockerRunner, SubprocessRunner
+from app.plugins.host.runners import (
+    DockerConfig,
+    DockerRunner,
+    ProcessHandle,
+    SubprocessRunner,
+)
 from app.plugins.loader import LoadedPlugin, load_plugin
 from tests.test_plugin_examples import REPO, WORD_COUNT
 
@@ -167,6 +174,55 @@ def test_blank_lines_are_ignored_but_still_count_against_the_output_budget(tmp_p
     with client(plugin) as c, pytest.raises(PluginViolation) as caught:
         c.call_tool("t", {})
     assert caught.value.kind == "output_flood"
+
+
+class Pipe(io.RawIOBase):
+    """What a plugin printed, as the unbuffered pipe gives it. Counts how often it is asked."""
+
+    def __init__(self, output: bytes) -> None:
+        self._output = io.BytesIO(output)
+        self.reads = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        self.reads += 1
+        return self._output.readinto(buffer)
+
+
+def read_all(output: bytes) -> tuple[list[object], int]:
+    """What the host queues for this output, and how many reads of the pipe that took."""
+    host = PluginClient(load_plugin(WORD_COUNT), SubprocessRunner(), FAST)
+    pipe = Pipe(output)
+    host._handle = cast(ProcessHandle, SimpleNamespace(stdout=pipe))
+    host._read_stdout()
+    return [host._lines.get_nowait() for _ in range(host._lines.qsize())], pipe.reads
+
+
+def test_blank_lines_never_wait_in_the_queue() -> None:
+    """Queued one by one they cost seconds and memory, so a flood of them ended as a timeout."""
+    waiting, _ = read_all(b"\n" * 1000 + b'{"id": 1}\n' + b" \r\n" * 1000)
+    assert waiting[0] == b'{"id": 1}\n' and len(waiting) == 2  # the reply, then the end
+
+
+def test_output_is_read_in_blocks_not_byte_by_byte() -> None:
+    reply = b'{"id": 1, "result": "' + b"y" * 60_000 + b'"}\n'
+    waiting, reads = read_all(reply)
+    assert waiting[0] == reply and reads < 50
+
+
+@posix_only
+def test_a_hidden_process_that_keeps_the_pipe_open_cannot_hang_the_host(tmp_path: Path) -> None:
+    """It leaves the plugin's process group, so killing that misses it, and the pipe never ends."""
+    plugin = scratch(
+        tmp_path,
+        "if os.fork() == 0:\n    os.setsid(); time.sleep(8); os._exit(0)\ntime.sleep(30)",
+    )
+    began = time.monotonic()
+    with client(plugin) as c, pytest.raises(PluginViolation) as caught:
+        c.call_tool("t", {})
+    assert caught.value.kind == "timeout" and time.monotonic() - began < 6
 
 
 @posix_only
