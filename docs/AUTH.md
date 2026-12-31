@@ -26,8 +26,8 @@ Restart both servers afterwards. `NEXT_PUBLIC_*` values are read when the web se
 
 ## 4. Redirect URLs
 Authentication, URL Configuration:
-- Site URL: `http://localhost:3001`
-- Redirect URLs: add `http://localhost:3001/auth/callback` (add your production URL later;
+- Site URL: `http://localhost:3009`
+- Redirect URLs: add `http://localhost:3009/auth/callback` (add your production URL later;
   `docs/DEPLOY_SERVER.md` step 8 or `docs/DEPLOY_RENDER.md` step 5)
 
 ## 5. Email sign-up
