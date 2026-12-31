@@ -4,8 +4,10 @@ import { ViewTransition } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { BriefStory } from "@/components/landing/brief-story";
+import { FollowChange } from "@/components/landing/follow-change";
 import { HeroScene } from "@/components/landing/hero-scene";
 import { Magnetic } from "@/components/landing/magnetic";
+import { ScoreBoard } from "@/components/landing/score-board";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { SystemStatus } from "@/components/system-status";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,29 +25,6 @@ export const metadata: Metadata = {
   // Proves to Google Search Console that this site is yours. Bing can take the proof over from there.
   verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined },
 };
-
-const WHAT_IT_DOES = [
-  {
-    title: "See what to read first",
-    body: "The merge brief puts the riskiest files of a pull request on top and says why: serious findings, many files depending on them, or no test reaching them. It works without an AI key too, from the dependency map alone, and never calls a change safe.",
-  },
-  {
-    title: "Know what a change can break",
-    body: "For each changed Python, JavaScript or TypeScript file, see which files depend on it, directly or through others, and which changed files no test reaches.",
-  },
-  {
-    title: "Review pull requests",
-    body: "A review reads the diff and lists possible bugs, each with its file, how serious it is and a suggested fix. A finding about a file that isn’t in the change is dropped, and so are line numbers that aren’t in it. You decide what to do with the rest.",
-  },
-  {
-    title: "Understand failed CI",
-    body: "When a workflow fails, DevPilot reads the job logs, redacts credentials, and explains what went wrong with the log lines it relied on, checked against the real log.",
-  },
-  {
-    title: "Ask your codebase",
-    body: "Index a repository, then ask how something works. Every answer cites the files and lines it came from, and those citations are checked against the retrieved code before you see them.",
-  },
-];
 
 const HONEST = [
   ["You decide what reaches GitHub", "The only thing it can post is one merge brief comment on a pull request, where an admin allows it and after a person confirms the exact text. It never pushes, merges or re-runs anything."],
@@ -123,38 +102,19 @@ export default function Home() {
       <main>
         <BriefStory />
 
-        <section className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="font-display text-4xl font-normal tracking-tight">What it does</h2>
-          <div className="mt-10 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
-            {WHAT_IT_DOES.map((item) => (
-              <article key={item.title} className="reveal ruled pt-5">
-                <h3 className="text-lg font-medium tracking-[-0.005em]">{item.title}</h3>
-                <p className="mt-2 leading-relaxed text-muted-foreground">{item.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+        <FollowChange />
 
-        <section aria-labelledby="review-score" className="border-t border-border">
-          <div className="reveal mx-auto max-w-6xl px-6 py-20">
-            <h2 id="review-score" className="font-display text-4xl font-normal tracking-tight">
+        <section aria-labelledby="review-score" className="sidebar-ink overflow-x-clip bg-sidebar">
+          <div className="mx-auto max-w-6xl px-6 py-24 lg:py-32">
+            <h2 id="review-score" className="font-display text-5xl font-normal leading-[1.05] tracking-[-0.015em] lg:text-6xl">
               How good are the reviews?
             </h2>
-            <p className="mt-3 max-w-2xl text-muted-foreground">
-              We gave the AI review 30 small example changes, written by us: 20 with one known bug each and 10 with none.
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+              We gave the AI review 30 small example changes, written by us: 20 with one known bug each and 10 with none. Press a key to read
+              one.
             </p>
-            <dl className="mt-10 grid max-w-3xl divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              {[
-                [reviewScore.bugsCaught, "known bugs caught"],
-                [reviewScore.falseAlarms, "changes without a bug got a finding anyway"],
-              ].map(([figure, meaning]) => (
-                <div key={meaning} className="flex flex-col-reverse justify-end gap-2 py-6 sm:px-6 sm:first:pl-0">
-                  <dt className="text-sm text-muted-foreground">{meaning}</dt>
-                  <dd className="text-[2.5rem] font-light leading-none tracking-[-0.02em] tabular-nums">{figure}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            <ScoreBoard casesUrl={`${config.repoUrl}/blob/main/apps/api/review_score/cases`} />
+            <p className="mt-14 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               Real pull requests are bigger and messier, so expect less there, and check every finding yourself. Measured on{" "}
               <time dateTime={reviewScore.day}>
                 {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(reviewScore.day))}

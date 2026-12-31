@@ -108,6 +108,10 @@
     --card: 213 17% 12%; /* #1A1F25 */
     --primary: 227 100% 78%; /* #8FA8FF */
     --primary-foreground: 227 47% 10%; /* #0D1224 */
+    --success: 149 47% 56%; /* #5BC48E */
+    --warning: 37 73% 59%; /* #E3A949 */
+    --danger: 4 83% 70%; /* #F27A72 */
+    --slab-edge: 213 25% 4%; /* #080A0D */
     color: hsl(var(--foreground));
   }
 
@@ -195,17 +199,130 @@
     transition-duration: var(--time-quick), var(--time-quick), var(--time-quick), var(--time-quick), var(--time-press);
   }
 
-  /* A line across the top of a block. */
-  .ruled {
-    position: relative;
+  /* Ink slabs and keys: a thick lower edge, like the hero's panels. */
+  .slab {
+    box-shadow: 0 7px 0 hsl(var(--slab-edge));
   }
-  .ruled::before {
+  .demo {
+    perspective: 1400px;
+  }
+
+  /* Parts of a demo. --at is when each plays, --from is where it comes from (landing/play.ts). They play when [data-waiting] is taken away. */
+  .play {
+    transition:
+      opacity var(--time-settle) var(--ease-out) var(--at, 0ms),
+      transform 600ms var(--ease-spring) var(--at, 0ms);
+  }
+  .play-wipe {
+    transition: clip-path 500ms var(--ease-out) var(--at, 0ms);
+  }
+  .play-type {
+    transition: clip-path 1.1s steps(36) var(--at, 0ms);
+  }
+  [data-waiting] :is(.play, .play-wipe, .play-type, .key) {
+    transition: none;
+  }
+  [data-waiting] .play {
+    opacity: 0;
+    transform: var(--from, none);
+  }
+  [data-waiting] :is(.play-wipe, .play-type) {
+    clip-path: inset(0 100% 0 0);
+  }
+  .graph-part,
+  .source {
+    transition:
+      color var(--time-quick),
+      background-color var(--time-quick),
+      border-color var(--time-quick),
+      stroke var(--time-quick);
+  }
+
+  /* The review score's keyboard: a tilted deck with solid keys. Each key's height is --rise; its front side is ::after. */
+  .board {
+    perspective: 1500px;
+    perspective-origin: 50% 0%;
+  }
+  .deck {
+    --deck-edge: 22px;
+    position: relative;
+    background: hsl(213 17% 14%);
+    transform-style: preserve-3d;
+    transform: rotateX(calc(34deg + var(--lean-x, 0deg))) rotateY(var(--lean-y, 0deg));
+  }
+  .deck::after {
     content: '';
     position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: hsl(var(--foreground));
-    transform-origin: left;
+    inset: 100% 10px auto;
+    height: var(--deck-edge);
+    background: hsl(var(--slab-edge));
+    transform-origin: 50% 0;
+    transform: rotateX(-90deg);
+  }
+  .keys {
+    transform-style: preserve-3d;
+  }
+  .key {
+    --rise: 16px;
+    --face: 212 18% 20%;
+    --side: 212 20% 11%;
+    --ink: var(--muted-foreground);
+    position: relative;
+    color: hsl(var(--ink));
+    background: hsl(var(--face));
+    transform-style: preserve-3d;
+    transform: translateZ(var(--rise));
+    transition:
+      transform 620ms var(--ease-spring) var(--at, 0ms),
+      opacity var(--time-quick) var(--at, 0ms),
+      background-color var(--time-quick),
+      color var(--time-quick);
+  }
+  .key::after {
+    content: '';
+    position: absolute;
+    inset: calc(100% - 1px) 3px auto;
+    height: 16px;
+    border-radius: 0 0 4px 4px;
+    background: hsl(var(--side));
+    transform-origin: 50% 0;
+    transform: rotateX(-90deg);
+    transition: background-color var(--time-quick);
+  }
+  .key-caught {
+    --face: 152 26% 19%;
+    --side: 152 32% 10%;
+    --ink: var(--success);
+  }
+  .key-alarm {
+    --face: 35 36% 20%;
+    --side: 35 42% 10%;
+    --ink: var(--warning);
+  }
+  .board:not([data-waiting]) :is(.key:hover, :checked + .key, :active > .key) {
+    transition-delay: 0ms;
+  }
+  .key:hover {
+    --rise: 20px;
+  }
+  :checked + .key,
+  :active > .key {
+    --rise: 4px;
+  }
+  :checked + .key {
+    --face: var(--ink);
+    color: hsl(213 19% 9%);
+  }
+  :focus-visible + .key {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  [data-waiting] .key {
+    opacity: 0;
+    transform: translateZ(260px);
+  }
+  .swap {
+    animation: rise var(--time-settle) var(--ease-out) both;
   }
 
   /* The hero illustration's three layers, stacked and set at different depths. */
@@ -318,6 +435,7 @@
 }
 
 /* Blocks rise in as they scroll into view. A browser without scroll timelines simply shows them. */
+/* Threads and demos follow the scroll itself, so they need no easing of their own. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .reveal {
@@ -325,10 +443,23 @@
       animation-timeline: view();
       animation-range: entry 0% entry 70%;
     }
-    .ruled::before {
-      animation: rule-in var(--ease-out) both;
+    .thread {
+      animation: thread-in linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 30%;
+      animation-range: entry 40% cover 55%;
+    }
+    /* Demos turn to face you as they come up. */
+    .swing-right,
+    .swing-left {
+      animation: swing linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 38%;
+    }
+    .swing-right {
+      --swing: -22deg;
+    }
+    .swing-left {
+      --swing: 22deg;
     }
   }
 }
@@ -368,9 +499,21 @@
   }
 }
 
-@keyframes rule-in {
+@keyframes thread-in {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes swing {
+  from {
+    transform: perspective(1400px) translateY(48px) rotateX(10deg) rotateY(var(--swing));
+  }
+  to {
+    transform: perspective(1400px);
   }
 }
 

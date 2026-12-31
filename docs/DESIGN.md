@@ -28,7 +28,7 @@ See "State" below.
 3. **Lists and tables, not card grids.** A set of key numbers is one bordered strip with hairline
    dividers, not separate cards.
 4. **Three typefaces, each with a job.** Instrument Serif for page titles (40–44px, tracked in slightly)
-   and landing headlines only.
+   and landing headlines and figures only.
    IBM Plex Sans for the interface and for big figures (light weight). IBM Plex Mono for anything a
    developer might copy: paths, line numbers, hashes, request ids, code.
 5. **The sidebar is ink in both themes.** Text and icons, grouped (Workspace, Engineering, Admin); the
@@ -80,7 +80,7 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Buttons | give 3% when pressed and spring back (`.press`) |
 | Pages in the app | the old page fades out, the new one rises in; the sidebar and top bar stay (`app/(app)/template.tsx`) |
 | Phone menu | slides in |
-| Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; blocks rise in; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
+| Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; four worked examples turn to face you, joined by a thread that draws itself; the review score's keys drop into place; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
 
 - Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
   `--ease-spring`). Use those, not new numbers.
@@ -98,6 +98,11 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
   finding and the text for screen readers in step. Matte panels, one light from the side, real shadows. No glow, haze or floating particles.
 - The flat picture tells the same story. It shows first, and stays for people who turn motion off or save data, on weak devices, and when the
   graphics card can't draw 3D. A device that can't keep up gets fewer pixels.
+
+- **One example runs through the whole home page**: the hero's change to `session.ts` (`hero-story.ts`). A new section shows it again from its own side
+  instead of inventing another. Example code is said to be made up; numbers are real and come from `docs/REVIEW_SCORE.md`.
+- **Solid things look alike:** ink slabs and keys have a thick lower edge, like the hero's panels. Pressing one pushes it in.
+- **Demos play once when they are seen** (`landing/demo.tsx`, `.play` in `globals.css`). The server sends them finished. New ones only need `--at` and `--from`.
 
 **Type sizes**
 

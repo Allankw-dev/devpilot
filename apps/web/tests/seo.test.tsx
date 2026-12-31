@@ -82,6 +82,7 @@ it("no page but the home page opts in to search results", () => {
 describe("what the home page says", () => {
   beforeEach(async () => {
     vi.stubEnv("NEXT_PUBLIC_PRODUCT_NAME", "</script><b>Pilot");
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} }); // jsdom has none
     const { Home } = await site(ADDRESS);
     render(<Home />);
   });

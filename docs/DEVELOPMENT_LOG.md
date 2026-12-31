@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The home page follows one pull request (2026-12-31)
+
+Below the 3D scene the home page was still text in columns and two numbers. Both sections now show the product at work.
+
+- **One pull request, all the way through** replaces "What it does". The hero's change to `session.ts` goes through Impact, a review, a failed CI run and the Assistant, in four
+  worked examples joined by a thread. In two of them visitors can try things: press a file to see what depends on it, press a citation to see its source.
+- **How good are the reviews?** is a keyboard with one key for each of the 30 examples, false alarms included. Press one to read the change and what the review said.
+  The texts are copied from `REVIEW_SCORE.md`; a test fails when they differ.
+- The section on what to read first is told by the pinned story above, so it isn't repeated.
+- The ink areas now use the bright status colors in the light theme too. The dark ones were hard to read there.
+
+Checks:
+
+- Web: lint, types, 643 tests (14 new) and the production build pass.
+- In a real browser: every demo and all 30 keys, light and dark, by mouse and by arrow keys, on screens from 360x740 to 1920x1080 and a phone held sideways. 95% of frames
+  within 16.8 ms while scrolling the whole page. Layout shift at most 0.03. The screen keeps its height for every example.
+- With motion turned off everything is there at once.
+- The first load grows from 223 to 230 KB of compressed scripts. No new packages.
+- The API is unchanged.
+- Not checked: a real phone, Safari and Firefox.
+
 ## The home page shows in 3D what a change can break (2026-12-31)
 
 The illustration at the top of the home page said little: grey bars for code, leaning a few degrees. It is now a 3D scene that tells what DevPilot does, in real code.
