@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from app.api.deps import AdminCtx, AnyMember, DbSession, PageSize, PageStart
 from app.db.models import Membership, Team, TeamMember
@@ -19,12 +20,39 @@ def _get_team(db: DbSession, org_id: uuid.UUID, team_id: uuid.UUID) -> Team:
     return team
 
 
-def _team_out(team: Team, member_count: int) -> TeamOut:
+TEAM_FACES = 6  # how many people a team in the list names; its own page of members has them all
+
+
+def _first_members(db: DbSession, team_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The first people on each of these teams, in one query however many teams there are."""
+    place = (
+        func.row_number()
+        .over(partition_by=TeamMember.team_id, order_by=(TeamMember.created_at, TeamMember.user_id))
+        .label("place")
+    )
+    ranked = (
+        select(TeamMember.team_id, TeamMember.user_id, place)
+        .where(TeamMember.team_id.in_(team_ids))
+        .subquery()
+    )
+    member = aliased(TeamMember, ranked)
+    first: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for team_id, user_id in db.execute(
+        select(member.team_id, member.user_id)
+        .where(ranked.c.place <= TEAM_FACES)
+        .order_by(member.team_id, ranked.c.place)
+    ):
+        first.setdefault(team_id, []).append(user_id)
+    return first
+
+
+def _team_out(team: Team, member_count: int, member_ids: list[uuid.UUID] | None = None) -> TeamOut:
     return TeamOut(
         id=team.id,
         org_id=team.org_id,
         name=team.name,
         member_count=member_count,
+        member_ids=member_ids or [],
         created_at=team.created_at,
     )
 
@@ -42,7 +70,8 @@ def list_teams(
         .limit(limit)
         .offset(offset)
     ).all()
-    return [_team_out(team, count) for team, count in rows]
+    first = _first_members(db, [team.id for team, _ in rows])
+    return [_team_out(team, count, first.get(team.id)) for team, count in rows]
 
 
 @router.post("", response_model=TeamOut, status_code=status.HTTP_201_CREATED)

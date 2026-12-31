@@ -137,3 +137,28 @@ def test_deleting_org_cascades(client: TestClient, person: PersonFactory, db: Se
     assert client.delete(f"{API}/orgs/{org['id']}", headers=owner.headers).status_code == 204
     for model in (Membership, Team, TeamMember):
         assert db.scalar(select(func.count()).select_from(model)) == 0
+
+
+def test_the_list_names_the_first_people_on_each_team(
+    client: TestClient, person: PersonFactory
+) -> None:
+    owner = person("owner@example.com")
+    org = make_org(client, owner)
+    base = f"{API}/orgs/{org['id']}/teams"
+    big, small, empty = (
+        make_team(client, owner, org["id"], name).json()["id"] for name in ("Big", "Small", "Zero")
+    )
+    crew = [person(f"dev{n}@example.com") for n in range(8)]
+    for dev in crew:
+        add(client, owner, org["id"], dev)
+        client.post(f"{base}/{big}/members", json={"user_id": str(dev.id)}, headers=owner.headers)
+    client.post(f"{base}/{small}/members", json={"user_id": str(owner.id)}, headers=owner.headers)
+
+    listed = {t["id"]: t for t in client.get(base, headers=crew[0].headers).json()}
+    everyone = [
+        m["user_id"] for m in client.get(f"{base}/{big}/members", headers=owner.headers).json()
+    ]
+    assert listed[big]["member_count"] == 8
+    assert listed[big]["member_ids"] == everyone[:6]  # only the first few, in the same order
+    assert listed[small]["member_ids"] == [str(owner.id)]
+    assert listed[empty]["member_ids"] == []

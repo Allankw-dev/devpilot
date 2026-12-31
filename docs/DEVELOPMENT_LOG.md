@@ -3,6 +3,31 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 7: the team page (2027-01-01)
+
+The team page was three forms in boxes. What a role allows stood in a small line of text, and that line was wrong: it said viewers "can read everything", while opening files,
+searching and the assistant need the member role.
+
+- **The roles are stairs, with the people standing on them.** Each step lies on the ones it includes and says what it adds. The steps up to a role light up.
+- **Inviting happens on the stairs**: pick a step, and the person appears on it while you type. Those who haven't accepted yet stand there with a dashed edge.
+- **When a role changes, the person hops to their new step.** Making someone an admin or owner asks first and says what they will be able to do.
+- **Teams show their faces.** Open one and press people to put them on it or take them off. A field to find someone appears above 12 people.
+- **The audit log is grouped by day.** A failed load can be tried again.
+- Questions stand in the page instead of in the browser's own window.
+- The API names the first six people of each team (`member_ids`), in the order they joined it.
+
+Still in the old layout: settings, integrations and task history.
+
+Checks:
+
+- Web: lint, types, 878 tests (23 more than before) and the production build pass.
+- API: ruff, mypy and 2131 tests pass (11 skipped). The query for the first members was then rewritten with proper types, and the 223 tests for teams, list limits and route
+  security were run again on it.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1366, 1280, 1024, 390 and 360 px: the owner's page, picking a step, the question before a role change,
+  an open team, an invitation just sent, and a member's page. A role change was made to see the hop. Nothing is wider than the screen.
+- The contrast of the stairs' text was computed: 4.55:1 or more.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 6: analytics, and visits are counted (2027-01-01)
 
 Analytics had four boxes of figures, four charts and, below them, a second set of figures with its own period. To compare a bad day in CI with what the AI did you looked in four

@@ -199,6 +199,9 @@ class TeamOut(BaseModel):
     org_id: uuid.UUID
     name: str
     member_count: int = Field(ge=0)
+    member_ids: list[uuid.UUID] = Field(
+        default_factory=list, description="The first few people on the team, longest-standing first"
+    )
     created_at: datetime
 
 

@@ -24,9 +24,9 @@ export function IconTile({ tone = "neutral", className, children }: { tone?: Ton
  * One row of a list. The whole row leads where its `RowLink` does; put anything else that can be pressed in a `RowAction`, which lies
  * above that link.
  */
-export function Row({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Row({ children, id, className }: { children: React.ReactNode; id?: string; className?: string }) {
   return (
-    <li className={cn("group relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-foreground/[0.035]", className)}>
+    <li id={id} className={cn("group relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-foreground/[0.035]", className)}>
       {children}
     </li>
   );

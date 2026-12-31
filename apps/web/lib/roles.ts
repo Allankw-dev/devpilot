@@ -9,12 +9,21 @@ export const ROLE_LABEL: Record<Role, string> = {
   owner: "Owner",
 };
 
-export const ROLE_HELP: Record<Role, string> = {
-  viewer: "Can read everything. Cannot start AI work.",
-  member: "Can start reviews, analyses and indexing.",
-  admin: "Can also manage GitHub, members below admin, and teams.",
-  owner: "Full control, including deleting the workspace.",
+/** From the one that can do least to the one that can do most. Each can do everything the ones before it can. */
+export const ROLES: readonly Role[] = ["viewer", "member", "admin", "owner"];
+
+/** What each role adds to the ones before it. Keep in step with what the API's routes ask for (`app/api/deps.py`). */
+export const ROLE_ADDS: Record<Role, string> = {
+  viewer: "Reads repositories, reviews, CI results and analytics.",
+  member: "Opens and searches code, asks the assistant, starts reviews and analyses.",
+  admin: "Invites and manages people, teams, GitHub and AI keys. Reads the audit log.",
+  owner: "Manages admins and owners. Can delete the workspace.",
 };
+
+export const includesRole = (role: Role, other: Role): boolean => RANK[role] >= RANK[other];
+
+/** "a member", "an admin". */
+export const aRole = (role: Role): string => `${role === "admin" || role === "owner" ? "an" : "a"} ${role}`;
 
 export const isAdmin = (role: Role | undefined): boolean => role === "admin" || role === "owner";
 

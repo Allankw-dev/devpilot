@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TeamsCard } from "@/components/team/teams-card";
+import { Teams } from "@/components/team/teams";
 import { ApiError, type Role, type Team } from "@/lib/api";
 import { member, ME, ORG, renderWithQuery } from "./helpers";
 
@@ -36,7 +36,7 @@ vi.mock("@/lib/api", async (orig) => {
 });
 
 const team = (over: Partial<Team> = {}): Team => ({
-  id: "t1", org_id: "org-1", name: "Backend", member_count: 1, created_at: "2026-01-01T00:00:00Z", ...over,
+  id: "t1", org_id: "org-1", name: "Backend", member_count: 1, member_ids: ["u2"], created_at: "2026-01-01T00:00:00Z", ...over,
 });
 
 beforeEach(() => {
@@ -51,28 +51,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("<TeamsCard>", () => {
+describe("<Teams>", () => {
   it("lists teams with member counts and explains when there are none", async () => {
     teamsList.mockResolvedValue([team(), team({ id: "t2", name: "Solo", member_count: 0 })]);
-    renderWithQuery(<TeamsCard orgId="org-1" />);
-    expect(await screen.findByRole("button", { name: /^Backend/ })).toHaveTextContent("1 member");
-    expect(screen.getByRole("button", { name: /^Solo/ })).toHaveTextContent("0 members");
+    renderWithQuery(<Teams orgId="org-1" />);
+    expect(await screen.findByRole("button", { name: /^Backend/ })).toHaveTextContent("1 person");
+    expect(screen.getByRole("button", { name: /^Solo/ })).toHaveTextContent("0 people");
   });
 
   it("says so, and offers creation to admins only, when there are no teams", async () => {
     teamsList.mockResolvedValue([]);
-    const { unmount } = renderWithQuery(<TeamsCard orgId="org-1" />);
-    expect(await screen.findByText(/No teams yet\. Create one below\./)).toBeInTheDocument();
+    const { unmount } = renderWithQuery(<Teams orgId="org-1" />);
+    expect(await screen.findByText(/No teams yet\. Create the first one below\./)).toBeInTheDocument();
     unmount();
     role = "member";
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     expect(await screen.findByText(/An admin can create teams/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Team name")).not.toBeInTheDocument();
   });
 
   it("creates a team once the name is long enough", async () => {
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     await screen.findByRole("button", { name: /^Backend/ });
     const button = screen.getByRole("button", { name: "Create" });
     expect(button).toBeDisabled();
@@ -81,12 +81,13 @@ describe("<TeamsCard>", () => {
     await user.type(screen.getByLabelText("Team name"), "rontend");
     await user.click(button);
     await waitFor(() => expect(create).toHaveBeenCalledWith("token", "org-1", "Frontend"));
+    await waitFor(() => expect(screen.getByLabelText("Team name")).toHaveValue(""));
   });
 
   it("shows the server's message when a team name is taken", async () => {
     create.mockRejectedValue(new ApiError("A team with that name already exists", 409));
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     await screen.findByRole("button", { name: /^Backend/ });
     await user.type(screen.getByLabelText("Team name"), "Backend");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -95,7 +96,7 @@ describe("<TeamsCard>", () => {
 
   it("opens a team to show who is on it", async () => {
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     const toggle = await screen.findByRole("button", { name: /^Backend/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await user.click(toggle);
@@ -104,53 +105,79 @@ describe("<TeamsCard>", () => {
     expect(teamMembers).toHaveBeenCalledWith("token", "org-1", "t1");
   });
 
-  it("offers only members who aren't on the team yet, and adds one", async () => {
+  it("shows everyone, marks who is on the team, and puts someone on it with one press", async () => {
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     await user.click(await screen.findByRole("button", { name: /^Backend/ }));
-    const select = await screen.findByLabelText("Add a member to Backend");
-    await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(2)); // placeholder + Linus
-    expect(within(select).queryByText("Grace Hopper")).not.toBeInTheDocument();
-    await user.selectOptions(select, "u3");
-    await user.click(screen.getByRole("button", { name: "Add to team" }));
+    const choice = await screen.findByRole("group", { name: "People on Backend" });
+    expect(within(choice).getByRole("button", { name: "Grace Hopper" })).toHaveAttribute("aria-pressed", "true");
+    const linus = within(choice).getByRole("button", { name: "Linus" });
+    expect(linus).toHaveAttribute("aria-pressed", "false");
+    await user.click(linus);
     await waitFor(() => expect(addMember).toHaveBeenCalledWith("token", "org-1", "t1", "u3"));
   });
 
-  it("removes someone from a team", async () => {
+  it("takes someone off a team with one press", async () => {
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     await user.click(await screen.findByRole("button", { name: /^Backend/ }));
-    await user.click(await screen.findByRole("button", { name: "Remove Grace Hopper from Backend" }));
+    await user.click(await screen.findByRole("button", { name: "Grace Hopper" }));
     await waitFor(() => expect(removeMember).toHaveBeenCalledWith("token", "org-1", "t1", "u2"));
   });
 
-  it("deletes a team only after you confirm", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  it("puts a person back where they were when the server refuses, and says why", async () => {
+    addMember.mockRejectedValue(new ApiError("That user is not a member of this organization", 404));
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
-    await user.click(await screen.findByRole("button", { name: "Delete team Backend" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Delete the team “Backend”?"));
-    expect(removeTeam).not.toHaveBeenCalled();
+    renderWithQuery(<Teams orgId="org-1" />);
+    await user.click(await screen.findByRole("button", { name: /^Backend/ }));
+    await user.click(await screen.findByRole("button", { name: "Linus" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not a member of this organization");
+    expect(screen.getByRole("button", { name: "Linus" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("offers a field to find someone once there are many people", async () => {
+    orgMembers.mockResolvedValue(Array.from({ length: 13 }, (_, n) => member({ user_id: `p${n}`, email: `p${n}@example.com`, display_name: `Person ${n}` })));
+    const user = userEvent.setup();
+    renderWithQuery(<Teams orgId="org-1" />);
+    await user.click(await screen.findByRole("button", { name: /^Backend/ }));
+    const field = await screen.findByLabelText("Find someone for Backend");
+    await user.type(field, "person 12");
+    expect(within(screen.getByRole("group", { name: "People on Backend" })).getAllByRole("button")).toHaveLength(1);
+    await user.type(field, "x");
+    expect(screen.getByText("Nobody in this workspace matches “person 12x”.")).toBeInTheDocument();
+  });
+
+  it("shows the list even when the API doesn't name the first people yet", async () => {
+    teamsList.mockResolvedValue([{ ...team(), member_ids: undefined }]);
+    renderWithQuery(<Teams orgId="org-1" />);
+    expect(await screen.findByRole("button", { name: /^Backend/ })).toHaveTextContent("1 person");
+  });
+
+  it("deletes a team only after you confirm", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<Teams orgId="org-1" />);
+    await user.click(await screen.findByRole("button", { name: /^Backend/ }));
     await user.click(screen.getByRole("button", { name: "Delete team Backend" }));
+    expect(screen.getByRole("group", { name: "Its people stay in the workspace." })).toBeInTheDocument();
+    expect(removeTeam).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete team" }));
     await waitFor(() => expect(removeTeam).toHaveBeenCalledWith("token", "org-1", "t1"));
   });
 
   it("is read-only for members: they can look but not change anything", async () => {
     role = "member";
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     await user.click(await screen.findByRole("button", { name: /^Backend/ }));
     expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete team/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove Grace Hopper/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Add a member to Backend")).not.toBeInTheDocument();
-    expect(orgMembers).not.toHaveBeenCalled(); // no reason to load the candidate list
+    expect(screen.queryByRole("button", { name: "Grace Hopper" })).not.toBeInTheDocument();
   });
 
   it("shows a load error with a retry", async () => {
     teamsList.mockRejectedValueOnce(new Error("boom")).mockResolvedValue([team()]);
     const user = userEvent.setup();
-    renderWithQuery(<TeamsCard orgId="org-1" />);
+    renderWithQuery(<Teams orgId="org-1" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load teams.");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: /^Backend/ })).toBeInTheDocument();
