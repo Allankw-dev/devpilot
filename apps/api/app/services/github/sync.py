@@ -6,11 +6,12 @@ and no file contents. Anything text-heavy is fetched fresh when an AI feature ne
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, or_, select, update
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import (
@@ -57,6 +58,51 @@ def _login(user: Any) -> str | None:
 
 
 # ---------- upserts (shared by sync and webhooks) ----------
+
+
+# What a new row needs before GitHub's data is filled in.
+_BLANK: dict[type[Any], dict[str, str]] = {
+    PullRequest: {"title": "", "state": "open", "html_url": ""},
+    Issue: {"title": "", "state": "open", "html_url": ""},
+    Commit: {"message_headline": ""},
+    WorkflowRun: {},
+}
+
+
+def _rows[Row: (PullRequest, Issue, Commit, WorkflowRun)](
+    db: Session, model: type[Row], repo_id: Any, name: str, keys: Iterable[Any]
+) -> dict[Any, Row]:
+    """The repository's rows with these keys (`name` is their column); missing ones are created.
+
+    An event and a sync, or two events, can bring the same new row at once. The unique index
+    decides: whoever comes second waits for the first and then uses that row, instead of failing.
+    In the order of their keys, so two that bring several rows never wait for each other."""
+    wanted = sorted(set(keys))
+    column = getattr(model, name)
+    stored = select(model).where(model.repo_id == repo_id).execution_options(populate_existing=True)
+    found = {getattr(r, name): r for r in db.scalars(stored.where(column.in_(wanted)))}
+    missing = [k for k in wanted if k not in found]
+    if missing:
+        # SQLite is what the test suite uses when it has no PostgreSQL.
+        insert = sqlite.insert if db.get_bind().dialect.name == "sqlite" else postgresql.insert
+        db.execute(
+            insert(model).on_conflict_do_nothing(index_elements=["repo_id", name]),
+            [{"repo_id": repo_id, name: key, **_BLANK[model]} for key in missing],
+        )
+        found |= {getattr(r, name): r for r in db.scalars(stored.where(column.in_(missing)))}
+    return found
+
+
+def _stored_time(at: datetime | None) -> datetime | None:
+    # SQLite returns naive datetimes
+    return at.replace(tzinfo=UTC) if at is not None and at.tzinfo is None else at
+
+
+def is_outdated(stored: datetime | None, sent: datetime | None) -> bool:
+    """Whether GitHub's data is older than what we have. Events can arrive in any order, and a
+    listing can be older than an event that came in while it was read."""
+    known = _stored_time(stored)
+    return known is not None and sent is not None and sent < known
 
 
 def apply_repo_fields(repo: Repository, item: dict[str, Any]) -> None:
@@ -112,22 +158,11 @@ def upsert_pull_requests(
     """Insert or update pull requests from GitHub's data; returns their rows, in `items` order."""
     if not items:
         return []
-    numbers = [int(i["number"]) for i in items]
-    existing = {
-        p.number: p
-        for p in db.scalars(
-            select(PullRequest).where(
-                PullRequest.repo_id == repo_id, PullRequest.number.in_(numbers)
-            )
-        )
-    }
+    rows = _rows(db, PullRequest, repo_id, "number", (int(i["number"]) for i in items))
     for item in items:
-        number = int(item["number"])
-        pr = existing.get(number)
-        if pr is None:
-            pr = PullRequest(repo_id=repo_id, number=number)
-            db.add(pr)
-            existing[number] = pr
+        pr = rows[int(item["number"])]
+        if is_outdated(pr.gh_updated_at, ts(item.get("updated_at"))):
+            continue
         pr.title = clip(item.get("title"), 300) or ""
         pr.state = "open" if item.get("state") == "open" else "closed"
         pr.draft = bool(item.get("draft", False))
@@ -139,27 +174,18 @@ def upsert_pull_requests(
         pr.gh_created_at = ts(item.get("created_at"))
         pr.gh_updated_at = ts(item.get("updated_at"))
         pr.gh_closed_at = ts(item.get("closed_at"))
-    return [existing[int(i["number"])] for i in items]
+    return [rows[int(i["number"])] for i in items]
 
 
 def upsert_issues(db: Session, repo_id: Any, items: list[dict[str, Any]]) -> None:
     items = [i for i in items if "pull_request" not in i]  # the issues API also lists PRs
     if not items:
         return
-    numbers = [int(i["number"]) for i in items]
-    existing = {
-        i.number: i
-        for i in db.scalars(
-            select(Issue).where(Issue.repo_id == repo_id, Issue.number.in_(numbers))
-        )
-    }
+    rows = _rows(db, Issue, repo_id, "number", (int(i["number"]) for i in items))
     for item in items:
-        number = int(item["number"])
-        issue = existing.get(number)
-        if issue is None:
-            issue = Issue(repo_id=repo_id, number=number)
-            db.add(issue)
-            existing[number] = issue
+        issue = rows[int(item["number"])]
+        if is_outdated(issue.gh_updated_at, ts(item.get("updated_at"))):
+            continue
         issue.title = clip(item.get("title"), 300) or ""
         issue.state = "open" if item.get("state") == "open" else "closed"
         issue.author_login = _login(item.get("user"))
@@ -174,17 +200,9 @@ def upsert_commits(db: Session, repo_id: Any, commits: list[dict[str, Any]]) -> 
     """`commits` are already normalised: sha, message, author_login, author_name, at, url."""
     if not commits:
         return
-    shas = [c["sha"] for c in commits]
-    existing = {
-        c.sha: c
-        for c in db.scalars(select(Commit).where(Commit.repo_id == repo_id, Commit.sha.in_(shas)))
-    }
+    rows = _rows(db, Commit, repo_id, "sha", (c["sha"] for c in commits))
     for c in commits:
-        row = existing.get(c["sha"])
-        if row is None:
-            row = Commit(repo_id=repo_id, sha=c["sha"])
-            db.add(row)
-            existing[c["sha"]] = row
+        row = rows[c["sha"]]
         row.message_headline = (
             clip((c["message"] or "").splitlines()[0] if c["message"] else "", 300) or ""
         )
@@ -223,20 +241,16 @@ def commit_from_push(item: dict[str, Any]) -> dict[str, Any]:
 def upsert_workflow_runs(db: Session, repo_id: Any, items: list[dict[str, Any]]) -> None:
     if not items:
         return
-    ids = [int(i["id"]) for i in items]
-    existing = {
-        r.run_id: r
-        for r in db.scalars(
-            select(WorkflowRun).where(WorkflowRun.repo_id == repo_id, WorkflowRun.run_id.in_(ids))
-        )
-    }
+    rows = _rows(db, WorkflowRun, repo_id, "run_id", (int(i["id"]) for i in items))
     for item in items:
-        run_id = int(item["id"])
-        run = existing.get(run_id)
-        if run is None:
-            run = WorkflowRun(repo_id=repo_id, run_id=run_id)
-            db.add(run)
-            existing[run_id] = run
+        run = rows[int(item["id"])]
+        sent = ts(item.get("updated_at"))
+        if is_outdated(run.gh_updated_at, sent):
+            continue
+        # GitHub's times are whole seconds, and a short run starts and ends within one.
+        unfinished_again = run.status == "completed" and item.get("status") != "completed"
+        if unfinished_again and sent is not None and sent == _stored_time(run.gh_updated_at):
+            continue
         run.name = clip(item.get("name"), 200)
         run.event = clip(item.get("event"), 40)
         run.status = clip(item.get("status"), 20)
@@ -295,6 +309,7 @@ def sync_repository(
     upsert_pull_requests(db, repo.id, open_prs + recent_closed_prs)
     if prs_complete:
         close_vanished_open_items(db, PullRequest, repo.id, {int(p["number"]) for p in open_prs})
+    db.commit()  # an event about one of these waits for us, so don't ask GitHub before this
 
     # incomplete, so nothing is marked closed just because the listing was unavailable
     no_listing: tuple[list[dict[str, Any]], bool] = ([], False)
@@ -320,11 +335,13 @@ def sync_repository(
     upsert_issues(db, repo.id, open_issues + recent_closed_issues)
     if issues_complete:
         close_vanished_open_items(db, Issue, repo.id, {int(i["number"]) for i in open_issues})
+    db.commit()
 
     commits: list[dict[str, Any]] = _soft(
         lambda: client.installation_get(iid, f"/repos/{full}/commits", {"per_page": 30}), []
     )
     upsert_commits(db, repo.id, [commit_from_api(c) for c in commits])
+    db.commit()
 
     runs: dict[str, Any] = _soft(
         lambda: client.installation_get(iid, f"/repos/{full}/actions/runs", {"per_page": 20}), {}
@@ -442,6 +459,9 @@ def run_sync(
             )
         except Exception:
             db.rollback()
+            if db.get(GithubInstallation, installation_pk, populate_existing=True) is None:
+                logger.info("GitHub sync stopped: the account was disconnected meanwhile")
+                return False
             logger.exception("GitHub sync crashed")
             status, error = "failed", "Unexpected error during sync"
 

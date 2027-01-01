@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Two GitHub events at once no longer fail (2027-01-01)
+
+Sentry reported an `IntegrityError` from the live server. GitHub tells of a CI run that was requested and of the same run starting almost together. Both events tried to create the run,
+and the second failed, so what it said was lost until the next one. Only pull request events were protected against this. The report holds no query by design, so the cause was
+found by reproducing it: 14 of 16 new tests failed on PostgreSQL before the change.
+
+- **Whoever comes second uses the row the first one made**: for pull requests, issues, commits and CI runs, and for events as well as syncs (`_rows` in `sync.py`).
+- **Events of one repository are taken one at a time**, all of them now and not only those about pull requests.
+- **A late event no longer puts old data back.** It could make a finished CI run look unfinished, or a closed issue open.
+- A sync saves after each kind of data, so an event never waits while it asks GitHub.
+- An account that is disconnected while it is synced is no longer reported as a crash.
+
+Checks:
+
+- API: ruff, mypy and the whole suite on PostgreSQL pass (2149 tests, 11 skipped), 17 of them new. The web app is unchanged.
+- Not checked: the live server, which gets this with the next deployment.
+
 ## An example review anyone can open (2027-01-01)
 
 To see what DevPilot does you had to sign in and connect a repository. Most people won't do that for a tool they don't know.
