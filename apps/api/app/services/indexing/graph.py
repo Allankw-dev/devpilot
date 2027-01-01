@@ -15,6 +15,7 @@ whole repository.
 """
 
 import posixpath
+import sys
 import uuid
 from collections import Counter, deque
 from dataclasses import dataclass, field
@@ -109,10 +110,23 @@ def _resolve_python(
     # land on any file called json.py anywhere in the repository.
     for root in _ancestors(source):
         for base in (root, _join(root, "src")):
+            if parts[0] in sys.stdlib_module_names and _join(base, "__init__.py") in paths:
+                continue  # in the package flask, `import typing` is not flask/typing.py
             targets = _python_targets(base, parts, names, paths)
             if targets:
                 return targets, "internal"
-    return [], "external"
+    return [], "unresolved" if _own_package(source, parts[0], paths) else "external"
+
+
+def _own_package(source: str, name: str, paths: frozenset[str]) -> bool:
+    """Whether `import name...` from `source` means a package of this repository. A folder alone
+    isn't enough (`alembic/` often holds only scripts), and a package inside another one goes by
+    its full name: in the package `app`, `import celery` is not `app/celery`."""
+    return any(
+        _join(base, name, "__init__.py") in paths and _join(base, "__init__.py") not in paths
+        for root in _ancestors(source)
+        for base in (root, _join(root, "src"))
+    )
 
 
 def _js_file(base: str, paths: frozenset[str]) -> str | None:

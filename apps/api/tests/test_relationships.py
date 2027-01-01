@@ -187,6 +187,70 @@ def test_python_standard_library_is_not_matched_to_a_file_that_happens_to_share_
     assert resolve("apps/api/app/main.py", "python", "fastapi.routing") == ([], "external")
 
 
+@pytest.mark.parametrize(
+    ("source", "spec"),
+    [
+        ("app/main.py", "app.gone"),  # deleted, or not indexed
+        ("app/main.py", "app.db.gone"),
+        ("tests/test_x.py", "app.gone"),
+        ("lib/tests/test_x.py", "shop.gone"),  # the package is under lib/src
+    ],
+)
+def test_a_missing_file_of_the_repositorys_own_python_package_is_not_an_outside_package(
+    source: str, spec: str
+) -> None:
+    paths = frozenset(
+        {
+            "app/__init__.py", "app/main.py", "app/db/__init__.py", "tests/test_x.py",
+            "lib/src/shop/__init__.py", "lib/tests/test_x.py",
+        }
+    )  # fmt: skip
+    assert resolve_import(source, "python", spec, None, paths) == ([], "unresolved")
+
+
+@pytest.mark.parametrize(
+    ("source", "spec"),
+    [
+        # A folder of scripts that shares its name with the package they use.
+        ("alembic/versions/0001_first.py", "alembic.op"),
+        # Inside the package app, `celery` means the real one: app/celery is `app.celery`.
+        ("app/celery/tasks.py", "celery.schedules"),
+        ("app/main.py", "celery.schedules"),
+        ("app/main.py", "fastapi.routing"),
+    ],
+)
+def test_an_outside_package_with_the_name_of_a_folder_stays_an_outside_package(
+    source: str, spec: str
+) -> None:
+    paths = frozenset(
+        {
+            "alembic/env.py", "alembic/versions/0001_first.py",
+            "app/__init__.py", "app/main.py", "app/celery/__init__.py", "app/celery/tasks.py",
+        }
+    )  # fmt: skip
+    assert resolve_import(source, "python", spec, None, paths) == ([], "external")
+
+
+def test_the_standard_library_is_not_a_file_of_the_same_name_in_the_package() -> None:
+    paths = frozenset(
+        {"src/flask/__init__.py", "src/flask/app.py", "src/flask/typing.py", "src/flask/json/__init__.py"}
+    )  # fmt: skip
+    src = "src/flask/app.py"
+    assert resolve_import(src, "python", "typing", "Any", paths) == ([], "external")
+    assert resolve_import(src, "python", "json", None, paths) == ([], "external")
+    # By their full or relative names they are the package's own files.
+    own = (["src/flask/typing.py"], "internal")
+    assert resolve_import(src, "python", "flask.typing", None, paths) == own
+    assert resolve_import(src, "python", ".typing", None, paths) == own
+
+
+def test_files_run_as_scripts_still_find_each_other() -> None:
+    # `python bot/main.py` puts bot/ on the path, also when it has an __init__.py.
+    paths = frozenset({"bot/__init__.py", "bot/main.py", "bot/settings.py", "tools/a.py", "tools/queue.py"})
+    assert resolve_import("bot/main.py", "python", "settings", None, paths) == (["bot/settings.py"], "internal")
+    assert resolve_import("tools/a.py", "python", "queue", None, paths) == (["tools/queue.py"], "internal")
+
+
 def test_js_relative_alias_index_and_ts_for_js_specifier() -> None:
     src = "apps/web/components/page.tsx"
     assert resolve(src, "typescript", "./Button") == (["apps/web/components/Button.tsx"], "internal")
