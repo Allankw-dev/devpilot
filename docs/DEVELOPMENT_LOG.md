@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## A privacy page for the live site (2027-01-01)
+
+Strangers are about to sign in and share code, and nothing told them what is kept.
+
+- **`/privacy` says for each kind of data** what is kept, who can read it and how it goes away, which services are involved, and what a browser keeps. It says plainly that whoever runs
+  the site could read its database.
+- **It can't forget a table.** `test_privacy_page.py` fails when the database has one that no entry answers for.
+- **It exists only where its owner names themselves** and a way to reach them (`NEXT_PUBLIC_SITE_OPERATOR`, `NEXT_PUBLIC_PRIVACY_CONTACT`). It describes the live site, so a copy on
+  another server needs a text of its own (`PRIVACY.md`).
+- The sign-in page and the foot of the public pages lead to it. Search engines don't list it.
+- There is no button to delete an account yet. The page says so, and `PRIVACY.md` has the steps for when someone asks.
+
+Checks:
+
+- Web: lint, types, 922 tests and the production build pass. API: the two new tests, ruff and mypy pass; the API's own code is unchanged.
+- The steps to delete an account were run on a PostgreSQL with sample data: the account and its address were gone, and the history kept its entries.
+- In a headless browser (Edge), in light or dark at 1440, 1024, 390 and 360 px. Nothing is wider than the screen.
+- Not checked: a lawyer has not read it. A real phone, Safari, Firefox, a screen reader.
+
 ## Two GitHub events at once no longer fail (2027-01-01)
 
 Sentry reported an `IntegrityError` from the live server. GitHub tells of a CI run that was requested and of the same run starting almost together. Both events tried to create the run,

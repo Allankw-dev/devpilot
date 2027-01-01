@@ -332,6 +332,15 @@
   .stamp {
     rotate: -5deg;
   }
+  /* The line that is withheld (components/privacy/blackout.tsx). */
+  .blackout {
+    transform-origin: left;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .blackout {
+      animation: grow-across 420ms 700ms var(--ease-out) backwards;
+    }
+  }
   /* The part a link on this page leads to answers with one short tint. */
   .landing-spot {
     scroll-margin-top: 5.5rem;

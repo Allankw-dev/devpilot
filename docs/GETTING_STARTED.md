@@ -20,7 +20,7 @@ You need:
 - An AI key of your own. The server has none, so your workspace uses yours. Google Gemini and OpenRouter let you
   create one for free, with a limit on requests per day.
 
-**Please read this about your code:**
+**Please read this about your code.** If the site has a **Privacy** page, linked at the bottom, it says more.
 
 - The server stores pieces of the code you index, so the person who runs it could read them. Don't connect code that
   you aren't allowed to share.
