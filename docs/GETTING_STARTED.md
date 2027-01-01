@@ -105,6 +105,7 @@ Then ask the **Assistant** something you would ask a colleague, such as "Where d
 ## Leaving
 
 - **Stop sharing a repository:** remove it from the DevPilot app in your GitHub settings, under **Applications**.
+- **Delete your account:** open **Settings**, **Delete account…**. It says first which workspaces go with it: those nobody else is in.
 - **Remove everything:** the workspace owner opens **Settings**, **Delete this workspace**. That removes its connections, synced data, reviews and index.
   The app stays installed on GitHub until you remove it there. Encrypted backups can hold
   a copy for longer; whoever runs the server can tell you how long.

@@ -50,6 +50,24 @@ New Supabase projects sign tokens with asymmetric keys. The API verifies them ag
 If your project still uses the legacy shared secret (HS256), either migrate it to signing
 keys (Project Settings, JWT Keys) or set `SUPABASE_JWT_SECRET` as a fallback.
 
+## 8. Let people delete their account
+**Settings**, **Delete account** also deletes the person's sign-in at Supabase. That needs two things:
+
+1. In Supabase, open the **SQL Editor** and run [`infra/supabase/delete_own_account.sql`](../infra/supabase/delete_own_account.sql) once. It adds a function that
+   deletes whoever calls it, and nobody else, so DevPilot's server needs no key with power over other accounts.
+2. Give the API the project's publishable key as `SUPABASE_PUBLISHABLE_KEY`. It is public. If the root `.env` already has
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, that one is used.
+
+Without them the page says that this server can't do it yet, and nothing is deleted.
+
+To check the function from outside, without an account:
+
+```powershell
+curl.exe -s -X POST -H "apikey: <publishable key>" -H "Content-Type: application/json" -d "{}" https://<project-ref>.supabase.co/rest/v1/rpc/delete_own_account
+```
+
+`permission denied` is right: it is there, and a stranger can't use it. `PGRST202` means it is missing.
+
 ## Check it works
 1. `GET /api/v1/me` without a token returns 401. If it returns 503, `SUPABASE_URL` isn't set.
 2. Sign up at `/login`, land on `/dashboard`, create an organization. You become its owner.

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { PageHeader } from "@/components/page-header";
 import { Appearance } from "@/components/settings/appearance";
+import { DeleteAccount } from "@/components/settings/delete-account";
 import { DeleteWorkspace } from "@/components/settings/delete-workspace";
 import { Plan } from "@/components/settings/plan";
 import { WorkspaceName } from "@/components/settings/workspace-name";
@@ -25,6 +26,7 @@ function Account() {
           <p className="mt-0.5 truncate text-muted-foreground">{name ? email : "No name set"}</p>
         </div>
       </div>
+      <DeleteAccount email={email} />
     </Card>
   );
 }

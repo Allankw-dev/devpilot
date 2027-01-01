@@ -97,7 +97,8 @@ export default function PrivacyPage() {
                 hours it can’t be brought back from the database’s history either.
               </p>
               <p>
-                You can ask what is kept about you, have it corrected, get a copy, or have your account deleted. Write to{" "}
+                To delete your account, choose <strong className="font-medium">Delete account</strong> there. You can also ask what is kept about you, have it corrected, or get a copy, and ask for help
+                if the button doesn’t work. Write to{" "}
                 <a href={contact.href} className={LINK}>
                   {contact.label}
                 </a>

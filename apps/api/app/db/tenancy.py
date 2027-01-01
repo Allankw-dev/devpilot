@@ -30,9 +30,10 @@ What it does NOT do
   or set `DATABASE_ROLE`; `rls_status()` and `/health` tell you whether it is being enforced.
 - System mode is left only where no single organization applies yet: a job claiming its row and
   finding out whose it is (`app.services.job_scope`), a GitHub webhook working out which
-  installation an event is for, AI usage records (written with an explicit `org_id`) and
-  migrations. Indexing, reviews, CI analyses and GitHub syncs then act for their organization
-  (`act_for_org`), so the policies apply to them as they do to a request.
+  installation an event is for, a person deleting their own account (`act_for_own_account`), AI
+  usage records (written with an explicit `org_id`) and migrations. Indexing, reviews, CI analyses
+  and GitHub syncs then act for their organization (`act_for_org`), so the policies apply to them as
+  they do to a request.
 """
 
 import uuid
@@ -65,9 +66,7 @@ _DIRECT: dict[str, str] = {
     "ai_keys": f"org_id = {_ORG}",
     # Admins see their workspace's invitations; the invited person sees the ones sent to their
     # own email address, so they can accept before they are a member.
-    "invitations": (
-        f"org_id = {_ORG} OR email = (SELECT email FROM users WHERE id = {_USER})"
-    ),
+    "invitations": (f"org_id = {_ORG} OR email = (SELECT email FROM users WHERE id = {_USER})"),
     # A person sees the memberships of the organization they work inside, and always their own.
     "memberships": f"org_id = {_ORG} OR user_id = {_USER}",
     # The GitHub connect flow starts from the user, before an organization is chosen.
@@ -104,6 +103,10 @@ EXEMPT_TABLES: dict[str, str] = {
     "users": (
         "Identity, not organization data. Sign-in looks a user up by id before any organization "
         "is known, so it cannot depend on the organization setting."
+    ),
+    "deleted_accounts": (
+        "Ids of deleted accounts, without a name or an organization. Sign-in looks there before "
+        "any organization is known."
     ),
     "webhook_deliveries": (
         "A global table of GitHub delivery ids and Paddle event ids, used only to skip "
@@ -244,6 +247,14 @@ def act_for_org(db: Session, org_id: uuid.UUID | str) -> None:
 
 def set_user(db: Session, user_id: uuid.UUID | str) -> None:
     db.info["user_id"] = str(user_id)
+    _apply_now(db)
+
+
+def act_for_own_account(db: Session) -> None:
+    """Let a request see every workspace its signed-in user is in, and whatever names them in those
+    they left. Only for deleting one's own account (app.services.accounts), where every statement is
+    limited to that one person."""
+    db.info["system"] = True
     _apply_now(db)
 
 

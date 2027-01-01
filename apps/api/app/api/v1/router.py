@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    account,
     ai,
     ai_keys,
     analytics,
@@ -30,6 +31,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(me.router)
+api_router.include_router(account.router)
 api_router.include_router(orgs.router)
 api_router.include_router(teams.router)
 api_router.include_router(invitations.router)

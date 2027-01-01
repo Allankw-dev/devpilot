@@ -941,6 +941,25 @@ export const teamsApi = {
     authed<void>(`/orgs/${orgId}/teams/${teamId}/members/${userId}`, token, { method: "DELETE" }),
 };
 
+export interface WorkspaceRef {
+  id: string;
+  name: string;
+}
+
+/** What deleting your account would do to the workspaces you are in. */
+export interface AccountDeletion {
+  available: boolean; // the server can do it
+  deletes: WorkspaceRef[]; // nobody else is in them
+  leaves: WorkspaceRef[];
+  blocked: (WorkspaceRef & { reason: "only_owner" | "paid_plan" })[]; // to be settled first
+}
+
+export const accountApi = {
+  deletion: (token: string) => authed<AccountDeletion>("/me/deletion", token),
+  /** Deletes the account of whoever the token belongs to. `email` is theirs, typed again. */
+  remove: (token: string, email: string) => authed<void>("/me/deletion", token, { method: "POST", body: JSON.stringify({ email }) }),
+};
+
 export const workspaceApi = {
   rename: (token: string, orgId: string, name: string) =>
     authed<OrgWithRole>(`/orgs/${orgId}`, token, { method: "PATCH", body: JSON.stringify({ name }) }),

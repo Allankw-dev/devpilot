@@ -44,6 +44,7 @@ Environment Group**, name it exactly `devpilot-settings`, and add these. Each li
 <!-- devpilot-settings -->
 ```
 SUPABASE_URL=https://<your project>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<Supabase, Project Settings, API Keys; public, lets people delete their account (AUTH.md, step 8)>
 GITHUB_APP_ID=<from the GitHub App's page>
 GITHUB_APP_SLUG=<the app's URL name>
 GITHUB_CLIENT_ID=<from the GitHub App's page>

@@ -5,29 +5,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { matching } from "@/components/settings/delete-workspace";
 import { SettingsPage } from "@/components/settings/settings-page";
-import { ApiError, type Role } from "@/lib/api";
+import { ApiError, type AccountDeletion, type Role } from "@/lib/api";
 import { ME, ORG, renderWithQuery } from "./helpers";
 
 const rename = vi.fn();
 const removeWorkspace = vi.fn();
 const push = vi.fn();
+const deletion = vi.fn();
+const removeAccount = vi.fn();
+const signOut = vi.fn();
+const select = vi.fn();
 let role: Role = "owner";
 let hasOrg = true;
 let saved = ORG.name;
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { signOut } }) }));
 vi.mock("@/lib/supabase/token", () => ({ accessToken: async () => "token" }));
 vi.mock("@/components/shell/workspace-provider", () => ({
-  useWorkspace: () => ({ me: ME, orgs: [], org: hasOrg ? { ...ORG, name: saved, role } : null, select: vi.fn() }),
+  useWorkspace: () => ({ me: ME, orgs: [], org: hasOrg ? { ...ORG, name: saved, role } : null, select }),
 }));
 vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
   return {
     ...actual,
+    accountApi: { deletion: (...a: unknown[]) => deletion(...a), remove: (...a: unknown[]) => removeAccount(...a) },
     workspaceApi: { rename: (...a: unknown[]) => rename(...a), remove: (...a: unknown[]) => removeWorkspace(...a) },
     billingApi: { get: async () => ({ enabled: false }) }, // tested in plan.test.tsx
   };
 });
+
+const AHEAD: AccountDeletion = { available: true, deletes: [{ id: "org-1", name: "Acme" }], leaves: [{ id: "org-2", name: "Shared" }], blocked: [] };
 
 beforeEach(() => {
   role = "owner";
@@ -37,6 +45,10 @@ beforeEach(() => {
   rename.mockReset().mockResolvedValue({ ...ORG, name: "Acme Labs" });
   removeWorkspace.mockReset().mockResolvedValue(undefined);
   push.mockReset();
+  select.mockReset();
+  signOut.mockReset().mockResolvedValue({ error: null });
+  deletion.mockReset().mockResolvedValue(AHEAD);
+  removeAccount.mockReset().mockResolvedValue(undefined);
 });
 
 describe("matching", () => {
@@ -206,5 +218,77 @@ describe("<SettingsPage>", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText(/Create a workspace on the dashboard/)).toBeInTheDocument();
     expect(screen.queryByText("Delete this workspace")).not.toBeInTheDocument();
+  });
+});
+
+describe("deleting the account", () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SettingsPage />);
+    await user.click(screen.getByRole("button", { name: "Delete account…" }));
+    return user;
+  };
+
+  it("says what goes and what stays before asking for the address, and asks the server only then", async () => {
+    renderWithQuery(<SettingsPage />);
+    expect(deletion).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account…" }));
+    const field = await screen.findByLabelText("Type ada@example.com to confirm");
+    expect(field).toHaveFocus();
+    const form = field.closest("form")!;
+    expect(form).toHaveTextContent(/Deleted with your account, because nobody else is in it:\s*Acme/);
+    expect(form).toHaveTextContent(/without your name and address:\s*Shared/);
+    expect(within(form).getByRole("button", { name: "Delete my account" })).toBeDisabled();
+  });
+
+  it("deletes once the address is typed, signs out here, and leaves the page", async () => {
+    const replace = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, replace } as unknown as Location);
+    const user = await open();
+    await user.type(await screen.findByLabelText(/Type ada@/), "ADA@example.com");
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login?deleted=1"));
+    expect(removeAccount).toHaveBeenCalledWith("token", "ADA@example.com");
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    vi.restoreAllMocks();
+  });
+
+  it("stays, and says why, when nothing was deleted", async () => {
+    removeAccount.mockRejectedValue(new ApiError("The sign-in service didn't answer. Nothing was deleted; try again in a minute.", 502));
+    const user = await open();
+    await user.type(await screen.findByLabelText(/Type ada@/), "ada@example.com{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was deleted");
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete my account" })).toBeEnabled(); // to try again
+  });
+
+  it("leads to the workspace that has to be handed over first", async () => {
+    deletion.mockResolvedValue({ ...AHEAD, blocked: [{ id: "org-3", name: "Team North", reason: "only_owner" }] });
+    const user = await open();
+    expect(await screen.findByText(/you are its only owner/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete my account" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open its team: Team North" }));
+    expect(select).toHaveBeenCalledWith("org-3");
+    expect(push).toHaveBeenCalledWith("/team");
+  });
+
+  it("says whom to ask when the server can't do it", async () => {
+    deletion.mockResolvedValue({ ...AHEAD, available: false });
+    await open();
+    expect(await screen.findByText(/can’t delete accounts by itself yet/)).toHaveTextContent("Ask whoever runs it.");
+    expect(screen.queryByLabelText(/to confirm/)).not.toBeInTheDocument();
+  });
+
+  it("takes the question back with Escape", async () => {
+    const user = await open();
+    await screen.findByLabelText(/Type ada@/);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete account…" })).toHaveFocus());
+  });
+
+  it("is there without a workspace too", () => {
+    hasOrg = false;
+    renderWithQuery(<SettingsPage />);
+    expect(screen.getByRole("button", { name: "Delete account…" })).toBeInTheDocument();
   });
 });

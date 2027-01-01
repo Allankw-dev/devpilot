@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import TokenClaims
 from app.db.models import User
+from app.services.accounts import is_deleted
 
 
 def sync_user(db: Session, claims: TokenClaims) -> User:
@@ -11,6 +12,8 @@ def sync_user(db: Session, claims: TokenClaims) -> User:
     user = db.get(User, claims.user_id)
 
     if user is None:
+        if is_deleted(db, claims.user_id):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This account was deleted")
         user = User(id=claims.user_id, email=claims.email, display_name=claims.display_name)
         db.add(user)
         try:

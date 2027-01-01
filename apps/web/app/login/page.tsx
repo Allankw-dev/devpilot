@@ -14,9 +14,9 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; deleted?: string }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next, error, deleted } = await searchParams;
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
@@ -54,6 +54,11 @@ export default async function LoginPage({
             ← {config.productName}
           </Link>
           <h1 className="mt-4 font-display text-5xl font-normal leading-none tracking-tight lg:mt-0">Sign in</h1>
+          {deleted && (
+            <p role="status" className="arrive mt-4 rounded-md border border-success/40 bg-success/8 px-4 py-3 text-sm">
+              Your account is deleted, and your sign-in with it.
+            </p>
+          )}
           <p className="mt-3 text-sm text-muted-foreground">
             Pick up where you left off.
             {privacy && (

@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_jwt_audience: str = "authenticated"
     supabase_jwt_secret: SecretStr | None = None
+    # Public. Lets people delete their own sign-in with their account (docs/PRIVACY.md). Unset: they
+    # can't. The web app's setting of the same value is taken too, so one line in .env is enough.
+    supabase_publishable_key: str | None = None
+    next_public_supabase_publishable_key: str | None = None
 
     # GitHub App (setup: docs/GITHUB.md). All values come from the GitHub App's settings page.
     github_app_id: str | None = None

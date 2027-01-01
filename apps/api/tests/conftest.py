@@ -246,6 +246,9 @@ def gh_settings(private_pem: str) -> Settings:
         github_client_secret=SecretStr(CLIENT_SECRET),
         github_webhook_secret=SecretStr(WEBHOOK_SECRET),
         github_app_private_key=SecretStr(private_pem),
+        # Nor does one set in the shell: with a real key, deleting a test account would call Supabase.
+        supabase_publishable_key=None,
+        next_public_supabase_publishable_key=None,
         job_backend="inline",  # jobs run in-process; the Celery path has its own tests
     )
 
