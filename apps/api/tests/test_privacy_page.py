@@ -14,6 +14,7 @@ PAGE = Path(__file__).resolve().parents[2] / "web" / "lib" / "privacy.ts"
 
 COVERED_BY: dict[str, str] = {
     "users": "account",
+    "deleted_accounts": "account",
     "organizations": "account",
     "memberships": "account",
     "teams": "account",

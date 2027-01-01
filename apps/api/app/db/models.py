@@ -35,6 +35,15 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DeletedAccount(Base):
+    """The id of an account that was deleted, kept for a few days (app.services.accounts)."""
+
+    __tablename__ = "deleted_accounts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Organization(Base):
     __tablename__ = "organizations"
 

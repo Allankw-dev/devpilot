@@ -26,11 +26,16 @@ own. If you run DevPilot elsewhere, leave the two settings empty or change the t
 
 Answer within a month. First make sure that the request comes from the person: ask them to write from the address of their account.
 
-**Delete an account:**
+**Delete an account:** they can do it themselves under **Settings**, **Delete account…**, once the two steps in [`AUTH.md`](AUTH.md) (step 8) are done. The code is in
+`apps/api/app/services/accounts.py`:
 
-1. Look for workspaces they are the only owner of. Ask whether to delete those, or who should own them.
-2. In Supabase, open **Authentication**, **Users**, and delete the user.
-3. In the database (Neon's **SQL Editor**), with their address in the first line:
+- Workspaces nobody else is in go with it. A workspace with others in it needs another owner first, and one with a paid plan has to be cancelled first.
+- In shared workspaces their conversations go, and their address is taken out of the audit log, also where they left long ago. What they did stays, without a name.
+- Their sign-in at Supabase is deleted last. If Supabase refuses, nothing is deleted.
+- An id without a name is kept for 7 days, because a token stays valid for a while after its account is gone.
+
+If someone can't sign in any more, do it by hand. Ask about workspaces they are the only owner of, delete the user in Supabase under **Authentication**, **Users**, then run this as the
+database's owner (Neon's **SQL Editor**) with their address in the first line:
 
 ```sql
 BEGIN;
@@ -40,7 +45,5 @@ DELETE FROM invitations WHERE email = (SELECT email FROM leaving);
 UPDATE audit_logs SET details = (details::jsonb - 'email')::json WHERE details ->> 'email' = (SELECT email FROM leaving);
 COMMIT;
 ```
-
-Their memberships and conversations go with the first line that deletes. What they did stays in the history, without a name or an address.
 
 **See or get a copy:** their row in `users`, their memberships, conversations and messages, and the audit entries with their id or address.

@@ -83,6 +83,29 @@ class MeOut(BaseModel):
     organizations: list[OrgWithRole]
 
 
+class WorkspaceRef(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class BlockedWorkspaceOut(WorkspaceRef):
+    # only_owner: others are in it and nobody else could run it. paid_plan: it would go on costing.
+    reason: Literal["only_owner", "paid_plan"]
+
+
+class AccountDeletionOut(BaseModel):
+    """What deleting your account would do to the workspaces you are in."""
+
+    available: bool  # this server can do it
+    deletes: list[WorkspaceRef]  # nobody else is in them
+    leaves: list[WorkspaceRef]
+    blocked: list[BlockedWorkspaceOut]  # to be settled first
+
+
+class AccountDeletionIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)  # your own, typed again
+
+
 class OrgCreate(BaseModel):
     name: Name
 

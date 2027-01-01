@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## People can delete their own account (2027-01-01)
+
+The privacy page had to say that someone must write an email to have their account deleted.
+
+- **Settings, Delete account…** says first which workspaces go with it, which ones stay without the person's name, and which have to be handed over first. Then it asks for the address.
+- **All or nothing.** The data and the sign-in at Supabase go together. If Supabase refuses, nothing is deleted.
+- **No powerful key on the server.** The sign-in is deleted with the person's own token, through a function at Supabase that only ever deletes its caller
+  (`infra/supabase/delete_own_account.sql`, [`AUTH.md`](AUTH.md) step 8).
+- **The person's address leaves the audit log**, also in workspaces they left long ago. What happened stays.
+- **An old token can't bring the account back.** It stays valid for up to an hour or more, and every first request used to make a profile. An id without a name is kept for 7 days
+  (migration 0021).
+- Two owners who leave at the same moment can't leave a workspace without an owner.
+
+Checks:
+
+- API: the whole suite on PostgreSQL 16 (2,178 passed, 11 skipped), migrations, ruff and mypy pass. After that only the shared test settings changed; the tests of this change were run again.
+- Among them: a refusal by Supabase undoes everything, two owners leaving at once, row-level security, and the SQL function itself, which deletes its caller and nobody else.
+- Web: lint, types, 929 tests and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1366, 390 and 360 px: a workspace to hand over first, what goes, and a refused deletion. Nothing is wider than the screen.
+- Not checked: a real deletion at Supabase, which needs the two steps of `AUTH.md`. A real phone, Safari, Firefox, a screen reader.
+
 ## A privacy page for the live site (2027-01-01)
 
 Strangers are about to sign in and share code, and nothing told them what is kept.

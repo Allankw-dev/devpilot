@@ -35,7 +35,7 @@ export const KEPT: readonly Kept[] = [
     title: "Your account",
     what: "Your email address, and your name if GitHub or you gave one. Which workspaces and teams you are in, and your role there. When someone invites you, your address is kept with the invitation.",
     who: "The people in your workspaces see your name and address. Supabase runs the sign-in and also keeps the IP address of each session.",
-    gone: "There is no button for this yet: write to the contact below, and the account is deleted here and at Supabase.",
+    gone: "When you choose Delete account under Settings: here, at Supabase, and with it the workspaces nobody else is in. For 7 days a number without a name stays, so that an old sign-in can’t bring the account back.",
   },
   {
     id: "github",
@@ -77,7 +77,7 @@ export const KEPT: readonly Kept[] = [
     title: "Who did what",
     what: "An audit log of changes such as invitations, roles, connections and started reviews, with the addresses of the people concerned. How many AI requests and tokens each person used. Counters that stop too many requests.",
     who: "Admins and owners read the audit log. Everyone in the workspace sees its AI use.",
-    gone: "When the workspace is deleted. Your name goes with your account, but your address can stay in the audit log until then.",
+    gone: "When the workspace is deleted. Your name and address go with your account.",
   },
   {
     id: "visits",

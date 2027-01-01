@@ -40,6 +40,8 @@ export function describeAudit(entry: AuditEntry): string {
       return `withdrew the invitation to ${text(d.email)}`;
     case "invitation.accepted":
       return `joined as ${text(d.role)}, by invitation`;
+    case "member.account_deleted":
+      return "deleted their account";
     case "member.removed":
       return d.self === true ? "left the workspace" : `removed ${text(d.email)}`;
     case "team.created":

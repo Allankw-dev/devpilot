@@ -18,6 +18,7 @@ that, see [`OPERATIONS.md`](OPERATIONS.md).
 | `invitation.accepted` | the invited person joins (they are the actor) | `email`, `role` |
 | `member.role_changed` | a role changes | `email`, `from`, `to` |
 | `member.removed` | someone is removed or leaves | `email`, `role`, `self` |
+| `member.account_deleted` | a member deletes their own account (no actor and no name are kept) | none |
 | `team.created`, `team.deleted` | a team is created or deleted | `name` |
 | `team.member_added`, `team.member_removed` | team membership changes | `team` |
 | `github.installation_connected`, `github.installation_disconnected` | a GitHub account is connected or removed | `account` |
@@ -55,7 +56,8 @@ and signing in (that happens at Supabase).
 - **Same transaction.** The entry is saved together with the action, so there is no action without
   an entry and no entry for an action that failed. Entries for jobs are written when the request
   is accepted, not when the background job finishes.
-- **Append-only.** No API route edits or deletes an entry; there is a test for that. Someone with
+- **Append-only.** No API route edits or deletes an entry; there is a test for that. The one exception: when a person deletes their account, their email address is taken out of the
+  entries about them. What happened stays. Someone with
   direct database access can still change anything: this log is not tamper-proof.
 - **No sensitive content.** Entries hold short facts such as a role or repository name, never tokens,
   prompts, answers or code. A member's email is stored in the entry when they are added, changed or
@@ -63,7 +65,7 @@ and signing in (that happens at Supabase).
 - **Deleting a workspace deletes its entries** (so a deleted workspace leaves no data behind). The
   `org.deleted` event is therefore only written to the application log, as an `app.audit` line with
   the request id, and is gone from the database.
-- **If a user is deleted from the database**, their entries stay and show "A removed user".
+- **If a user deletes their account**, their entries stay and show "A removed user".
 - **No retention limit yet.** Entries are kept until the workspace is deleted. There is no export.
 
 ## Reading it through the API

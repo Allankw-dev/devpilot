@@ -18,6 +18,21 @@ export function matching(name: string[], typed: string[]): number {
   return first === -1 ? name.length : first;
 }
 
+/** The words to type before something is deleted. They turn red letter by letter. `anyCase`: for an address, where capitals don't count. */
+export function ToType({ text, typed, anyCase = false }: { text: string; typed: string; anyCase?: boolean }) {
+  const letters = Array.from(text);
+  const done = anyCase ? matching(Array.from(text.toLowerCase()), Array.from(typed.toLowerCase())) : matching(letters, Array.from(typed));
+  return (
+    <strong className="wrap-anywhere">
+      {letters.map((letter, i) => (
+        <span key={i} className={cn("transition-colors duration-(--time-quick)", i < done && "text-danger underline decoration-2 underline-offset-4")}>
+          {letter}
+        </span>
+      ))}
+    </strong>
+  );
+}
+
 /** Deleting the workspace (owners only). The button works once its whole name has been typed. */
 export function DeleteWorkspace({ org }: { org: OrgWithRole }) {
   const router = useRouter();
@@ -32,8 +47,6 @@ export function DeleteWorkspace({ org }: { org: OrgWithRole }) {
       router.push("/dashboard");
     },
   });
-  const letters = Array.from(org.name);
-  const done = matching(letters, Array.from(typed));
   const sure = typed === org.name;
   const takeBack = () => {
     setOpen(false);
@@ -64,15 +77,7 @@ export function DeleteWorkspace({ org }: { org: OrgWithRole }) {
             onKeyDown={(e) => e.key === "Escape" && !remove.isPending && takeBack()}
           >
             <label htmlFor="confirm-delete" className="block text-sm">
-              Type{" "}
-              <strong className="wrap-anywhere">
-                {letters.map((letter, i) => (
-                  <span key={i} className={cn("transition-colors duration-(--time-quick)", i < done && "text-danger underline decoration-2 underline-offset-4")}>
-                    {letter}
-                  </span>
-                ))}
-              </strong>{" "}
-              to confirm
+              Type <ToType text={org.name} typed={typed} /> to confirm
             </label>
             <Input id="confirm-delete" autoFocus value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
             <div className="flex flex-wrap items-center gap-2">
