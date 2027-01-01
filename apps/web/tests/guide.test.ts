@@ -21,7 +21,7 @@ it.each([
   ["Connect GitHub", "components/github-panel.tsx"],
   ["Sync now", "components/github-panel.tsx"],
   ["Add a key", "components/integrations/ai-keys.tsx"],
-  ["Delete this workspace", "components/settings/settings-page.tsx"],
+  ["Delete this workspace", "components/settings/delete-workspace.tsx"],
 ])("the guide and the app both say “%s”", (text, file) => {
   expect(readFileSync(join(repository, path), "utf8")).toContain(text);
   expect(readFileSync(join(process.cwd(), file), "utf8")).toContain(text);

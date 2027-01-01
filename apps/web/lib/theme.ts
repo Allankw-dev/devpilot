@@ -27,6 +27,24 @@ export function currentTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
+/**
+ * Changes the theme the way someone asked for it: the new one opens over the whole page, from the middle of what they pressed. Without
+ * support in the browser, or with motion turned off, it changes at once.
+ */
+export function turnTheme(theme: Theme, pressed?: Element | null): void {
+  if (theme === currentTheme()) return;
+  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return applyTheme(theme);
+  const root = document.documentElement;
+  const at = pressed?.getBoundingClientRect();
+  const x = at ? at.left + at.width / 2 : innerWidth / 2;
+  const y = at ? at.top + at.height / 2 : 0;
+  root.style.setProperty("--turn-at", `${x}px ${y}px`);
+  root.style.setProperty("--turn-to", `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)))}px`);
+  root.classList.add("theme-turns");
+  const done = () => root.classList.remove("theme-turns");
+  document.startViewTransition(() => applyTheme(theme)).finished.then(done, done);
+}
+
 export function applyTheme(theme: Theme): void {
   document.documentElement.classList.toggle("dark", theme === "dark");
   listeners.forEach((l) => l());
