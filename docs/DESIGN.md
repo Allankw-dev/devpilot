@@ -114,6 +114,8 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **Connections are cables with plugs** (`integrations/wiring.tsx`, `cable.tsx`): GitHub on one side of DevPilot, the AI providers on the other. What is missing hangs loose in
   front of its socket, beside the button that connects it. A solid cord carries the work, a dashed one waits until the first provider can't answer. On a small window the cables hang
   down instead of lying across. The blocks say everything in words, so the cables are decoration for a screen reader.
+- **Every task is a slip of paper on a rail, and the chosen one a receipt** (`tasks/slips.tsx`, `receipt.tsx`). The longer a run took, the longer its slip, by the square root, so
+  that one timeout doesn't flatten the rest. The rail is for the mouse: the list below has the same runs for the keyboard and screen readers. Torn edges come from `torn()`.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back. Making someone an admin or
   owner asks too, and says what they will be able to do.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
@@ -143,6 +145,8 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Plugs | go in once when the page opens, and again when something is connected (`.cable-plug`) |
 | A dot along a cable | runs for as long as a sync or a test does, and once back with the answer (`.cable-flow`) |
 | A provider put first | hops to the top, in the list and among the cables (`useWalk`) |
+| A task's receipt | comes out line by line, then gets its stamp (`.prints`, `.stamp`) |
+| The slip that is chosen | slides out of its rail (`.slip-out`) |
 | Light and dark | the new theme opens as a circle from the button that was pressed (`turnTheme`); on the settings page the chosen sheet comes to the top of the pile |
 | A workspace's key | its new first letter drops in (`.key-letter`) |
 | The marker of a plan's limit | glides to the plan being looked at (`.limit`) |
@@ -151,7 +155,7 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 
 - Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
   `--ease-spring`). Use those, not new numbers.
-- Animate `transform`, `scale`, `translate` and `opacity`. The two exceptions use `clip-path`: the thread to a source and the change of theme. No blur, no glow, and no endless loops except loading.
+- Animate `transform`, `scale`, `translate` and `opacity`. The exceptions use `clip-path`: the thread to a source, a receipt coming out, and the change of theme. No blur, no glow, and no endless loops except loading.
 - **The page is complete without scripts and without motion.** The server sends the finished picture and all its text; scripts only take it back
   to the first step. Search engines and people with motion turned off get everything.
 - Scroll effects belong on the home page. Dashboards, lists and forms stay quick and still.

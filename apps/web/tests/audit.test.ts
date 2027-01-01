@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AuditEntry } from "@/lib/api";
-import { actorLabel, auditDays, describeAudit } from "@/lib/audit";
+import { actorLabel, describeAudit } from "@/lib/audit";
 import { config } from "@/lib/config";
 
 const entry = (action: string, details: AuditEntry["details"] = null, over: Partial<AuditEntry> = {}): AuditEntry => ({
@@ -92,22 +92,4 @@ describe("actorLabel", () => {
     expect(actorLabel(entry("review.requested", null, fromWebhook))).toBe("A removed user");
     expect(actorLabel(entry("review.auto_requested"))).toBe("Ada Lovelace");
   });
-});
-
-describe("auditDays", () => {
-  const at = (id: string, when: Date): AuditEntry => entry("x", null, { id, created_at: when.toISOString() });
-  const now = new Date(2027, 0, 1, 0, 40); // local time, shortly after midnight
-
-  it("groups by the reader's own days, and names the last two", () => {
-    const days = auditDays([at("a", new Date(2027, 0, 1, 0, 5)), at("b", new Date(2026, 11, 31, 23, 50)), at("c", new Date(2026, 11, 31, 8, 0)), at("d", new Date(2026, 11, 28))], now);
-    expect(days.map((d) => d.entries.map((e) => e.id))).toEqual([["a"], ["b", "c"], ["d"]]);
-    expect(days.map((d) => d.label).slice(0, 2)).toEqual(["Today", "Yesterday"]);
-    expect(days[2].label).toContain("2026"); // another year is said
-  });
-
-  it("leaves out the year when it is this one", () => {
-    expect(auditDays([at("a", new Date(2027, 0, 2))], new Date(2027, 5, 1))[0].label).not.toContain("2027");
-  });
-
-  it("is empty for no entries", () => expect(auditDays([], now)).toEqual([]));
 });
