@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 8: settings (2027-01-01)
+
+Settings were five boxes of small text. You found out what a choice did after making it.
+
+- **The workspace's name has a key**: its first letter, large. While a new name is typed, it already stands in the sidebar, the page path and the invitation as others will see them.
+- **Light and dark are two small windows of the app.** The chosen one comes to the top, and the new theme opens over the whole page from where you pressed. The button in the top bar
+  and the search window do the same. The arrow keys work, as in any group of radio buttons.
+- **Plans show your real use on them** (only where billing is on): look at a plan, and the marker on each gauge moves to its limit.
+- **Deleting asks first**, then for the name, whose letters turn red as they are typed. Escape takes it back.
+- Fixed: "Saved" disappeared as soon as a new name had been saved. A plan that couldn't be loaded lost its heading.
+
+Still in the old layout: integrations and task history.
+
+Checks:
+
+- Web: lint, types, 888 tests (10 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data and billing on, in light or dark at 1440, 1366, 1280, 1024, 390 and 360 px: a new name typed and saved (also one of 69 characters),
+  another plan looked at, the theme changed from the page and from the top bar, the question before deleting. Nothing is wider than the screen.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader, and Paddle's own checkout, whose code is unchanged.
+
 ## The app gets a new look, part 7: the team page (2027-01-01)
 
 The team page was three forms in boxes. What a role allows stood in a small line of text, and that line was wrong: it said viewers "can read everything", while opening files,

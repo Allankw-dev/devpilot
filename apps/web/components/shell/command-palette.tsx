@@ -9,7 +9,7 @@ import { orgApi, reviewApi } from "@/lib/api";
 import { matches } from "@/lib/fuzzy";
 import { NAV_ITEMS } from "@/lib/nav";
 import { accessToken } from "@/lib/supabase/token";
-import { applyTheme, currentTheme } from "@/lib/theme";
+import { currentTheme, turnTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 interface Entry {
@@ -80,7 +80,7 @@ function Palette({ orgId, onClose }: { orgId: string | undefined; onClose: () =>
         id: repo.id, group: "Repositories", label: repo.full_name, detail: repo.description ?? undefined, icon: GitBranch,
         run: go(`/repositories/${repo.id}`),
       })),
-      { id: "theme", group: "Actions", label: "Switch between light and dark", icon: Moon, run: () => applyTheme(currentTheme() === "dark" ? "light" : "dark") },
+      { id: "theme", group: "Actions", label: "Switch between light and dark", icon: Moon, run: () => turnTheme(currentTheme() === "dark" ? "light" : "dark") },
     ];
     // Before anything is typed: the pages and the newest pull requests, not everything there is.
     const found = text.trim() ? all.filter((entry) => matches(text, `${entry.label} ${entry.detail ?? ""}`)) : all;

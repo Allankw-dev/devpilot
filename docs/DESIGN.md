@@ -108,6 +108,9 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
   those steps light up. Whoever is being invited is a dashed disc on the step chosen for them. What a step says comes from `ROLE_ADDS` in `lib/roles.ts` and has to match the
   checks in the API. On a small window the steps lie under each other, each a little longer.
 - **A team is a row of people to press** (`team/teams.tsx`): on or off, saved at once. The audit log is grouped by day.
+- **Settings show a choice before it is made.** The workspace's key carries its first letter, and the name being typed stands where people will see it: sidebar, page path,
+  invitation (`settings/workspace-name.tsx`). Light and dark are two small windows of the app, drawn with each theme's own colors (`.paper`, `.dark`). Looking at a plan moves the
+  marker on each gauge to that plan's limit; every gauge ends at the largest plan. The name to type before deleting turns red letter by letter.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back. Making someone an admin or
   owner asks too, and says what they will be able to do.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
@@ -134,12 +137,15 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, from the first day to the last; bars in a list grow from the left (`.grow-across`) |
 | People on the stairs | hop to their new step when their role changes, and the others close up; a new one pops in (`useWalk`). The steps light from the lowest up |
+| Light and dark | the new theme opens as a circle from the button that was pressed (`turnTheme`); on the settings page the chosen sheet comes to the top of the pile |
+| A workspace's key | its new first letter drops in (`.key-letter`) |
+| The marker of a plan's limit | glides to the plan being looked at (`.limit`) |
 | The line through the days | stays under the mouse; glides when a key or a button sends it somewhere |
 | Home page only | the hero scene shows in 3D what one changed line touches (below); the merge brief is explained in a pinned section that scrolling plays; four worked examples turn to face you, joined by a thread that draws itself; the review score's keys drop into place; main actions lean towards the mouse; wheel scrolling is smoothed; the illustration travels to the sign-in page |
 
 - Times and curves are variables in `globals.css` (`--time-press` 80 ms, `--time-quick` 150 ms, `--time-settle` 400 ms, `--ease-out`,
   `--ease-spring`). Use those, not new numbers.
-- Animate `transform`, `scale`, `translate` and `opacity`. No blur, no glow, and no endless loops except loading.
+- Animate `transform`, `scale`, `translate` and `opacity`. The two exceptions use `clip-path`: the thread to a source and the change of theme. No blur, no glow, and no endless loops except loading.
 - **The page is complete without scripts and without motion.** The server sends the finished picture and all its text; scripts only take it back
   to the first step. Search engines and people with motion turned off get everything.
 - Scroll effects belong on the home page. Dashboards, lists and forms stay quick and still.

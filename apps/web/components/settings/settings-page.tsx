@@ -1,187 +1,30 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { BillingCard } from "@/components/settings/billing-card";
+import { Appearance } from "@/components/settings/appearance";
+import { DeleteWorkspace } from "@/components/settings/delete-workspace";
+import { Plan } from "@/components/settings/plan";
+import { WorkspaceName } from "@/components/settings/workspace-name";
 import { useWorkspace } from "@/components/shell/workspace-provider";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { ErrorState } from "@/components/ui/states";
-import { ApiError, workspaceApi, type OrgWithRole } from "@/lib/api";
-import { ROLE_LABEL, isAdmin } from "@/lib/roles";
-import { accessToken } from "@/lib/supabase/token";
-import { applyTheme } from "@/lib/theme";
-import { useTheme } from "@/lib/use-theme";
-import { cn } from "@/lib/utils";
 
-const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
-
-function ProfileCard() {
+function Account() {
   const { me } = useWorkspace();
+  const { display_name: name, email } = me.user;
   return (
-    <Card>
-      <CardHeader title="Profile" description="Who you are signed in as." />
-      <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-sm sm:grid-cols-[8rem_1fr]">
-        <dt className="text-muted-foreground">Name</dt>
-        <dd>{me.user.display_name || <span className="text-muted-foreground">Not set</span>}</dd>
-        <dt className="text-muted-foreground">Email</dt>
-        <dd>{me.user.email}</dd>
-      </dl>
-      <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-        Your name and email come from your sign-in provider, so they can’t be changed here.
-      </p>
-    </Card>
-  );
-}
-
-function AppearanceCard() {
-  const theme = useTheme();
-  return (
-    <Card>
-      <CardHeader title="Appearance" description="Remembered in this browser." />
-      <div role="radiogroup" aria-label="Theme" className="flex gap-2 px-4 py-4">
-        {(["light", "dark"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={theme === t}
-            onClick={() => applyTheme(t)}
-            className={cn(
-              "rounded-md border border-border px-4 py-2 text-sm capitalize",
-              theme === t ? "bg-muted font-medium" : "hover:bg-muted",
-            )}
-          >
-            {t}
-          </button>
-        ))}
+    <Card className="min-w-0">
+      <CardHeader title="You" className="px-5" description="Your name and email come from your sign-in provider, so they can’t be changed here." />
+      <div className="flex items-center gap-4 px-5 pb-5 pt-1">
+        <Avatar name={name || email} className="h-12 w-12 text-base" />
+        <div className="min-w-0 text-sm">
+          <p className="truncate font-medium">{name || email}</p>
+          <p className="mt-0.5 truncate text-muted-foreground">{name ? email : "No name set"}</p>
+        </div>
       </div>
-    </Card>
-  );
-}
-
-function WorkspaceCard() {
-  const { org } = useWorkspace();
-  if (!org) return null;
-  // Re-created when the saved name changes, so the box always starts from the saved name.
-  return <WorkspaceForm key={`${org.id}:${org.name}`} org={org} />;
-}
-
-function WorkspaceForm({ org }: { org: OrgWithRole }) {
-  const queryClient = useQueryClient();
-  const admin = isAdmin(org.role);
-  const [name, setName] = useState(org.name);
-
-  const rename = useMutation({
-    mutationFn: async () => workspaceApi.rename(await accessToken(), org.id, name.trim()),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
-  });
-
-  const changed = name.trim() !== org.name && name.trim().length >= 2;
-  return (
-    <Card>
-      <CardHeader title="Workspace" description="The organization everything here belongs to." />
-      <form
-        className="space-y-4 px-4 py-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (changed) rename.mutate();
-        }}
-      >
-        <div>
-          <label htmlFor="workspace-name" className="mb-1 block text-sm font-medium">
-            Name
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              id="workspace-name"
-              value={name}
-              maxLength={80}
-              readOnly={!admin}
-              onChange={(e) => setName(e.target.value)}
-              className={cn("w-72 max-w-full", !admin && "opacity-70")}
-            />
-            {admin && (
-              <Button type="submit" variant="primary" disabled={!changed || rename.isPending}>
-                {rename.isPending ? "Saving…" : "Save"}
-              </Button>
-            )}
-            {rename.isSuccess && !changed && (
-              <span role="status" className="text-xs text-success">
-                Saved
-              </span>
-            )}
-          </div>
-          {!admin && <p className="mt-1 text-xs text-muted-foreground">Only admins and owners can rename the workspace.</p>}
-          {rename.isError && (
-            <ErrorState className="mt-2">{errorText(rename.error, "Could not save the name.")}</ErrorState>
-          )}
-        </div>
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]">
-          <dt className="text-muted-foreground">Identifier</dt>
-          <dd className="font-mono text-xs">{org.slug}</dd>
-          <dt className="text-muted-foreground">Your role</dt>
-          <dd>
-            <Badge tone={org.role === "owner" ? "primary" : "neutral"}>{ROLE_LABEL[org.role]}</Badge>
-          </dd>
-        </dl>
-      </form>
-    </Card>
-  );
-}
-
-function DangerCard() {
-  const { org } = useWorkspace();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [typed, setTyped] = useState("");
-  const remove = useMutation({
-    mutationFn: async () => workspaceApi.remove(await accessToken(), org!.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["me"] });
-      router.push("/dashboard");
-    },
-  });
-  if (!org || org.role !== "owner") return null;
-
-  return (
-    <Card className="border-danger">
-      <CardHeader
-        title="Delete this workspace"
-        description="Removes its GitHub connections, synced data, reviews, analyses and usage records. This can’t be undone. The GitHub app stays installed on GitHub until you remove it there."
-      />
-      <form
-        className="space-y-3 px-4 py-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (typed === org.name) remove.mutate();
-        }}
-      >
-        <label htmlFor="confirm-delete" className="block text-sm">
-          Type <strong>{org.name}</strong> to confirm
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            id="confirm-delete"
-            value={typed}
-            autoComplete="off"
-            onChange={(e) => setTyped(e.target.value)}
-            className="w-72 max-w-full"
-          />
-          <Button type="submit" className="border-danger text-danger" disabled={typed !== org.name || remove.isPending}>
-            {remove.isPending ? "Deleting…" : "Delete workspace"}
-          </Button>
-        </div>
-        {remove.isError && (
-          <ErrorState>{errorText(remove.error, "Could not delete the workspace.")}</ErrorState>
-        )}
-      </form>
     </Card>
   );
 }
@@ -190,29 +33,32 @@ export function SettingsPage() {
   const { org } = useWorkspace();
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description={org ? `Your account and ${org.name}.` : "Your account."}
-        actions={
-          org && (
-            <Link href="/team" className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">
-              Members and teams
-            </Link>
-          )
-        }
-      />
-      <div className="max-w-3xl space-y-6">
-        <ProfileCard />
-        <AppearanceCard />
-        {org ? (
+      <PageHeader title="Settings" description={org ? `Your account and ${org.name}.` : "Your account."} />
+      <div className="grid gap-6">
+        {org && (
           <>
-            <WorkspaceCard />
-            <BillingCard />
-            <DangerCard />
+            {/* Another workspace starts afresh: a name half typed for one must not be saved to the other. */}
+            <WorkspaceName key={org.id} org={org} />
+            <Plan key={`plan-${org.id}`} org={org} />
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Create a workspace on the dashboard to see workspace settings.</p>
         )}
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <Appearance />
+          <div className="grid min-w-0 gap-6">
+            <Account />
+            {org?.role === "owner" && <DeleteWorkspace key={org.id} org={org} />}
+            {!org && (
+              <Card className="min-w-0">
+                <CardHeader title="No workspace yet" className="px-5" description="Create a workspace on the dashboard to see its settings here." />
+                <div className="px-5 pb-5 pt-1">
+                  <Link href="/dashboard" className={buttonVariants({ variant: "primary" })}>
+                    Open the dashboard
+                  </Link>
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
       </div>
     </>
   );

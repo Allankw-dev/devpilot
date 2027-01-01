@@ -64,7 +64,9 @@
    graphite. The accent is a single cobalt blue; green, amber and red are for status only.
    Contrast was computed (docs/DESIGN.md). */
 @layer base {
-  :root {
+  /* `.paper` is a light part inside a dark page, as `.dark` is the other way round. */
+  :root,
+  .paper {
     --background: 210 21% 95%; /* #EEF1F4 */
     --sidebar: 213 19% 9%; /* #13171C */
     --card: 210 33% 99%; /* #FBFCFD */
@@ -300,6 +302,44 @@
     animation-timing-function: var(--ease-out);
   }
 
+  /* The two sheets of the theme's pile. The one on top changes halfway, when they lie apart the most. */
+  .sheet {
+    transform-origin: top right;
+    transition:
+      translate var(--time-settle) var(--ease-spring),
+      scale var(--time-settle) var(--ease-spring),
+      z-index 0s 90ms;
+  }
+  .sheet-top {
+    z-index: 2;
+    translate: 0 17%;
+  }
+  .sheet-under {
+    z-index: 1;
+    translate: 25% 0;
+    scale: 0.94;
+  }
+  @media (hover: hover) {
+    .sheet-under:hover {
+      translate: 25% -2%;
+    }
+  }
+  /* The marker of a limit glides to where the plan being looked at has it. */
+  .limit {
+    transition: translate var(--time-settle) var(--ease-spring);
+  }
+  /* A workspace's key. Its letter drops in whenever it becomes another one. */
+  .key {
+    box-shadow:
+      inset 0 -9px 0 hsl(var(--shade) / 0.24),
+      0 1px 2px hsl(var(--shade) / 0.2);
+    padding-bottom: 9px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .key-letter {
+      animation: key-letter var(--time-settle) var(--ease-spring);
+    }
+  }
   /* Ink slabs and keys: a thick lower edge, like the hero's panels. */
   .slab {
     box-shadow: 0 7px 0 hsl(var(--slab-edge));
@@ -584,6 +624,14 @@
   animation-duration: var(--time-settle);
   animation-timing-function: var(--ease-out);
 }
+/* A new theme opens over the old one from the button that was pressed (lib/theme.ts). */
+.theme-turns::view-transition-old(root) {
+  animation: none;
+}
+.theme-turns::view-transition-new(root) {
+  animation: turn 560ms ease-in-out both;
+  mix-blend-mode: normal;
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -596,6 +644,22 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes turn {
+  from {
+    clip-path: circle(0 at var(--turn-at));
+  }
+  to {
+    clip-path: circle(var(--turn-to) at var(--turn-at));
+  }
+}
+
+@keyframes key-letter {
+  from {
+    opacity: 0;
+    translate: 0 -40%;
   }
 }
 
