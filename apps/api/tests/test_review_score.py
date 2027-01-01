@@ -188,6 +188,12 @@ def test_findings_are_checked_like_in_the_app(tmp_path: Path) -> None:
     assert [(f["file"], f["start_line"]) for f in only["findings"]] == [(path, 0)]
 
 
+def test_the_model_that_answered_is_kept_next_to_the_one_asked(tmp_path: Path) -> None:
+    _, result = ask(tmp_path / "r.json", answer(), count=1)
+    (only,) = result.values()
+    assert (only["model"], only["answered_by"]) == ("fake/one", "fake-model-v1")
+
+
 def test_one_model_answers_and_nothing_is_recorded() -> None:
     settings = Settings(
         _env_file=None, llm_provider="gemini", gemini_api_key="k", gemini_model="main",
@@ -216,11 +222,28 @@ def test_the_page_shows_the_score_and_its_limits() -> None:
     results["ok-ts-percentile"]["findings"] = [finding(title="Too clever", severity="low")]
     page = render(EXAMPLES, results)
     assert "**19 of 20**" in page and "**1 of 10**" in page
+    assert "after we saw false alarms on these same examples" in page
     assert "We wrote the examples ourselves" in page and "`fake/one`" in page
     (missed,) = [ln for ln in page.splitlines() if ln.startswith("| [`py-sql-order-by`]")]
     assert "**missed**" in missed
     (alarm,) = [ln for ln in page.splitlines() if ln.startswith("| [`ok-ts-percentile`]")]
     assert "**false alarm**" in alarm and "Too clever (low)" in alarm
+
+
+def test_the_page_names_the_model_that_answered_when_it_is_another_one() -> None:
+    """Google answers requests for one Gemini model with a newer one."""
+    results = made_up_results()
+    assert "answered" not in _model_line(render(EXAMPLES, results))
+    for r in results.values():
+        r["answered_by"] = "one"
+    assert "answered" not in _model_line(render(EXAMPLES, results))
+    results["ok-ts-percentile"]["answered_by"] = "one-newer"
+    line = _model_line(render(EXAMPLES, results))
+    assert "`fake/one`" in line and "`one-newer` answered 1 of 30" in line
+
+
+def _model_line(page: str) -> str:
+    return next(ln for ln in page.splitlines() if ln.startswith("Model: "))
 
 
 def test_a_title_can_not_change_the_page() -> None:

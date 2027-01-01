@@ -158,6 +158,7 @@ def _ask(
             return {
                 "date": today,
                 "error": None,
+                "answered_by": result.model,
                 "findings": [asdict(f) for f in result.findings],
                 "tokens": [result.usage.input_tokens, result.usage.output_tokens],
             }

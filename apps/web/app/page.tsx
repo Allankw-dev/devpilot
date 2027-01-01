@@ -104,7 +104,8 @@ export default function Home() {
             </p>
             <ScoreBoard casesUrl={`${config.repoUrl}/blob/main/apps/api/review_score/cases`} />
             <p className="mt-14 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Real pull requests are bigger and messier, so expect less there, and check every finding yourself. Measured on{" "}
+              We improved the review’s instructions after seeing 5 false alarms on these same changes. So expect more of them on your own
+              code, where pull requests are also bigger and messier, and check every finding yourself. Measured on{" "}
               <time dateTime={reviewScore.day}>
                 {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(reviewScore.day))}
               </time>

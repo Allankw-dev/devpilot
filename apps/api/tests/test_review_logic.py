@@ -147,6 +147,18 @@ def test_the_rules_demand_real_lines_honesty_and_distrust() -> None:
         assert phrase in SYSTEM_PROMPT
 
 
+def test_the_rules_keep_guesses_and_wishes_out_of_the_findings() -> None:
+    """Half of the clean changes in the review score once got a finding (docs/REVIEW_SCORE.md)."""
+    for phrase in (
+        "exist but are not shown",  # the words the diff uses for left-out lines
+        "is not missing",
+        "what goes wrong",
+        "goes in not_assessed, not in a finding",
+        "still report a check that the shown code needs and does not make",
+    ):
+        assert phrase in SYSTEM_PROMPT, phrase
+
+
 # ---------- credentials are found by the scanner, not the model ----------
 
 

@@ -5,8 +5,8 @@ to read first, what the change can break, and where the possible bugs are. It al
 code with checked citations.
 
 - **What to read first:** fixed rules, not an AI, order the files: serious findings, many files depending on them, no test reaching them.
-- **Measured, mistakes included:** on 30 small examples of our own, the AI review caught 20 of 20 known bugs, and 5 of 10 changes without a
-  bug got a finding anyway ([every result](docs/REVIEW_SCORE.md)).
+- **Measured, mistakes included:** on 30 small examples of our own, the AI review caught 20 of 20 known bugs, and 2 of 10 changes without a
+  bug got a finding anyway. It was 5 of 10 before we improved the review with these same examples ([every result](docs/REVIEW_SCORE.md)).
 - **Read-only by default:** the only thing it can post is a merge brief, after a person confirms the exact text.
 
 **See a finished review without signing in:** <https://devpilot-online.vercel.app/example>.

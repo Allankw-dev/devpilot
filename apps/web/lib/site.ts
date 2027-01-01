@@ -25,6 +25,6 @@ export const site = {
 /** The result in docs/REVIEW_SCORE.md; a test fails when the two differ. */
 export const reviewScore = {
   bugsCaught: "20 of 20",
-  falseAlarms: "5 of 10",
-  day: "2026-12-13",
+  falseAlarms: "2 of 10",
+  day: "2027-01-01",
 } as const;

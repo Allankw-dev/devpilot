@@ -123,10 +123,12 @@ describe("what the home page says", () => {
     const report = readFileSync(join(process.cwd(), "../../docs/REVIEW_SCORE.md"), "utf8");
     const bugs = /Known bugs caught \| \*\*(\d+ of \d+)\*\*/.exec(report)![1];
     const falseAlarms = /got a finding anyway \| \*\*(\d+ of \d+)\*\*/.exec(report)![1];
-    const day = /Date: (\d{4}-\d{2}-\d{2})/.exec(report)![1];
+    const day = /Date: (?:\d{4}-\d{2}-\d{2} to )?(\d{4}-\d{2}-\d{2})/.exec(report)![1];
     const section = screen.getByRole("region", { name: "How good are the reviews?" });
     expect(section).toHaveTextContent(bugs);
     expect(section).toHaveTextContent(falseAlarms);
     expect(section.querySelector("time")).toHaveAttribute("datetime", day);
+    // Measured on the examples it was improved with: saying so belongs to the figure.
+    expect(section).toHaveTextContent("after seeing 5 false alarms on these same changes");
   });
 });
