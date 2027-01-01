@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## An example review anyone can open (2027-01-01)
+
+To see what DevPilot does you had to sign in and connect a repository. Most people won't do that for a tool they don't know.
+
+- **`/example` is a finished review**: the app's own page with a made-up pull request. Two of its three findings are real bugs and one is wrong on purpose; the page asks which.
+- **It can't show what the product doesn't do.** A test sends the change through the API's real routes and compares the answers with the page's file.
+- **It needs no server and no account.** It is the second page search engines may list. The home page leads to it.
+- **Visits to the home page no longer wake the free server.** Its status box asked for the status on every visit, closed or not. Now it asks once it is opened, and the sign-in page
+  wakes the server instead, where the wait is otherwise felt.
+- A finding without a place on GitHub shows its file without a link.
+
+Checks:
+
+- Web: lint, types, 911 tests (10 more than before) and the production build pass.
+- API: ruff and mypy pass, and the new test with its neighbors (50 tests) passes on PostgreSQL. The API's own code is unchanged, so its whole suite was not run again.
+- In a headless browser (Edge), signed out and with no API running, in light or dark at 1440, 1280, 1024, 768, 390 and 360 px: the page, the question answered, the impact and the
+  changed files opened. Nothing is wider than the screen. The page has its own title, description, canonical address and sharing picture.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The live site may be found (2027-01-01)
 
 - The home page of <https://devpilot-online.vercel.app> now asks to be listed: `NEXT_PUBLIC_SITE_URL` is set at Vercel. Checked on the live site: the home page says `index, follow`,

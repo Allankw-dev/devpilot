@@ -1,0 +1,691 @@
+{
+  "row": {
+    "id": "example-pull",
+    "repository_id": "example-shop",
+    "repository": "example/shop",
+    "number": 42,
+    "title": "Keep people signed in for 30 days",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "author": "maya",
+    "html_url": "",
+    "updated_at": null,
+    "review": {
+      "id": "example-review",
+      "status": "ready",
+      "risk": "high",
+      "open_findings": 3,
+      "serious_findings": 1,
+      "finished_at": null,
+      "stale": false,
+      "error": null,
+      "automatic": false
+    }
+  },
+  "review": {
+    "id": "example-review",
+    "pull_request_id": "example-pull",
+    "status": "ready",
+    "risk": "high",
+    "summary": "People stay signed in for 30 days instead of one. On the way, the check for expired sessions was turned around: it now refuses everyone who just signed in and accepts sessions that have run out. Four other files rely on that check. The cookie gets its lifetime in the wrong unit.",
+    "notes": "Reviewed 5 of 5 changed files.",
+    "head_sha": "e6a41d7000000000000000000000000000000000",
+    "model": null,
+    "files_total": 5,
+    "files_reviewed": 5,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "queued_at": null,
+    "finished_at": null,
+    "error": null,
+    "stale": false,
+    "automatic": false,
+    "findings": [
+      {
+        "id": "example-1",
+        "file": "src/auth/session.ts",
+        "start_line": 6,
+        "end_line": 6,
+        "category": "bug",
+        "severity": "high",
+        "confidence": "high",
+        "title": "The expiry check is the wrong way round",
+        "explanation": "`session.expires > Date.now()` is true for every session that is still valid, so `readSession` returns null for people who just signed in. Sessions that have expired get through.",
+        "suggestion": "Turn the comparison back: `if (session.expires < Date.now()) return null;`",
+        "origin": "ai",
+        "status": "open"
+      },
+      {
+        "id": "example-2",
+        "file": "src/api/login.ts",
+        "start_line": 8,
+        "end_line": 8,
+        "category": "bug",
+        "severity": "medium",
+        "confidence": "medium",
+        "title": "startSession can be called without a user",
+        "explanation": "`checkPassword` returns null when the password is wrong. `startSession(user)` would then save a session that belongs to nobody.",
+        "suggestion": "Check that there is a user before starting the session.",
+        "origin": "ai",
+        "status": "open"
+      },
+      {
+        "id": "example-3",
+        "file": "src/auth/cookies.ts",
+        "start_line": 8,
+        "end_line": 8,
+        "category": "bug",
+        "severity": "medium",
+        "confidence": "high",
+        "title": "The cookie’s lifetime is in milliseconds, but maxAge counts seconds",
+        "explanation": "`DAY` is 86,400,000 milliseconds. The old line divided by 1000, the new one doesn’t, so this asks the browser to keep the cookie a thousand times too long: about 82 years.",
+        "suggestion": "Divide again: `maxAge: (30 * DAY) / 1000`",
+        "origin": "ai",
+        "status": "open"
+      }
+    ]
+  },
+  "brief": {
+    "review_status": "ready",
+    "review_stale": false,
+    "review_read_nothing": false,
+    "reviewed_commit": "e6a41d7000000000000000000000000000000000",
+    "index_status": "ready",
+    "indexed_commit": "4c9b2f0000000000000000000000000000000000",
+    "complete": true,
+    "findings": 3,
+    "unplaced_findings": 0,
+    "files": [
+      {
+        "path": "src/auth/session.ts",
+        "status": "modified",
+        "look_first": true,
+        "findings": 1,
+        "serious": 1,
+        "worst": "high",
+        "state": "known",
+        "is_test": false,
+        "total": 4,
+        "tests": 0
+      },
+      {
+        "path": "src/auth/cookies.ts",
+        "status": "modified",
+        "look_first": true,
+        "findings": 1,
+        "serious": 0,
+        "worst": "medium",
+        "state": "known",
+        "is_test": false,
+        "total": 3,
+        "tests": 1
+      },
+      {
+        "path": "src/api/login.ts",
+        "status": "modified",
+        "look_first": true,
+        "findings": 1,
+        "serious": 0,
+        "worst": "medium",
+        "state": "known",
+        "is_test": false,
+        "total": 0,
+        "tests": 0
+      },
+      {
+        "path": "src/lib/time.ts",
+        "status": "modified",
+        "look_first": true,
+        "findings": 0,
+        "serious": 0,
+        "worst": null,
+        "state": "known",
+        "is_test": false,
+        "total": 14,
+        "tests": 3
+      },
+      {
+        "path": "README.md",
+        "status": "modified",
+        "look_first": false,
+        "findings": 0,
+        "serious": 0,
+        "worst": null,
+        "state": "unread_language",
+        "is_test": false,
+        "total": 0,
+        "tests": 0
+      }
+    ],
+    "can_comment": false,
+    "comment_url": null,
+    "commented_at": null
+  },
+  "impact": {
+    "index_status": "ready",
+    "commit_sha": "4c9b2f0000000000000000000000000000000000",
+    "complete": true,
+    "affected": 11,
+    "untested": 2,
+    "changed_tests": 0,
+    "files": [
+      {
+        "path": "src/lib/time.ts",
+        "status": "modified",
+        "state": "known",
+        "is_test": false,
+        "direct": 6,
+        "total": 14,
+        "tests": 3,
+        "files": [
+          {
+            "path": "src/auth/cookies.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/auth/session.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/orders/invoice.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/orders/reminder.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/reports/daily.ts",
+            "depth": 1
+          },
+          {
+            "path": "tests/time.test.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/api/login.ts",
+            "depth": 2
+          },
+          {
+            "path": "src/api/logout.ts",
+            "depth": 2
+          },
+          {
+            "path": "tests/cookies.test.ts",
+            "depth": 2
+          },
+          {
+            "path": "src/api/admin.ts",
+            "depth": 2
+          },
+          {
+            "path": "src/api/billing.ts",
+            "depth": 2
+          },
+          {
+            "path": "src/api/users.ts",
+            "depth": 2
+          },
+          {
+            "path": "tests/invoice.test.ts",
+            "depth": 2
+          },
+          {
+            "path": "src/api/orders.ts",
+            "depth": 2
+          }
+        ],
+        "truncated": false
+      },
+      {
+        "path": "src/auth/session.ts",
+        "status": "modified",
+        "state": "known",
+        "is_test": false,
+        "direct": 4,
+        "total": 4,
+        "tests": 0,
+        "files": [
+          {
+            "path": "src/api/admin.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/api/billing.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/api/login.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/api/users.ts",
+            "depth": 1
+          }
+        ],
+        "truncated": false
+      },
+      {
+        "path": "src/auth/cookies.ts",
+        "status": "modified",
+        "state": "known",
+        "is_test": false,
+        "direct": 3,
+        "total": 3,
+        "tests": 1,
+        "files": [
+          {
+            "path": "src/api/login.ts",
+            "depth": 1
+          },
+          {
+            "path": "src/api/logout.ts",
+            "depth": 1
+          },
+          {
+            "path": "tests/cookies.test.ts",
+            "depth": 1
+          }
+        ],
+        "truncated": false
+      },
+      {
+        "path": "src/api/login.ts",
+        "status": "modified",
+        "state": "known",
+        "is_test": false,
+        "direct": 0,
+        "total": 0,
+        "tests": 0,
+        "files": [],
+        "truncated": false
+      },
+      {
+        "path": "README.md",
+        "status": "modified",
+        "state": "unread_language",
+        "is_test": false,
+        "direct": 0,
+        "total": 0,
+        "tests": 0,
+        "files": [],
+        "truncated": false
+      }
+    ]
+  },
+  "files": {
+    "files": [
+      {
+        "path": "README.md",
+        "status": "modified",
+        "previous_path": null,
+        "additions": 1,
+        "deletions": 1,
+        "patch_available": true,
+        "truncated": false,
+        "omitted": false,
+        "hunks": [
+          {
+            "header": "@@ -12,3 +12,3 @@",
+            "lines": [
+              {
+                "kind": "ctx",
+                "old_no": 12,
+                "new_no": 12,
+                "text": "## Signing in"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 13,
+                "new_no": 13,
+                "text": ""
+              },
+              {
+                "kind": "del",
+                "old_no": 14,
+                "new_no": null,
+                "text": "You stay signed in for one day."
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 14,
+                "text": "You stay signed in for 30 days."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/api/login.ts",
+        "status": "modified",
+        "previous_path": null,
+        "additions": 1,
+        "deletions": 1,
+        "patch_available": true,
+        "truncated": false,
+        "omitted": false,
+        "hunks": [
+          {
+            "header": "@@ -4,9 +4,9 @@",
+            "lines": [
+              {
+                "kind": "ctx",
+                "old_no": 4,
+                "new_no": 4,
+                "text": "export async function login(form: FormData) {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 5,
+                "new_no": 5,
+                "text": "  const user = await checkPassword(form);"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 6,
+                "new_no": 6,
+                "text": "  if (!user) return failed(\"Wrong email or password\");"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 7,
+                "new_no": 7,
+                "text": ""
+              },
+              {
+                "kind": "ctx",
+                "old_no": 8,
+                "new_no": 8,
+                "text": "  const id = await startSession(user);"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 9,
+                "new_no": 9,
+                "text": "  return redirect(\"/\", {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 10,
+                "new_no": 10,
+                "text": "    cookie: sessionCookie(id),"
+              },
+              {
+                "kind": "del",
+                "old_no": 11,
+                "new_no": null,
+                "text": "    message: \"Signed in for today\","
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 11,
+                "text": "    message: \"Signed in for 30 days\","
+              },
+              {
+                "kind": "ctx",
+                "old_no": 12,
+                "new_no": 12,
+                "text": "  });"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/auth/cookies.ts",
+        "status": "modified",
+        "previous_path": null,
+        "additions": 2,
+        "deletions": 2,
+        "patch_available": true,
+        "truncated": false,
+        "omitted": false,
+        "hunks": [
+          {
+            "header": "@@ -1,11 +1,11 @@",
+            "lines": [
+              {
+                "kind": "ctx",
+                "old_no": 1,
+                "new_no": 1,
+                "text": "import { serialize } from \"cookie\";"
+              },
+              {
+                "kind": "del",
+                "old_no": 2,
+                "new_no": null,
+                "text": "import { HOUR } from \"../lib/time\";"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 2,
+                "text": "import { DAY } from \"../lib/time\";"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 3,
+                "new_no": 3,
+                "text": ""
+              },
+              {
+                "kind": "ctx",
+                "old_no": 4,
+                "new_no": 4,
+                "text": "export function sessionCookie(id: string) {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 5,
+                "new_no": 5,
+                "text": "  return serialize(\"session\", id, {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 6,
+                "new_no": 6,
+                "text": "    httpOnly: true,"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 7,
+                "new_no": 7,
+                "text": "    secure: true,"
+              },
+              {
+                "kind": "del",
+                "old_no": 8,
+                "new_no": null,
+                "text": "    maxAge: (24 * HOUR) / 1000,"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 8,
+                "text": "    maxAge: 30 * DAY,"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 9,
+                "new_no": 9,
+                "text": "  });"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 10,
+                "new_no": 10,
+                "text": "}"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/auth/session.ts",
+        "status": "modified",
+        "previous_path": null,
+        "additions": 3,
+        "deletions": 3,
+        "patch_available": true,
+        "truncated": false,
+        "omitted": false,
+        "hunks": [
+          {
+            "header": "@@ -1,16 +1,16 @@",
+            "lines": [
+              {
+                "kind": "ctx",
+                "old_no": 1,
+                "new_no": 1,
+                "text": "import { db } from \"../lib/db\";"
+              },
+              {
+                "kind": "del",
+                "old_no": 2,
+                "new_no": null,
+                "text": "import { HOUR } from \"../lib/time\";"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 2,
+                "text": "import { DAY } from \"../lib/time\";"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 3,
+                "new_no": 3,
+                "text": "export async function readSession(id: string) {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 4,
+                "new_no": 4,
+                "text": "  const session = await db.sessions.find(id);"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 5,
+                "new_no": 5,
+                "text": "  if (!session) return null;"
+              },
+              {
+                "kind": "del",
+                "old_no": 6,
+                "new_no": null,
+                "text": "  if (session.expires < Date.now()) return null;"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 6,
+                "text": "  if (session.expires > Date.now()) return null;"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 7,
+                "new_no": 7,
+                "text": "  return session.user;"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 8,
+                "new_no": 8,
+                "text": "}"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 9,
+                "new_no": 9,
+                "text": ""
+              },
+              {
+                "kind": "ctx",
+                "old_no": 10,
+                "new_no": 10,
+                "text": "export async function startSession(user: User) {"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 11,
+                "new_no": 11,
+                "text": "  const id = crypto.randomUUID();"
+              },
+              {
+                "kind": "del",
+                "old_no": 12,
+                "new_no": null,
+                "text": "  const expires = Date.now() + 24 * HOUR;"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 12,
+                "text": "  const expires = Date.now() + 30 * DAY;"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 13,
+                "new_no": 13,
+                "text": "  await db.sessions.add({ id, user, expires });"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 14,
+                "new_no": 14,
+                "text": "  return id;"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 15,
+                "new_no": 15,
+                "text": "}"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/lib/time.ts",
+        "status": "modified",
+        "previous_path": null,
+        "additions": 1,
+        "deletions": 0,
+        "patch_available": true,
+        "truncated": false,
+        "omitted": false,
+        "hunks": [
+          {
+            "header": "@@ -1,2 +1,3 @@",
+            "lines": [
+              {
+                "kind": "ctx",
+                "old_no": 1,
+                "new_no": 1,
+                "text": "export const MINUTE = 60 * 1000;"
+              },
+              {
+                "kind": "ctx",
+                "old_no": 2,
+                "new_no": 2,
+                "text": "export const HOUR = 60 * MINUTE;"
+              },
+              {
+                "kind": "add",
+                "old_no": null,
+                "new_no": 3,
+                "text": "export const DAY = 24 * HOUR;"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "complete": true,
+    "withheld_lines": 0,
+    "files_url": ""
+  }
+}

@@ -81,7 +81,7 @@ export function ChangedFiles({
           )}
         </h2>
         <div className="flex items-center gap-2">
-          {files.data && (
+          {files.data?.files_url && (
             <a
               href={files.data.files_url}
               target="_blank"

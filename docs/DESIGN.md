@@ -116,6 +116,8 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
   down instead of lying across. The blocks say everything in words, so the cables are decoration for a screen reader.
 - **Every task is a slip of paper on a rail, and the chosen one a receipt** (`tasks/slips.tsx`, `receipt.tsx`). The longer a run took, the longer its slip, by the square root, so
   that one timeout doesn't flatten the rest. The rail is for the mouse: the list below has the same runs for the keyboard and screen readers. Torn edges come from `torn()`.
+- **The public example is the product itself** (`components/example`): the review page's own parts, with their answers already filled in. Don't copy them for a public page. The
+  question which finding is wrong shows the code right under it, so nobody has to leave the question to answer it.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back. Making someone an admin or
   owner asks too, and says what they will be able to do.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.

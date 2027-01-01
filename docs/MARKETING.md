@@ -38,13 +38,13 @@ Several other products are called DevPilot, one of them an AI coding tool. Alway
 
 ## Search engines
 
-Every page asks not to be listed. Only the home page asks to be, and only when the site is built with its public address. So a private server,
+Every page asks not to be listed. Only the home page and the example ask to be, and only when the site is built with its public address. So a private server,
 or a copy someone runs, never appears in search results.
 
 **When the online server works from end to end**, and not before:
 
 1. Set `NEXT_PUBLIC_SITE_URL` to the web app's address and build again. `https://<address>/robots.txt` now names the sitemap, and
-   `https://<address>/sitemap.xml` lists the home page.
+   `https://<address>/sitemap.xml` lists the home page and the example.
 2. In [Google Search Console](https://search.google.com/search-console) add the address as a **URL prefix**, choose **HTML tag**, put the code from
    its `content="…"` in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, build again, then choose **Verify**. Submit `sitemap.xml` there.
 3. In [Bing Webmaster Tools](https://www.bing.com/webmasters) import the site from Search Console. ChatGPT, Claude and Perplexity use their own
@@ -53,6 +53,15 @@ or a copy someone runs, never appears in search results.
 **To list another page**, give it its own `title`, `description`, `alternates.canonical` and `robots`, as `app/page.tsx` does, and add it to
 `app/sitemap.ts`. `tests/seo.test.tsx` names the pages that may be listed. Add one only when it answers something people search for better than
 what they find today, preferably with our own measurements.
+
+## The example review
+
+`/example` shows a finished review without signing in, for everyone who won't connect a repository to a tool they don't know yet. It is the app's own review page with a made-up
+pull request, and it asks no server anything, so it works while the free server sleeps or is down.
+
+- **Made up, and said so on the page:** the shop, the change and its three findings. Two are real bugs. One is wrong on purpose, because a real review is sometimes too.
+- **Not made up:** everything else is what the API answers. `apps/api/tests/test_public_example.py` sends the change through the real routes and fails when the page's file
+  (`apps/web/lib/example-review.json`) says something else. That test also writes the file; don't edit it by hand.
 
 ## Where a post may go
 
