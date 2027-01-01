@@ -54,9 +54,7 @@ def _repository(
     )
 
 
-def _newer_pull_request(
-    db: Session, repo: Repository, item: dict[str, Any]
-) -> PullRequest | None:
+def _newer_pull_request(db: Session, repo: Repository, item: dict[str, Any]) -> PullRequest | None:
     """The stored pull request, if it is newer than this event. GitHub doesn't promise to deliver
     events in order, and a late one must not put old data back."""
     pr = db.scalar(
@@ -64,12 +62,9 @@ def _newer_pull_request(
             PullRequest.repo_id == repo.id, PullRequest.number == int(item["number"])
         )
     )
-    if pr is None or pr.gh_updated_at is None:
+    if pr is None or not sync.is_outdated(pr.gh_updated_at, sync.ts(item.get("updated_at"))):
         return None
-    stored, sent = pr.gh_updated_at, sync.ts(item.get("updated_at"))
-    if stored.tzinfo is None:
-        stored = stored.replace(tzinfo=UTC)  # SQLite returns naive datetimes
-    return pr if sent is not None and sent < stored else None
+    return pr
 
 
 def process_event(
@@ -112,6 +107,12 @@ def process_event(
     if repo is None:
         return "ignored: unknown repository"
 
+    # GitHub sends several events at once: take those of one repository one at a time, so each sees
+    # what the one before it stored.
+    db.execute(
+        select(Repository.id).where(Repository.id == repo.id).with_for_update(key_share=True)
+    )
+
     if event == "repository":
         sync.apply_repo_fields(repo, payload["repository"])
         return "repository updated"
@@ -133,11 +134,6 @@ def process_event(
 
     if event == "pull_request" and isinstance(payload.get("pull_request"), dict):
         item = payload["pull_request"]
-        # GitHub sends several events at once for a new pull request: take them one at a time, or
-        # two would both insert it and the second would fail.
-        db.execute(
-            select(Repository.id).where(Repository.id == repo.id).with_for_update(key_share=True)
-        )
         pr = _newer_pull_request(db, repo, item)
         head_sha = None
         late_event = pr is not None
