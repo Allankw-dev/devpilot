@@ -3,6 +3,22 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Python imports point at the right file (2027-01-01)
+
+- **The standard library is no longer taken for a file of the same name.** In the package `flask`, `import typing` was linked to `flask/typing.py`, so that file seemed to have users
+  it doesn't have. Files run as scripts still find each other, unless the package's own file has a standard library name.
+- **A missing file of the repository's own package says "file not found"** instead of counting as an outside package. A folder needs an `__init__.py` to count as such a package, because
+  `alembic/` and the like often hold only scripts.
+- Maps don't have to be built again: which file an import means is decided when the map is read.
+- Known: inside a package, an outside package with the name of a file there is still linked to that file. Django's `proj/celery.py` is an example. Imports alone don't tell the two apart.
+
+Checks:
+
+- Read with the old and the new code: DevPilot and four public projects. Wrong matches removed: 26 imports in Flask, 8 in Celery, 4 in DevPilot. Nothing changed in HTTPX and the
+  full-stack FastAPI template. No import in them became "file not found".
+- API: the whole suite on PostgreSQL 16 (2,194 passed, 11 skipped), migrations, ruff and mypy pass.
+- The web app is unchanged, so its tests were not run here; CI runs them.
+
 ## Fewer false alarms in reviews (2027-01-01)
 
 In the first measurement, 5 of 10 changes without a bug got a finding anyway.

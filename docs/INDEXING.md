@@ -97,7 +97,8 @@ member of the organization, viewers included:
 
 What it cannot see: other languages, imports built at run time, and path aliases other than `@/` and `~/`
 (they are listed as external packages). A file in an unread language answers `analyzed: false`, so an empty
-list is never mistaken for "nothing depends on this". The impact list is evidence from import statements,
+list is never mistaken for "nothing depends on this". In a Python package, an outside package with the name
+of a file there is linked to that file (Django's `proj/celery.py`); the standard library is not. The impact list is evidence from import statements,
 not a guarantee of what will break. Python's standard library shows up among the external packages, because
 an import statement alone cannot tell `os` from `fastapi`.
 

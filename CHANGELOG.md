@@ -237,6 +237,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
   network, and Redis has no password.
 
+- **Wrong links in "what can this change break"**: in a Python package, `import logging` or `import typing` was taken for the
+  package's own file of that name, so files that have nothing to do with a change were listed under it. And an import of a
+  missing file of the repository's own package was counted as an outside package; it now says "file not found".
 - **Fewer false alarms in code reviews**: the AI wasn't told which unchanged lines a diff leaves out, so it could call
   a class undefined that was defined just above. Those lines are now named, and the review is asked to report only what
   can really go wrong. The review score also says which model really answered.
