@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import type { Metadata } from "next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/system-status", () => ({ SystemStatus: () => null }));
+vi.mock("@/components/system-status", () => ({ StatusBox: () => null }));
 
 const ADDRESS = "https://devpilot.example";
 
@@ -13,13 +13,14 @@ const ADDRESS = "https://devpilot.example";
 async function site(address: string) {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", address);
-  const [layout, home, robots, sitemap] = await Promise.all([
+  const [layout, home, robots, sitemap, example] = await Promise.all([
     import("@/app/layout"),
     import("@/app/page"),
     import("@/app/robots"),
     import("@/app/sitemap"),
+    import("@/app/example/page"),
   ]);
-  return { layout: layout.metadata as Metadata, home: home.metadata as Metadata, Home: home.default, robots: robots.default(), sitemap: sitemap.default() };
+  return { layout: layout.metadata as Metadata, home: home.metadata as Metadata, Home: home.default, example: example.metadata as Metadata, Example: example.default, robots: robots.default(), sitemap: sitemap.default() };
 }
 
 // The first load compiles the page and everything it uses, which can take seconds on a busy computer.
@@ -34,7 +35,9 @@ afterEach(() => {
 
 describe("a copy without a public address, such as someone's own server", () => {
   it("asks search engines to list nothing, and lets them read that request", async () => {
-    const { layout, home, robots, sitemap } = await site("");
+    const { layout, home, example, robots, sitemap } = await site("");
+    expect(example.robots).toEqual({ index: false, follow: false });
+    expect(example.alternates).toBeUndefined();
     expect(layout.robots).toEqual({ index: false, follow: false });
     expect(home.robots).toEqual({ index: false, follow: false });
     expect(home.alternates).toBeUndefined();
@@ -44,13 +47,15 @@ describe("a copy without a public address, such as someone's own server", () => 
 });
 
 describe("the public site", () => {
-  it("lists the home page and nothing else", async () => {
-    const { layout, home, robots, sitemap } = await site(ADDRESS);
+  it("lists the home page and the example, and nothing else", async () => {
+    const { layout, home, example, robots, sitemap } = await site(ADDRESS);
     expect(home.robots).toEqual({ index: true, follow: true });
     expect(home.alternates?.canonical).toBe("/");
     expect(String(layout.metadataBase)).toBe(`${ADDRESS}/`);
     expect(layout.robots).toEqual({ index: false, follow: false });
-    expect(sitemap).toEqual([{ url: `${ADDRESS}/` }]);
+    expect(example.robots).toEqual({ index: true, follow: true });
+    expect(example.alternates?.canonical).toBe("/example");
+    expect(sitemap).toEqual([{ url: `${ADDRESS}/` }, { url: `${ADDRESS}/example` }]);
     expect(robots.sitemap).toBe(`${ADDRESS}/sitemap.xml`);
   });
 
@@ -64,6 +69,18 @@ describe("the public site", () => {
     expect(home.openGraph).toMatchObject({ url: "/", description: home.description });
   });
 
+  it("gives the example its own title and description, which fit too", async () => {
+    const { home, example, Example } = await site(ADDRESS);
+    const title = (example.title as { absolute: string }).absolute;
+    expect(title).toContain("DevPilot AI");
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(example.description).not.toBe(home.description);
+    expect(example.description!.length).toBeGreaterThan(70);
+    expect(example.description!.length).toBeLessThanOrEqual(160);
+    render(<Example />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
   it.each(["devpilot.example", "http://devpilot.example", "https://devpilot.example/app", "https://devpilot.example/?a=1"])(
     "stops the build when the address is written as %s",
     async (address) => {
@@ -72,11 +89,11 @@ describe("the public site", () => {
   );
 });
 
-it("no page but the home page opts in to search results", () => {
+it("no page but the home page and the example opts in to search results", () => {
   const app = join(process.cwd(), "app");
   const pages = readdirSync(app, { recursive: true, encoding: "utf8" }).filter((f) => /(page|layout)\.tsx$/.test(f));
   expect(pages.length).toBeGreaterThan(10);
-  expect(pages.filter((f) => /robots/.test(readFileSync(join(app, f), "utf8"))).sort()).toEqual(["layout.tsx", "page.tsx"]);
+  expect(pages.filter((f) => /robots/.test(readFileSync(join(app, f), "utf8"))).sort()).toEqual([join("example", "page.tsx"), "layout.tsx", "page.tsx"]);
 });
 
 describe("what the home page says", () => {

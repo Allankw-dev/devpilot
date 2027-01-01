@@ -1,13 +1,14 @@
 import type { PullRequestRow, Review } from "@/lib/api";
 
-/** Where a finding's lines are on GitHub, at the reviewed commit when known. */
+/** Where a finding's lines are on GitHub, at the reviewed commit when known. Null for the example, which is on no server. */
 export function findingLink(
   row: Pick<PullRequestRow, "html_url" | "number">,
   review: Pick<Review, "head_sha">,
   file: string,
   startLine: number,
   endLine: number,
-): string {
+): string | null {
+  if (!row.html_url) return null;
   const repoUrl = row.html_url.replace(/\/pull\/\d+$/, "");
   const ref = review.head_sha ?? "HEAD";
   const path = file.split("/").map(encodeURIComponent).join("/");
@@ -36,7 +37,7 @@ export function reviewToMarkdown(row: PullRequestRow, review: Review): string {
     lines.push(
       "",
       `### [${f.severity.toUpperCase()}] ${f.title}`,
-      `[${where}](${link}) · ${f.category} · confidence ${f.confidence}${origin}`,
+      `${link ? `[${where}](${link})` : `\`${where}\``} · ${f.category} · confidence ${f.confidence}${origin}`,
       "",
       f.explanation,
     );

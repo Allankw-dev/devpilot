@@ -2,7 +2,7 @@ import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { SystemStatus } from "@/components/system-status";
+import { StatusBox, SystemStatus } from "@/components/system-status";
 import { api } from "@/lib/api";
 
 const healthy = {
@@ -49,4 +49,20 @@ it("asks again when someone comes back to the page", async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(screen.getByText("Unreachable")).toBeInTheDocument();
+});
+
+it("asks nothing while its box is closed: on a free plan every question wakes the server", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StatusBox />
+    </QueryClientProvider>,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(api.health).not.toHaveBeenCalled();
+  const box = screen.getByText("Service status").closest("details")!;
+  box.open = true;
+  act(() => void box.dispatchEvent(new Event("toggle")));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(api.health).toHaveBeenCalledOnce();
+  expect(screen.getByText("Database")).toBeInTheDocument();
 });

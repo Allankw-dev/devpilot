@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ViewTransition } from "react";
 
-import { BrandMark } from "@/components/brand-mark";
 import { BriefStory } from "@/components/landing/brief-story";
 import { FollowChange } from "@/components/landing/follow-change";
 import { HeroScene } from "@/components/landing/hero-scene";
 import { Magnetic } from "@/components/landing/magnetic";
 import { ScoreBoard } from "@/components/landing/score-board";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
-import { SystemStatus } from "@/components/system-status";
+import { SiteFooter, SiteHeader } from "@/components/landing/site-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { config } from "@/lib/config";
 import { reviewScore, site, siteUrl } from "@/lib/site";
@@ -54,23 +53,7 @@ export default function Home() {
       )}
       <SmoothScroll />
       <div className="sidebar-ink relative overflow-clip bg-sidebar">
-        <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <BrandMark className="h-8 w-8" />
-            <span className="whitespace-nowrap text-sm font-semibold">{config.productName}</span>
-          </Link>
-          <nav aria-label="Site" className="flex items-center gap-1 text-sm">
-            <a href={config.docsUrl} className="rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground">
-              Docs
-            </a>
-            <a href={config.repoUrl} className="hidden rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground sm:block">
-              GitHub
-            </a>
-            <Link href="/login" className="whitespace-nowrap rounded-md bg-primary px-3.5 py-1.5 font-medium text-primary-foreground hover:bg-primary/90">
-              Sign in
-            </Link>
-          </nav>
-        </header>
+        <SiteHeader />
 
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-16">
           <div className="rise relative z-10">
@@ -87,11 +70,17 @@ export default function Home() {
                   Sign in
                 </Link>
               </Magnetic>
-              <a href={config.guideUrl} className={cn(buttonVariants({ variant: "outline", size: "md" }), "h-10 border-border bg-transparent px-5 hover:bg-muted")}>
+              <Link href="/example" className={cn(buttonVariants({ variant: "outline", size: "md" }), "h-10 border-border bg-transparent px-5 hover:bg-muted")}>
+                See an example
+              </Link>
+            </div>
+            <p className="mt-6 text-sm text-muted-foreground">
+              The example opens without signing in. Before your own pull request, read{" "}
+              <a href={config.guideUrl} className="text-primary underline underline-offset-2">
                 Getting started
               </a>
-            </div>
-            <p className="mt-6 text-sm text-muted-foreground">Open source under Apache-2.0. You can also run it on your own machine with Docker Compose.</p>
+              . Open source under Apache-2.0: you can also run it yourself with Docker Compose.
+            </p>
           </div>
           <ViewTransition name="hero-art" share="morph" default="none">
             <HeroScene className="mx-auto w-full max-w-xl" />
@@ -145,31 +134,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-6xl px-6 py-12">
-        <div className="flex flex-wrap items-start justify-between gap-8">
-          <div className="space-y-2 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">{config.productName}</p>
-            <p>Open source under the Apache License 2.0.</p>
-            <p className="flex gap-4">
-              <a className="hover:text-foreground" href={config.docsUrl}>
-                Docs
-              </a>
-              <a className="hover:text-foreground" href={config.repoUrl}>
-                GitHub
-              </a>
-              <a className="hover:text-foreground" href={`${config.repoUrl}/blob/main/SECURITY.md`}>
-                Security
-              </a>
-            </p>
-          </div>
-          <details className="w-full max-w-xs rounded-lg border border-border bg-card px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">Service status</summary>
-            <div className="mt-3">
-              <SystemStatus />
-            </div>
-          </details>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

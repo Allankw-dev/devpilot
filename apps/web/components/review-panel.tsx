@@ -29,7 +29,7 @@ function FindingItem({
   onShowInDiff,
 }: {
   finding: Finding;
-  link: string;
+  link: string | null; // null: the example's code is on no server
   canEdit: boolean;
   busy: boolean;
   onToggle: () => void;
@@ -53,11 +53,15 @@ function FindingItem({
       </div>
       <h3 className="mt-2.5 text-[1.0625rem] font-semibold leading-snug tracking-[-0.005em]">{finding.title}</h3>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a href={link} target="_blank" rel="noopener noreferrer" className="group/place inline-flex min-w-0 items-center gap-1.5 hover:underline">
+        {link ? (
+          <a href={link} target="_blank" rel="noopener noreferrer" className="group/place inline-flex min-w-0 items-center gap-1.5 hover:underline">
+            <FilePath path={findingPlace(finding)} />
+            <ExternalLink aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground group-hover/place:text-foreground" />
+            <span className="sr-only">on GitHub</span>
+          </a>
+        ) : (
           <FilePath path={findingPlace(finding)} />
-          <ExternalLink aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground group-hover/place:text-foreground" />
-          <span className="sr-only">on GitHub</span>
-        </a>
+        )}
         {/* The file and lines of every finding are checked against the real diff before it is stored. */}
         <span className={cn("inline-flex items-center gap-1 text-xs", hasLines ? "text-success" : "text-muted-foreground")}>
           {hasLines ? <FileCheck aria-hidden className="h-3.5 w-3.5" /> : <FileText aria-hidden className="h-3.5 w-3.5" />}

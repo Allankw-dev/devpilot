@@ -4,6 +4,7 @@ import { ViewTransition } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { HeroArt } from "@/components/hero-art";
 import { LoginForm } from "@/components/login-form";
+import { WakeServer } from "@/components/system-status";
 import { config } from "@/lib/config";
 import { supabaseConfigured } from "@/lib/supabase/env";
 
@@ -18,6 +19,7 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <WakeServer />
       <section className="sidebar-ink hidden flex-col justify-between bg-sidebar p-10 lg:flex">
         <Link href="/" className="flex items-center gap-2.5">
           <BrandMark className="h-8 w-8" />
