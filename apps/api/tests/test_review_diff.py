@@ -82,10 +82,37 @@ def test_rendering_shows_new_line_numbers_markers_and_removed_lines() -> None:
     (f,) = files(make_pr_file("auth.py", PATCH, deletions=1)).files
     lines = f.text.splitlines()
     assert lines[0] == "=== auth.py (modified, +3 -1) ==="
-    assert lines[1] == "@@ -10,6 +10,9 @@"
+    assert lines[1:3] == ["[lines 1 to 9 exist but are not shown]", "@@ -10,6 +10,9 @@"]
     assert "   11 +     ok = user.password == password" in lines
     assert "   10       user = find(user)" in lines
     assert "      -     ok = check(user, password)" in lines  # removed: no number
+
+
+def test_left_out_lines_are_said_so_the_model_does_not_call_them_missing() -> None:
+    """A class defined between two changed places was once reported as never defined."""
+    patch = "@@ -1,2 +1,3 @@\n a\n+b\n c\n@@ -4,2 +5,1 @@\n-x\n y\n@@ -40,1 +40,2 @@\n z\n+w"
+    (f,) = files(make_pr_file("a.py", patch)).files
+    notes = [(i, ln) for i, ln in enumerate(f.text.splitlines()) if ln.startswith("[")]
+    assert [text for _, text in notes] == [
+        "[line 4 exists but is not shown]",
+        "[lines 6 to 39 exist but are not shown]",
+    ]
+    assert all(f.text.splitlines()[i + 1].startswith("@@") for i, _ in notes)
+    assert f.visible == {1, 2, 3, 5, 40, 41}  # a finding still can't point at a left-out line
+
+
+def test_a_new_file_has_nothing_left_out() -> None:
+    (f,) = files(make_pr_file("a.py", "@@ -0,0 +1,2 @@\n+a\n+b", status="added")).files
+    assert "not shown" not in f.text
+
+
+def test_a_place_where_lines_were_only_removed_counts_what_is_left_out_right() -> None:
+    patch = "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,2 +9,0 @@\n-x\n-y\n@@ -20,1 +18,1 @@\n-p\n+q"
+    (f,) = files(make_pr_file("a.py", patch)).files
+    assert [ln for ln in f.text.splitlines() if ln.startswith("[")] == [
+        "[lines 2 to 9 exist but are not shown]",
+        "[lines 10 to 17 exist but are not shown]",
+    ]
 
 
 def test_renamed_files_say_where_they_came_from() -> None:

@@ -17,8 +17,9 @@ The home page, the README, posts and emails all start from this page. If one of 
 
 1. **The reading order isn't an AI's opinion.** Fixed rules put files on top because of serious findings, the number of files that depend on them,
    or no test reaching them. Without an AI key it still works, from the dependency map ([`REVIEWS.md`](REVIEWS.md)).
-2. **We publish how often the review is wrong.** 20 of 20 known bugs caught, and 5 of 10 changes without a bug got a finding anyway, on small
-   examples we wrote ourselves ([`REVIEW_SCORE.md`](REVIEW_SCORE.md)). Always give both numbers, and say who wrote the examples.
+2. **We publish how often the review is wrong.** 20 of 20 known bugs caught, and 2 of 10 changes without a bug got a finding anyway, on small
+   examples we wrote ourselves ([`REVIEW_SCORE.md`](REVIEW_SCORE.md)). Always give both numbers, and say who wrote the examples. Never present "from 5 to 2" as proof:
+   the review was improved with these same examples.
 3. **It stays out of your repository.** It reads. The one thing it can post is a merge brief, after an admin allows it and a person confirms
    the exact text ([`GITHUB.md`](GITHUB.md)).
 

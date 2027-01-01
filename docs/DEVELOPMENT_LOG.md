@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## Fewer false alarms in reviews (2027-01-01)
+
+In the first measurement, 5 of 10 changes without a bug got a finding anyway.
+
+- **The diff now says what it leaves out.** The model called a class undefined that stood just above the lines it was shown. It now reads "lines 20 to 35 exist but are not shown".
+- **The review reports only what can really go wrong**, with an input that can occur. What only unseen code can answer goes under "Not assessed".
+- **Measured again with the same 30 examples:** 20 of 20 bugs caught as before, 2 of 10 false alarms instead of 5, none of them critical or high. The review was improved with these
+  same examples, so the figure flatters it, and the results page, the README and the home page say so.
+- **The results page says which model answered.** `gemini-3.5-flash` was asked and Google reported `gemini-3.6-flash` every time. That wasn't recorded in December, so a part of the
+  difference may come from the model.
+- Two false alarms are left: one asks for a check the types already make, one asks the code to enforce a limit that only the description mentions.
+  That second one is debatable. The examples stay as they are, so that the score can be compared.
+
+Checks:
+
+- The review score was measured with the real provider, one try for each of the 30 examples.
+- API: the whole suite on PostgreSQL 16 (2,184 passed, 11 skipped), migrations, ruff and mypy pass.
+- Web: lint, types, 929 tests and the production build pass. Tests compare the site's figures and all 30 examples with the results page.
+- Not checked: pull requests the review was not improved with. There is one try per example.
+
 ## People can delete their own account (2027-01-01)
 
 The privacy page had to say that someone must write an email to have their account deleted.

@@ -170,9 +170,30 @@ def _render_hunk(hunk: Hunk) -> list[str]:
     return block
 
 
+def _new_side(hunk: Hunk) -> tuple[int, int]:
+    """The first and last new-file line a hunk covers. A hunk that only removes lines covers none:
+    its header names the line before them, so "first" is the one after that."""
+    shown = [ln.new_no for ln in hunk.lines if ln.new_no is not None]
+    if shown:
+        return shown[0], shown[-1]
+    match = _HUNK.match(hunk.header)
+    before = int(match.group(2)) if match else 0
+    return before + 1, before
+
+
+def _left_out(first: int, last: int) -> list[str]:
+    """Said in the diff, or the model takes what it can't see for something that isn't there."""
+    if last < first:
+        return []
+    if last == first:
+        return [f"[line {first} exists but is not shown]"]
+    return [f"[lines {first} to {last} exist but are not shown]"]
+
+
 def render_file(fd: FileDiff, budget: int) -> RenderedFile:
-    """The diff of one file as numbered text. Lines that look like credentials are withheld.
-    Stops adding hunks once `budget` characters are used."""
+    """The diff of one file as numbered text. Lines that look like credentials are withheld, and
+    unchanged lines the diff leaves out are named. Stops adding hunks once `budget` characters
+    are used."""
     header = f"=== {fd.path} ({fd.status}"
     if fd.previous_path:
         header += f" from {fd.previous_path}"
@@ -182,14 +203,17 @@ def render_file(fd: FileDiff, budget: int) -> RenderedFile:
     visible: set[int] = set()
     added: set[int] = set()
     truncated = False
+    covered = 0  # the last new-file line dealt with so far
     for hunk in fd.hunks:
-        block = _render_hunk(hunk)
+        first, last = _new_side(hunk)
+        block = _left_out(covered + 1, first - 1) + _render_hunk(hunk)
         size = sum(len(x) + 1 for x in block)
         if used + size > budget and used > len(header):
             truncated = True
             break
         out.extend(block)
         used += size
+        covered = last
         visible.update(ln.new_no for ln in hunk.lines if ln.new_no is not None)
         added.update(ln.new_no for ln in hunk.lines if ln.kind == "add" and ln.new_no is not None)
     if truncated:

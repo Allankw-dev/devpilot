@@ -237,6 +237,9 @@ everything sits under Unreleased. Day-by-day detail and test numbers are in
 - PostgreSQL and Redis from `docker compose up` now listen on this machine only (`127.0.0.1` and `::1`). They were reachable from your
   network, and Redis has no password.
 
+- **Fewer false alarms in code reviews**: the AI wasn't told which unchanged lines a diff leaves out, so it could call
+  a class undefined that was defined just above. Those lines are now named, and the review is asked to report only what
+  can really go wrong. The review score also says which model really answered.
 - **The API could freeze when many requests arrived together**: each held a database connection while waiting for a second
   one, so with 100 people at once half of the requests failed after 30 seconds. Requests now take turns, and some
   connections stay free.

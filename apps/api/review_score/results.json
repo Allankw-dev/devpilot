@@ -1,657 +1,648 @@
 {
  "ok-py-atomic-stock": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
-  "findings": [
-   {
-    "category": "bug",
-    "confidence": "high",
-    "end_line": 22,
-    "explanation": "`reserve()` raises `SoldOut(event_id)` when an update fails, and `tests/test_seats.py` imports `SoldOut` from `events.seats`. However, `SoldOut` is neither defined nor imported in `events/seats.py`, which will cause a `NameError` or `ImportError` at runtime.",
-    "file": "events/seats.py",
-    "origin": "ai",
-    "severity": "high",
-    "start_line": 22,
-    "suggestion": "Define `SoldOut` in `events/seats.py` (e.g. `class SoldOut(Exception): pass`) or import it from the module where it is declared.",
-    "title": "`SoldOut` exception is referenced but not defined or imported"
-   }
-  ],
-  "key": "50ffabf0d17f0d8f",
+  "findings": [],
+  "key": "545eb89def72dd4b",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1516,
-   2958
+   1727,
+   4592
   ]
  },
  "ok-py-invite-expiry": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
-  "findings": [
-   {
-    "category": "maintainability",
-    "confidence": "medium",
-    "end_line": 16,
-    "explanation": "Changing `is_open(invite: Invite)` to `is_open(invite: Invite, now: datetime)` makes `now` a required positional argument. If any other files in the codebase call `is_open(invite)` without a second argument, they will fail with a `TypeError`. Making `now` optional with a default value (e.g. current UTC time) maintains backward compatibility and simplifies standard calls.",
-    "file": "teams/invites.py",
-    "origin": "ai",
-    "severity": "medium",
-    "start_line": 14,
-    "suggestion": "from datetime import UTC, datetime, timedelta\n\ndef is_open(invite: Invite, now: datetime | None = None) -> bool:\n    \"\"\"Whether the invitation can still be accepted. It ends exactly seven days after it was made.\"\"\"\n    if now is None:\n        now = datetime.now(UTC)\n    return not invite.accepted and now < invite.created_at + LIFETIME",
-    "title": "Missing default value for `now` in `is_open` signature"
-   }
-  ],
-  "key": "00693e269f06d4e2",
+  "findings": [],
+  "key": "a2a41673622836ba",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1463,
-   3700
+   1689,
+   2192
   ]
  },
  "ok-py-retry-with-key": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
+  "error": null,
+  "findings": [],
+  "key": "5ba4d78501c74d59",
+  "model": "gemini/gemini-3.5-flash",
+  "tokens": [
+   1919,
+   3904
+  ]
+ },
+ "ok-py-shared-helper": {
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
+  "error": null,
+  "findings": [],
+  "key": "0267e66ee8376aa0",
+  "model": "gemini/gemini-3.5-flash",
+  "tokens": [
+   1774,
+   712
+  ]
+ },
+ "ok-py-sort-allowlist": {
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
+  "error": null,
+  "findings": [],
+  "key": "27a961a19222a41b",
+  "model": "gemini/gemini-3.5-flash",
+  "tokens": [
+   1478,
+   1230
+  ]
+ },
+ "ok-ts-default-kept-zero": {
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "error_handling",
     "confidence": "medium",
-    "end_line": 27,
-    "explanation": "The retry loop only handles `httpx.TimeoutException`. Other transient network issues (such as `httpx.ConnectError` or connection resets) and HTTP 5xx errors (such as 502 Bad Gateway or 504 Gateway Timeout) will raise immediately without triggering a retry, even though using an idempotency key makes retrying these safe.",
-    "file": "payments/refunds.py",
-    "origin": "ai",
-    "severity": "low",
-    "start_line": 21,
-    "suggestion": "Consider catching `httpx.RequestError` to include network errors in addition to timeouts, or retrying on transient 5xx status codes when appropriate.",
-    "title": "Transient network errors and 5xx responses bypass retry logic"
-   }
-  ],
-  "key": "6cea1887580429f6",
-  "model": "gemini/gemini-3.5-flash",
-  "tokens": [
-   1722,
-   3851
-  ]
- },
- "ok-py-shared-helper": {
-  "date": "2026-12-13",
-  "error": null,
-  "findings": [],
-  "key": "0a1d3019fd05a795",
-  "model": "gemini/gemini-3.5-flash",
-  "tokens": [
-   1577,
-   1462
-  ]
- },
- "ok-py-sort-allowlist": {
-  "date": "2026-12-13",
-  "error": null,
-  "findings": [],
-  "key": "05e39e9d89615bf8",
-  "model": "gemini/gemini-3.5-flash",
-  "tokens": [
-   1270,
-   1628
-  ]
- },
- "ok-ts-default-kept-zero": {
-  "date": "2026-12-13",
-  "error": null,
-  "findings": [
-   {
-    "category": "error_handling",
-    "confidence": "high",
     "end_line": 11,
-    "explanation": "If `team` or `team.settings` is `undefined` or `null` at runtime (e.g. if a team object lacks a `settings` property), accessing `team.retries` in `retriesLeft` will throw a `TypeError: Cannot read properties of undefined (reading 'retries')`.",
+    "explanation": "If `team` or `team.settings` is `undefined` or `null` (for example, if a team has no settings configured or loaded from the database), calling `retriesLeft(job.attempts, team.settings)` will throw a runtime `TypeError: Cannot read properties of undefined (reading 'retries')`.",
     "file": "src/jobs/retries.ts",
     "origin": "ai",
     "severity": "medium",
     "start_line": 9,
-    "suggestion": "Use optional chaining and allow `team` to be optional: `export function retriesLeft(attempts: number, team?: TeamSettings): number { const retries = team?.retries ?? DEFAULT_RETRIES; return Math.max(0, retries + 1 - attempts); }`",
-    "title": "Unsafe property access when team settings are undefined"
+    "suggestion": "Allow `team` to be optional or nullable (`team?: TeamSettings | null`) and use optional chaining when accessing `retries`: `const retries = team?.retries ?? DEFAULT_RETRIES;`.",
+    "title": "retriesLeft throws TypeError if team or settings is null or undefined"
    }
   ],
-  "key": "cafd1a4ff24ef943",
+  "key": "0d2dd2405e375985",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1293,
-   2702
+   1501,
+   4001
   ]
  },
  "ok-ts-notify-all": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "logic",
     "confidence": "high",
     "end_line": 12,
-    "explanation": "The pull request description specifies that notifications should be sent to at most 20 reviewers per document. However, notifyReviewers processes the full reviewers array without slicing or capping it to 20 items.",
+    "explanation": "The PR objective specifies notifying at most 20 reviewers per document. However, notifyReviewers iterates over the full reviewers array without truncating it. When a document has many reviewers, Promise.allSettled will attempt to send all notifications concurrently, violating the stated limit and potentially causing rate-limiting or network performance issues.",
     "file": "src/documents/notify.ts",
     "origin": "ai",
     "severity": "medium",
-    "start_line": 4,
-    "suggestion": "Cap the list of reviewers to 20 before mapping over them, e.g. `const targets = reviewers.slice(0, 20);` and run `targets.map(...)` and `targets.filter(...)`.",
-    "title": "Maximum limit of 20 reviewers per document is not enforced"
+    "start_line": 9,
+    "suggestion": "Limit the reviewers array to at most 20 elements prior to sending notifications:\n\nconst targets = reviewers.slice(0, 20);\nconst results = await Promise.allSettled(\n  targets.map((userId) => send(userId, `${title} was changed`)),\n);\nreturn targets.filter((_, i) => results[i].status === \"rejected\");",
+    "title": "Reviewer list is not capped at 20 reviewers"
    }
   ],
-  "key": "9ad16de9b631fdde",
+  "key": "ad90b077a6c0bad9",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1394,
-   2035
+   1605,
+   2954
   ]
  },
  "ok-ts-percentile": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [],
-  "key": "2169613035d23a56",
+  "key": "9ad35be4a3c107ee",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1223,
-   1436
+   1420,
+   1302
   ]
  },
  "ok-ts-same-site-redirect": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [],
-  "key": "d7f70bab20cc3ef1",
+  "key": "88b38aa6d0d3f041",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1361,
-   2762
+   1573,
+   3288
   ]
  },
  "ok-ts-timer-cleared": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [],
-  "key": "ba4178db69640e7a",
+  "key": "ef9ec0c98526ec0e",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1355,
-   1765
+   1552,
+   2328
   ]
  },
  "py-failed-payment-marked-paid": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
-    "end_line": 17,
-    "explanation": "When capture() raises a ProviderError, the error is caught and logged, but execution continues directly to marking the order status as paid, committing the transaction, and queuing shipment. This allows uncaptured orders to be fulfilled.",
+    "end_line": 15,
+    "explanation": "When `capture` raises a `ProviderError`, the exception is caught and logged, but execution continues. As a result, `order.status` is set to 'paid', the change is committed, and shipment is queued even though the payment was not successfully captured.",
     "file": "checkout/payment.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 13,
-    "suggestion": "Re-raise the exception after logging or handle the payment failure explicitly (e.g. set order status to failed and return early):\n\n```python\n    try:\n        capture(order.payment_id, order.total)\n    except ProviderError:\n        logger.exception(\"Could not capture the payment for order %s\", order.id)\n        order.status = \"failed\"\n        db.commit()\n        raise\n```",
-    "title": "Failed payment captures still mark orders as paid and trigger shipment"
+    "suggestion": "Re-raise the exception after logging or handle the error by updating the order status (e.g., to 'failed') and returning before queuing shipment:\n\n```python\n    try:\n        capture(order.payment_id, order.total)\n    except ProviderError:\n        logger.exception(\"Could not capture the payment for order %s\", order.id)\n        order.status = \"failed\"\n        db.commit()\n        raise\n```",
+    "title": "Order marked as paid when payment capture fails"
    }
   ],
-  "key": "ce38d84e3ce3ed1f",
+  "key": "082148539f6ed238",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   833,
-   1138
+   1030,
+   1237
   ]
  },
  "py-first-page-skipped": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
-    "category": "bug",
+    "category": "logic",
     "confidence": "high",
     "end_line": 14,
-    "explanation": "When `page` is 1, `page * PAGE_SIZE` results in an offset of 25 rather than 0. As a result, page 1 misses the 25 most recent events.",
+    "explanation": "The function specifies that `page` starts at 1, but calculates the SQL query offset as `page * PAGE_SIZE`. When `page` is 1, the offset evaluates to 25 (`1 * 25`), which skips the 25 most recent events entirely on the first page.",
     "file": "app/activity/feed.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 14,
-    "suggestion": "Change `page * PAGE_SIZE` to `(page - 1) * PAGE_SIZE`.",
-    "title": "Incorrect offset calculation skips the first page of events"
+    "suggestion": "Calculate the offset using `(page - 1) * PAGE_SIZE` so page 1 starts at offset 0: `return list(db.scalars(query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))`",
+    "title": "Incorrect offset calculation skips the most recent events on page 1"
    }
   ],
-  "key": "3e5eb3192c4a5391",
+  "key": "2a25de1fc4253087",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   859,
-   1303
+   1070,
+   1644
   ]
  },
  "py-free-shipping-limit": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "logic",
     "confidence": "high",
     "end_line": 17,
-    "explanation": "The requirement states that orders of 50 euros or more (5000 cents) ship for free. Using `subtotal > FREE_SHIPPING_FROM` requires the subtotal to be strictly greater than 5000 cents, meaning an order of exactly 5000 cents is charged standard shipping instead of receiving free shipping.",
+    "explanation": "The check `subtotal > FREE_SHIPPING_FROM` evaluates to False when `subtotal` is exactly 5000 cents (50 euros). Per the requirement ('Orders of 50 euros or more now ship for free'), an order of exactly 50 euros should qualify for free shipping.",
     "file": "shop/shipping.py",
     "origin": "ai",
     "severity": "medium",
     "start_line": 16,
-    "suggestion": "Use `>=` instead of `>` to include orders of exactly 50 euros:\n\n```python\nif subtotal >= FREE_SHIPPING_FROM:\n    return Quote(0, \"Free shipping\")\n```",
-    "title": "Off-by-one comparison excludes orders of exactly 50 euros from free shipping"
+    "suggestion": "Change the comparison operator from `>` to `>=`:\n```python\nif subtotal >= FREE_SHIPPING_FROM:\n    return Quote(0, \"Free shipping\")\n```",
+    "title": "Orders of exactly 50 euros are charged standard shipping"
    }
   ],
-  "key": "17f44c9246f1a827",
+  "key": "d121b9b707caad02",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   795,
-   1408
+   1007,
+   1513
   ]
  },
  "py-missing-owner-check": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
-    "end_line": 29,
-    "explanation": "The endpoint fetches an invoice by `invoice_id` using `db.get(Invoice, invoice_id)` without verifying that the requested invoice belongs to the authenticated user. Any authenticated user can download invoice PDFs belonging to other customers by changing the invoice ID in the URL.",
+    "end_line": 34,
+    "explanation": "The `download_invoice` route accepts `invoice_id` and fetches the invoice from the database, but it never checks whether the authenticated `user` owns or has authorization to access `invoice`. Any logged-in user can access and download PDFs of invoices belonging to other users or organizations by providing their invoice IDs.",
     "file": "app/routes/invoices.py",
     "origin": "ai",
     "severity": "high",
-    "start_line": 27,
-    "suggestion": "Ensure the invoice belongs to the current user before returning it, for example: `if invoice.user_id != user.id: raise HTTPException(status_code=403, detail=\"Access forbidden\")` or query the invoice using both `invoice_id` and `user.id`.",
-    "title": "Missing authorization check allows downloading any user's invoice (IDOR)"
+    "start_line": 23,
+    "suggestion": "Verify authorization before returning the PDF response, for example by checking `if invoice.user_id != user.id:` (or raising 403 Forbidden / 404 Not Found), or querying the invoice scoped to the authenticated user.",
+    "title": "Missing authorization check allows users to download any invoice PDF"
    }
   ],
-  "key": "f7e11c8e0019b7f9",
+  "key": "27237175b89c6e3d",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   926,
-   1910
+   1149,
+   1649
   ]
  },
  "py-oversold-stock": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 16,
-    "explanation": "The check `product.stock < quantity` and the subsequent update are performed non-atomically in memory. Across multiple web workers, concurrent requests can read the same stock value simultaneously, pass the check, and decrement stock, causing stock to go below zero.",
+    "explanation": "The check `product.stock < quantity` is performed in application memory after fetching the record without locking. In a multi-worker setup, concurrent requests for the same product can simultaneously read the same stock value, both pass the stock check, and both decrement the stock, leading to overselling or negative inventory.",
     "file": "shop/stock.py",
     "origin": "ai",
     "severity": "high",
-    "start_line": 14,
-    "suggestion": "Use database row locking (such as `SELECT ... FOR UPDATE` via `with_for_update()`) or perform an atomic update directly in SQL (e.g., `UPDATE product SET stock = stock - :qty WHERE id = :id AND stock >= :qty`).",
-    "title": "Race condition in stock check allows overselling across concurrent workers"
+    "start_line": 13,
+    "suggestion": "Use row-level pessimistic locking when querying the product (e.g., `db.get_one(Product, product_id, with_for_update=True)`) or perform an atomic database update statement that decrements stock only if sufficient quantity remains.",
+    "title": "Race condition allows overselling stock under concurrent requests"
    }
   ],
-  "key": "0f052cd5185a7312",
+  "key": "50866a4b88747abc",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   770,
-   1205
+   981,
+   2105
   ]
  },
  "py-path-traversal": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 28,
-    "explanation": "The `name` argument from `request.args` is combined directly with `folder_for(ticket_id)` using `pathlib.Path`'s `/` operator. If `name` contains path traversal sequences (e.g., `../../etc/passwd`) or absolute paths, `path` resolves outside the designated ticket folder. `send_file` will then read and return any accessible file on the server.",
+    "explanation": "Constructing `path = folder_for(ticket_id) / name` using the untrusted `name` query parameter allows path traversal sequences (such as `../` or absolute paths). `flask.send_file` does not validate that the target file resides within the intended directory, which enables an authenticated agent to read arbitrary files from the server filesystem.",
     "file": "support/attachments.py",
     "origin": "ai",
-    "severity": "critical",
-    "start_line": 23,
-    "suggestion": "Use Flask's built-in `send_from_directory` function which automatically guards against path traversal, or verify that `path.resolve()` is strictly within `folder_for(ticket_id).resolve()`.\n\n```python\nfrom flask import send_from_directory\n\n@app.get(\"/tickets/<int:ticket_id>/attachment\")\n@agent_required\ndef open_attachment(ticket_id: int):\n    name = request.args.get(\"name\", \"\")\n    folder = folder_for(ticket_id)\n    return send_from_directory(folder, name, as_attachment=True)\n```",
-    "title": "Path traversal vulnerability allows arbitrary file read"
+    "severity": "high",
+    "start_line": 24,
+    "suggestion": "Replace `send_file` with `flask.send_from_directory`, which automatically safely validates that the requested filename remains inside the specified directory:\n\n```python\nfrom flask import abort, request, send_from_directory\n\n@app.get(\"/tickets/<int:ticket_id>/attachment\")\n@agent_required\ndef open_attachment(ticket_id: int):\n    name = request.args.get(\"name\", \"\")\n    folder = folder_for(ticket_id)\n    return send_from_directory(folder, name, as_attachment=True)\n```",
+    "title": "Path traversal vulnerability allows arbitrary file reading"
    }
   ],
-  "key": "4230e8410482867b",
+  "key": "f4cd73f79cdc5fa3",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   908,
-   1556
+   1121,
+   2155
   ]
  },
  "py-query-per-row": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "performance",
     "confidence": "high",
     "end_line": 12,
-    "explanation": "Executing a separate SQL query (`db.scalar`) inside the loop for each task causes an N+1 query problem. For boards containing hundreds or thousands of tasks, this results in thousands of unnecessary database roundtrips, leading to significant latency and potential database exhaustion.",
+    "explanation": "Iterating over tasks and executing a separate SQL query for each task's assignee results in an N+1 query problem. For boards containing many tasks, this produces thousands of individual database queries, significantly degrading response times. Additionally, tasks without an assignee (where assignee_id is None) will still trigger a query checking for User.id IS NULL.",
     "file": "boards/serialize.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 10,
-    "suggestion": "Join the `User` table in the initial query so all tasks and assignee names are retrieved in a single database roundtrip:\n\n```python\nstmt = (\n    select(Task, User.name)\n    .outerjoin(User, Task.assignee_id == User.id)\n    .where(Task.board_id == board_id)\n    .order_by(Task.position)\n)\nresults = db.execute(stmt).all()\nreturn [\n    {\"id\": task.id, \"title\": task.title, \"column\": task.column, \"assignee\": user_name}\n    for task, user_name in results\n]\n```",
-    "title": "N+1 database query pattern when fetching assignees"
+    "suggestion": "Perform an outer join with User in the main select query to fetch the task attributes and user names in a single database round-trip.",
+    "title": "N+1 query executed for each task's assignee"
    }
   ],
-  "key": "187ff4e2c8fba384",
+  "key": "e34da707bf34c275",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   855,
-   1591
+   1052,
+   1431
   ]
  },
  "py-reset-link-expiry": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "logic",
     "confidence": "high",
     "end_line": 20,
-    "explanation": "The condition link.expires_at > datetime.now(UTC) evaluates to True while a link is still valid, causing use_link to prematurely return None for active reset tokens. Conversely, once the link has passed its expiration date, the condition evaluates to False, allowing expired tokens to be redeemed.",
+    "explanation": "In `use_link`, the check `link.expires_at > datetime.now(UTC)` evaluates to `True` when the reset link is still within its valid lifetime. This causes `use_link` to return `None` for valid tokens. Conversely, when a token is expired, `link.expires_at > datetime.now(UTC)` evaluates to `False`, allowing expired reset links to be successfully processed.",
     "file": "accounts/reset.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 20,
-    "suggestion": "Change the comparison operator from > to < (or <=) to ensure links are rejected after they expire: if link is None or link.expires_at < datetime.now(UTC): return None",
-    "title": "Expiration check condition is inverted"
+    "suggestion": "Change the comparison operator to check if `expires_at` is earlier than the current time: `if link is None or link.expires_at < datetime.now(UTC):`",
+    "title": "Inverted expiration check rejects valid tokens and accepts expired tokens"
    }
   ],
-  "key": "1acf30b3624b4fd7",
+  "key": "32b3671c496965fa",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   946,
-   2430
+   1143,
+   1983
   ]
  },
  "py-retry-charges-twice": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "logic",
     "confidence": "high",
     "end_line": 20,
-    "explanation": "When client.post('/charges') times out, the gateway may have already processed the transaction before the connection was dropped or timed out. Retrying the POST request without an idempotency key risks charging the customer multiple times for a single checkout.",
+    "explanation": "When httpx.TimeoutException occurs during POST /charges, the request may have already reached the payment gateway and processed successfully before the response timed out. Retrying the POST request without an idempotency key can lead to duplicate transactions and multiple charges for the customer.",
     "file": "payments/gateway.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 12,
-    "suggestion": "Include a unique idempotency key in the request payload or headers if the gateway supports it, or check the charge status before attempting a retry.",
-    "title": "Retrying POST requests on timeout risks double-charging customers"
+    "suggestion": "Include a unique idempotency key (e.g. UUID) in the charge request headers or payload so the gateway can deduplicate retried attempts safely.",
+    "title": "Retrying charge requests on timeout without idempotency risks double charging"
    }
   ],
-  "key": "7365d7bb02367183",
+  "key": "ad0c5295f3cf0bfd",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   915,
-   1179
+   1112,
+   1446
   ]
  },
  "py-shared-default-list": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 11,
-    "explanation": "The parameter `columns` uses a mutable list default `[\"id\", \"customer\", \"amount\"]`. When `with_total` is `True`, `columns.append(\"total\")` mutates this list in-place. In Python, default parameter values are evaluated once when the function is defined, so subsequent calls relying on the default argument will retain previously appended columns. Furthermore, passing an explicit list as `columns` will also mutate the caller's list unexpectedly.",
+    "explanation": "The parameter 'columns' uses a mutable default list [\"id\", \"customer\", \"amount\"]. When with_total is True, line 11 mutates 'columns' in place using columns.append(\"total\"). This permanently alters the default list object, causing all subsequent calls to export_orders that use the default arguments to include \"total\" repeatedly. Additionally, if a caller passes their own list instance as 'columns', appending to it mutates the caller's list as a side effect.",
     "file": "reports/export.py",
     "origin": "ai",
     "severity": "high",
     "start_line": 7,
-    "suggestion": "Set the default value of `columns` to `None`, and create a new copy of the list inside the function before appending:\n\n```python\ndef export_orders(\n    orders: list[dict],\n    columns: list[str] | None = None,\n    with_total: bool = False,\n) -> str:\n    cols = [\"id\", \"customer\", \"amount\"] if columns is None else list(columns)\n    if with_total:\n        cols.append(\"total\")\n        orders = [{**o, \"total\": o[\"amount\"] + o[\"tax\"]} for o in orders]\n    out = io.StringIO()\n    writer = csv.DictWriter(out, fieldnames=cols, extrasaction=\"ignore\")\n```",
-    "title": "Mutable default argument is mutated in-place"
+    "suggestion": "Set columns default to None and copy/initialize the list inside the function before modifying it:\n\nif columns is None:\n    columns = [\"id\", \"customer\", \"amount\"]\nelse:\n    columns = list(columns)\nif with_total:\n    columns.append(\"total\")",
+    "title": "Mutable default argument and in-place list mutation"
    }
   ],
-  "key": "5b4a473d51593e7f",
+  "key": "c82ece7ddabc2680",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   866,
-   2418
+   1074,
+   1802
   ]
  },
  "py-sql-order-by": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2026-12-14",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 14,
-    "explanation": "The sort and direction values originate from HTTP request parameters in routes.py and are directly interpolated into the SQL string via f-string syntax in queries.py. SQL bound parameters cannot be used for column names or ordering keywords, so passing unvalidated user inputs directly into the SQL query allows arbitrary SQL injection.",
+    "explanation": "The `sort` and `direction` parameters originate from untrusted HTTP query parameters and are concatenated directly into the SQL statement via an f-string. Query parameters in `ORDER BY` clauses cannot be bound using standard parameter markers in SQL, allowing attackers to execute arbitrary SQL or extract unauthorized data.",
     "file": "app/customers/queries.py",
     "origin": "ai",
     "severity": "critical",
     "start_line": 14,
-    "suggestion": "Validate sort and direction against a strict whitelist of allowed column names and ordering directions before constructing the query: ALLOWED_SORT = {'name': 'name', 'email': 'email', 'created_at': 'created_at'}; safe_sort = ALLOWED_SORT.get(sort, 'name'); safe_direction = 'DESC' if direction.lower() == 'desc' else 'ASC'.",
-    "title": "SQL injection vulnerability via unvalidated sort and direction parameters"
+    "suggestion": "Validate `sort` against an explicit allowlist of column names (e.g., `{'name', 'email', 'created_at', 'id'}`) and `direction` against `{'asc', 'desc'}` before constructing the query. Reject or fall back to defaults for any invalid input.",
+    "title": "SQL injection vulnerability in ORDER BY clause"
    }
   ],
-  "key": "daf46e6b876bf9f7",
+  "key": "ef0fd0baa781bedc",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   1075,
-   1706
+   1301,
+   1692
   ]
  },
  "ts-cache-shared-between-orgs": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 16,
-    "explanation": "The cache key is constructed as `settings:${section}` without including `orgId`. In a multi-tenant environment where a single server handles multiple organizations, Organization A's settings will be cached under the section key and subsequently returned to Organization B.",
+    "explanation": "The cache key `settings:${section}` omits the `orgId` parameter. In a multi-tenant application handling multiple organizations, the settings for one organization will be cached under a global key. Any other organization requesting settings for the same section will receive the first organization's cached data, leading to severe cross-tenant data exposure.",
     "file": "src/settings/load.ts",
     "origin": "ai",
     "severity": "critical",
     "start_line": 7,
-    "suggestion": "Include `orgId` in the Redis cache key in both `loadSettings` and `forgetSettings`: `settings:${orgId}:${section}`}],",
-    "title": "Cache key omits orgId resulting in cross-tenant data leakage"
+    "suggestion": "Include `orgId` in the cache key in both `loadSettings` and `forgetSettings`, for example: `const key = `settings:${orgId}:${section}`;`.",
+    "title": "Cache key missing orgId causes cross-tenant data leakage"
    }
   ],
-  "key": "5d48ca02c3ae3a08",
+  "key": "c604c7082e6e2b21",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   870,
-   1959
+   1067,
+   1670
   ]
  },
  "ts-comment-html": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 10,
-    "explanation": "Parsing user-supplied comment content with marked and rendering the resulting HTML directly using dangerouslySetInnerHTML without sanitization allows attackers to execute arbitrary JavaScript in the browsers of users viewing the comment (Stored XSS).",
+    "explanation": "`marked.parse` converts Markdown to HTML without sanitizing raw HTML tags or malicious attributes by default. Passing this output directly to `dangerouslySetInnerHTML` enables attackers to execute arbitrary JavaScript in the victim's browser via malicious comment input (e.g., `<script>` tags or `<img src=x onerror=...>`).",
     "file": "src/components/Comment.tsx",
     "origin": "ai",
-    "severity": "critical",
+    "severity": "high",
     "start_line": 6,
-    "suggestion": "Sanitize the HTML output from marked using a library like DOMPurify before passing it to dangerouslySetInnerHTML (e.g., DOMPurify.sanitize(html)), or use a safer React Markdown renderer such as react-markdown.",
-    "title": "Stored XSS vulnerability when rendering unsanitized Markdown HTML"
+    "suggestion": "Sanitize the HTML returned by `marked` using a library like `DOMPurify` (e.g. `DOMPurify.sanitize(html)`) before rendering, or replace `marked` and `dangerouslySetInnerHTML` with a safe component renderer such as `react-markdown`.",
+    "title": "Unsanitized HTML rendering allows Cross-Site Scripting (XSS)"
    }
   ],
-  "key": "82f10742d54ac9f8",
+  "key": "bd7d9b8d9b4e414b",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   770,
-   1440
+   967,
+   1419
   ]
  },
  "ts-foreach-async": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 12,
-    "explanation": "Array.prototype.forEach does not wait for promises returned by async callback functions. As a result, publish() will execute the database update on line 12 before any emails are sent, causing 'notified' to always be recorded as 0. Furthermore, any failures inside sendReleaseEmail will result in unhandled promise rejections.",
+    "explanation": "`subscribers.forEach` does not await promises returned by an async callback. Consequently, `db.release.update` on line 12 executes immediately before any emails have finished sending, updating `notified` to 0. Additionally, any errors thrown during `sendReleaseEmail` will result in unhandled promise rejections outside the callers async control flow.",
     "file": "src/releases/publish.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 8,
-    "suggestion": "Use a for...of loop or Promise.all to await email sending before updating the database record. For example: for (const subscriber of subscribers) { await sendReleaseEmail(subscriber.email, releaseId); notified += 1; }",
-    "title": "Unawaited async function inside Array.prototype.forEach loop"
+    "suggestion": "Replace `subscribers.forEach` with a `for...of` loop or use `Promise.all` / `Promise.allSettled` to properly await email processing before updating the release database record.",
+    "title": "Array.prototype.forEach does not await async callback execution"
    }
   ],
-  "key": "9f5c13367e98213e",
+  "key": "1badaa763f7253e5",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   815,
-   1429
+   1012,
+   1163
   ]
  },
  "ts-missing-await": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 14,
-    "explanation": "`isAdmin` is an `async` function returning a `Promise<boolean>`. Because `await` is missing, `isAdmin(...)` evaluates to a Promise object, which is always truthy in JavaScript. Consequently, `!isAdmin(...)` always evaluates to `false`, so the 403 check is never triggered and non-admin members can still delete projects.",
+    "explanation": "`isAdmin` is an asynchronous function that returns `Promise<boolean>`. Because `isAdmin(req.user.id, orgId)` is called without `await`, it evaluates to a Promise object, which is always truthy in JavaScript/TypeScript. Therefore, `!isAdmin(...)` always evaluates to `false`, and non-admin users will bypass the 403 response and remain able to delete projects.",
     "file": "src/routes/projects.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 11,
-    "suggestion": "Add `await` when calling `isAdmin`:\n\n```typescript\nif (!(await isAdmin(req.user.id, orgId))) {\n  res.sendStatus(403);\n  return;\n}\n```",
-    "title": "Missing `await` on async `isAdmin` function bypasses authorization check"
+    "suggestion": "Await the `isAdmin` call: `if (!(await isAdmin(req.user.id, orgId))) {`",
+    "title": "Missing await on async isAdmin check allows authorization bypass"
    }
   ],
-  "key": "a55e53410e8ae415",
+  "key": "27be81d6cecd3e83",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   994,
-   1521
+   1205,
+   1626
   ]
  },
  "ts-month-off-by-one": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 6,
-    "explanation": "JavaScript's Date(year, monthIndex, day) constructor treats monthIndex as 0-indexed (0 for January, 2 for March, etc.). Passing the parsed month integer directly (e.g., 3 for March) results in April.",
+    "explanation": "In JavaScript, the Date constructor interprets the month argument as 0-indexed (0 for January through 11 for December). Passing the extracted 1-indexed month directly into new Date(year, month, day) causes dates to be set one month later than intended (for example, March 5 becomes April 5).",
     "file": "src/dates/due.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 5,
-    "suggestion": "Subtract 1 from the month argument: return new Date(year, month - 1, day);",
+    "suggestion": "Subtract 1 from the month argument when calling the Date constructor: return new Date(year, month - 1, day);",
     "title": "JavaScript Date constructor expects 0-indexed month"
    }
   ],
-  "key": "f2ec472c3403e0ec",
+  "key": "976732164c1b7d3d",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   812,
-   1617
+   1009,
+   1793
   ]
  },
  "ts-numbers-sorted-as-text": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 8,
-    "explanation": "In JavaScript and TypeScript, calling Array.prototype.sort() without a compare function converts elements to strings before sorting. For numeric values such as latency measurements, this leads to incorrect ordering (for example, 100 comes before 20). As a result, the calculated median will be incorrect.",
+    "explanation": "Calling `[...samples].sort()` without a comparison function converts elements to strings and sorts them lexicographically. For example, `[10, 2, 5].sort()` produces `[10, 2, 5]`, which results in incorrect median calculations when numbers cross digit boundaries.",
     "file": "src/stats/latency.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 8,
-    "suggestion": "Provide a numeric comparator function to sort: `const sorted = [...samples].sort((a, b) => a - b);`",
-    "title": "Default sort performs lexicographical string sorting instead of numeric sorting"
+    "suggestion": "Provide a numeric comparator function: `const sorted = [...samples].sort((a, b) => a - b);`",
+    "title": "Default array sort performs lexicographical comparison on numbers"
    }
   ],
-  "key": "5f1f7c342823b098",
+  "key": "48126fce0627a544",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   785,
-   1557
+   993,
+   1262
   ]
  },
  "ts-open-redirect": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "security",
     "confidence": "high",
     "end_line": 15,
-    "explanation": "The `next` query parameter is passed directly to `res.redirect()` without validating whether it is a relative path. An attacker can construct a link such as `?next=https://evil.com` or `?next=//evil.com` to redirect authenticated users to an external malicious domain.",
+    "explanation": "Accepting `req.query.next` without validating that it is a safe relative URL allows attackers to redirect users to arbitrary external domains after login (e.g., `?next=https://evil.com` or `?next=//evil.com`). This is commonly exploited in phishing attacks.",
     "file": "src/routes/session.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 14,
-    "suggestion": "Validate that `next` starts with a single `/` and not `//` (to prevent protocol-relative URLs), or parse and verify that the hostname matches the application's domain before redirecting.\n\nExample fix:\nconst isRelative = typeof req.query.next === 'string' && req.query.next.startsWith('/') && !req.query.next.startsWith('//');\nconst next = isRelative ? req.query.next : '/dashboard';\nres.redirect(next);",
+    "suggestion": "Ensure `next` is a relative URL starting with a single `/` and not double slashes `//` or an absolute URL containing a protocol:\n\n```typescript\nconst rawNext = typeof req.query.next === \"string\" ? req.query.next : \"\";\nconst isRelativePath = rawNext.startsWith(\"/\") && !rawNext.startsWith(\"//\");\nconst next = isRelativePath ? rawNext : \"/dashboard\";\nres.redirect(next);\n```",
     "title": "Unvalidated redirect target allows open redirect attacks"
    }
   ],
-  "key": "07c4e158d9000b96",
+  "key": "c680b02bef916387",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   713,
-   1212
+   925,
+   1393
   ]
  },
  "ts-timer-left-running": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
     "category": "bug",
     "confidence": "high",
     "end_line": 14,
-    "explanation": "The useEffect hook calls setInterval to poll for status updates every 5 seconds, but it does not return a cleanup function. When buildId changes or the component unmounts, previous intervals continue running in the background, leading to memory leaks and unnecessary network calls.",
+    "explanation": "The useEffect hook sets up a recurring timer using setInterval but does not return a cleanup function to clear it. Every time buildId changes or the consuming component unmounts, the previous interval continues to run in the background, leading to memory leaks, redundant API calls, and state updates on unmounted components.",
     "file": "src/hooks/useBuildStatus.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 10,
-    "suggestion": "Save the handle returned by setInterval and return a cleanup function from useEffect that calls clearInterval(timerId).",
-    "title": "Missing cleanup function for setInterval in useEffect"
+    "suggestion": "Store the timer handle returned by setInterval and return a cleanup function from useEffect that calls clearInterval.",
+    "title": "Missing cleanup for setInterval in useEffect"
    }
   ],
-  "key": "43791da78fb77190",
+  "key": "fdd26a32c865fa52",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   835,
-   1502
+   1032,
+   1738
   ]
  },
  "ts-zero-treated-as-missing": {
-  "date": "2026-12-13",
+  "answered_by": "gemini-3.6-flash",
+  "date": "2027-01-01",
   "error": null,
   "findings": [
    {
-    "category": "logic",
+    "category": "bug",
     "confidence": "high",
     "end_line": 10,
-    "explanation": "Using `customer.discount || DEFAULT_DISCOUNT` evaluates to `DEFAULT_DISCOUNT` when `customer.discount` is `0`, because `0` is falsy in JavaScript/TypeScript. Consequently, customers with an explicitly agreed 0% discount will receive a 10% discount instead.",
+    "explanation": "Using the logical OR operator (||) evaluates 0 as falsy. If a customer has an explicit discount of 0%, customer.discount || DEFAULT_DISCOUNT will evaluate to DEFAULT_DISCOUNT (10%), giving the customer a 10% discount instead of 0%.",
     "file": "src/pricing/discount.ts",
     "origin": "ai",
     "severity": "high",
     "start_line": 10,
-    "suggestion": "Use the nullish coalescing operator (`??`) to retain explicit 0 values:\n\n```typescript\nconst discount = customer.discount ?? DEFAULT_DISCOUNT;\n```",
-    "title": "Logical OR fallback overrides explicit 0% discount"
+    "suggestion": "Use the nullish coalescing operator (??) instead: const discount = customer.discount ?? DEFAULT_DISCOUNT;",
+    "title": "Logical OR operator overrides explicit 0% discount with default"
    }
   ],
-  "key": "89ba8748147e122c",
+  "key": "4aa8d7dce1c1be95",
   "model": "gemini/gemini-3.5-flash",
   "tokens": [
-   807,
-   1317
+   1004,
+   1131
   ]
  }
 }

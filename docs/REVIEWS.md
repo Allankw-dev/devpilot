@@ -29,7 +29,8 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
    app's *Pull requests: read* permission, which it already has).
 2. It chooses what to review: source code first, then tests, config and docs, within a file and size budget.
    Lockfiles, generated and binary files are skipped. Deleted files are only listed.
-3. The diff is shown to the model with the **new file's line numbers**, so it can cite exact lines.
+3. The diff is shown to the model with the **new file's line numbers**, so it can cite exact lines. Unchanged
+   lines that the diff leaves out are named, so the model doesn't take them for missing.
 4. DevPilot checks every finding against the real diff (below) before storing it.
 
 ## What is checked
@@ -60,8 +61,10 @@ available to them. Reviews need the worker running (`docs/INDEXING.md`), or `JOB
 
 ## Limits
 
-- It sees the diff, not the whole codebase. Where code it can't see decides the question, it should say so
-  and use low confidence. Treat findings as leads to check, not verdicts.
+- It sees the diff, not the whole codebase. A question that only code it can't see can answer belongs in the
+  **Not assessed** note under the review, not in a finding. Treat findings as leads to check, not verdicts.
+- It is told to report only what can really go wrong, not improvements to code that works. That means fewer
+  false alarms and can also mean a real problem is left out; [`REVIEW_SCORE.md`](REVIEW_SCORE.md) measures both.
 - It cannot run your code or tests, and says nothing about test results.
 - Large pull requests are partly reviewed (see the note under the review). Review big ones in pieces.
 - Each review is a single request to the model. Re-running costs tokens again; if the pull request

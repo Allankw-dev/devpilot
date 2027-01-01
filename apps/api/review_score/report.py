@@ -1,6 +1,7 @@
 """Writes the results page. The same results always give the same page (a test checks it)."""
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -40,7 +41,8 @@ def render(examples: Sequence[Example], results: Mapping[str, Mapping[str, Any]]
         f"| Other findings on the changes with a bug (not judged) | {total.extra} |",
         f"| Reviews without a usable answer | {total.no_answers} |",
         "",
-        f"Model: {', '.join(f'`{m}`' for m in models)}. Date: {when}. One try per example.",
+        f"Model: {', '.join(f'`{m}`' for m in models)}{_answered(results)}. Date: {when}. "
+        "One try per example.",
         "",
         "## What this does and doesn't show",
         "",
@@ -48,6 +50,8 @@ def render(examples: Sequence[Example], results: Mapping[str, Mapping[str, Any]]
         "Real pull requests are bigger and messier, so expect a lower score there.",
         f"- {len(examples)} examples are few: one more or less caught moves the result by "
         f"{round(100 / total.bugs)} points. The same model can also answer differently next time.",
+        "- The review's instructions were improved after we saw false alarms on these same examples "
+        "(5 of 10 at first), so expect more of them on new code.",
         "- The result is about this model and this prompt. Another model in your settings will score "
         "differently.",
         "",
@@ -103,6 +107,19 @@ def render(examples: Sequence[Example], results: Mapping[str, Mapping[str, Any]]
         "",
     ]
     return "\n".join(lines)
+
+
+def _answered(results: Mapping[str, Mapping[str, Any]]) -> str:
+    """The models the provider says answered, when they aren't the one that was asked."""
+    others = Counter(
+        str(r["answered_by"])
+        for r in results.values()
+        if r.get("answered_by") and r["answered_by"] != str(r["model"]).partition("/")[2]
+    )
+    if not others:
+        return ""
+    said = ", ".join(f"`{m}` answered {n} of {len(results)}" for m, n in sorted(others.items()))
+    return f" (the model asked for; the provider says {said})"
 
 
 def _link(e: Example) -> str:
