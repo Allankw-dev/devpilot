@@ -50,7 +50,7 @@ and your pull requests show up within a minute or so.
 
 ## 3. Add your AI key
 
-Open **Integrations**, find **This workspace's AI keys** and choose **Add a key**.
+Open **Integrations** and choose **Add an AI key**.
 
 | Provider | Where to create a key | Works for |
 |---|---|---|
