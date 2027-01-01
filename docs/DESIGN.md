@@ -111,6 +111,9 @@ Shadows are `--shadow-panel` (panels) and `--shadow-menu` (what floats: menus, t
 - **Settings show a choice before it is made.** The workspace's key carries its first letter, and the name being typed stands where people will see it: sidebar, page path,
   invitation (`settings/workspace-name.tsx`). Light and dark are two small windows of the app, drawn with each theme's own colors (`.paper`, `.dark`). Looking at a plan moves the
   marker on each gauge to that plan's limit; every gauge ends at the largest plan. The name to type before deleting turns red letter by letter.
+- **Connections are cables with plugs** (`integrations/wiring.tsx`, `cable.tsx`): GitHub on one side of DevPilot, the AI providers on the other. What is missing hangs loose in
+  front of its socket, beside the button that connects it. A solid cord carries the work, a dashed one waits until the first provider can't answer. On a small window the cables hang
+  down instead of lying across. The blocks say everything in words, so the cables are decoration for a screen reader.
 - **What can't be undone asks in place** (`ConfirmButton`): the first press asks, the second does it. Escape, or moving on, takes the question back. Making someone an admin or
   owner asks too, and says what they will be able to do.
 - **A failed CI run opens with its likely cause** and the log lines it rests on, in the same block of ink.
@@ -137,6 +140,9 @@ The idea: parts settle into place with one small overshoot, and lines connect fi
 | Loading shapes | breathe slowly until the content is there; the only endless loop |
 | Charts | grow once, from the first day to the last; bars in a list grow from the left (`.grow-across`) |
 | People on the stairs | hop to their new step when their role changes, and the others close up; a new one pops in (`useWalk`). The steps light from the lowest up |
+| Plugs | go in once when the page opens, and again when something is connected (`.cable-plug`) |
+| A dot along a cable | runs for as long as a sync or a test does, and once back with the answer (`.cable-flow`) |
+| A provider put first | hops to the top, in the list and among the cables (`useWalk`) |
 | Light and dark | the new theme opens as a circle from the button that was pressed (`turnTheme`); on the settings page the chosen sheet comes to the top of the pile |
 | A workspace's key | its new first letter drops in (`.key-letter`) |
 | The marker of a plan's limit | glides to the plan being looked at (`.limit`) |

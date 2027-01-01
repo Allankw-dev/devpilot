@@ -22,11 +22,11 @@ export function IconTile({ tone = "neutral", className, children }: { tone?: Ton
 
 /**
  * One row of a list. The whole row leads where its `RowLink` does; put anything else that can be pressed in a `RowAction`, which lies
- * above that link.
+ * above that link. `walker` names it for `useWalk`, in a list whose order can change.
  */
-export function Row({ children, id, className }: { children: React.ReactNode; id?: string; className?: string }) {
+export function Row({ children, id, walker, className }: { children: React.ReactNode; id?: string; walker?: string; className?: string }) {
   return (
-    <li id={id} className={cn("group relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-foreground/[0.035]", className)}>
+    <li id={id} data-walker={walker} className={cn("group relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-foreground/[0.035]", className)}>
       {children}
     </li>
   );

@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 9: integrations (2027-01-01)
+
+Integrations were five sections of text below each other. Whether something was connected, and what it was for, stood in different places, and the permissions came before the
+connection they belong to.
+
+- **The connections are cables with plugs**: GitHub, DevPilot and the AI providers. What is missing hangs loose, beside the button that connects it.
+- **You see it work.** While a sync or a test runs, a dot travels along its cable, and an answer comes back along the cable of the provider that gave it.
+- **The order of AI keys is numbered.** "Use first" makes a provider hop to the top, in the list and among the cables. A dashed cable steps in when the first can't answer.
+- **What DevPilot may do on GitHub is a list**: what it reads and for which feature, and the one thing it may write.
+- Questions stand in the page instead of in the browser's own window, and failed loads can be tried again.
+- Members no longer see an empty place where the AI keys are: they see who may change them, and the use of the last 30 days.
+
+Still in the old layout: task history.
+
+Checks:
+
+- Web: lint, types, 895 tests (7 more than before) and the production build pass.
+- In a headless browser (Edge) with sample data, in light or dark at 1440, 1366, 1280, 1024, 390 and 360 px: everything connected, nothing connected, a sync and a test under way, the
+  form for a key, another provider put first, and a member's page. Nothing is wider than the screen.
+- The API is unchanged.
+- Not checked: a real GitHub connection and a real AI answer on the new page (their calls are unchanged), a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 8: settings (2027-01-01)
 
 Settings were five boxes of small text. You found out what a choice did after making it.

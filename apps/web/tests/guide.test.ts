@@ -18,8 +18,8 @@ it.each([
   ["No answer from the server", "lib/api.ts"],
   ["This page stopped working", "components/page-error.tsx"],
   ["AI search failed", "components/index-cell.tsx"],
-  ["Connect GitHub", "components/github-panel.tsx"],
-  ["Sync now", "components/github-panel.tsx"],
+  ["Connect GitHub", "components/integrations/wiring.tsx"],
+  ["Sync now", "components/integrations/wiring.tsx"],
   ["Add a key", "components/integrations/ai-keys.tsx"],
   ["Delete this workspace", "components/settings/delete-workspace.tsx"],
 ])("the guide and the app both say “%s”", (text, file) => {
