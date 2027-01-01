@@ -9,8 +9,15 @@ draft run in the workspace, newest first:
 - the repository it ran in;
 - who ran it and when;
 - how long it took;
-- whether it finished. A finished task also shows how many steps, tests or names it produced, the
-  model's confidence, the model and the tokens used. A failed task shows the reason the app gave.
+- whether it finished.
+
+The runs hang as slips on a rail: the longer a run took, the longer its slip, and red ones failed. The
+figures above them count the runs that are loaded (**Latest runs** when there are older ones). Below is
+the same list by day.
+
+Choose a run, in the list or on the rail, to see its receipt. A finished task also shows how many steps,
+tests or names it produced, the model's confidence, the model and the tokens used. A failed task shows
+the reason the app gave. The link on the receipt leads back to where the run can be started again.
 
 Filter by kind, by repository, to **Only mine**, or to **Only failed**. **Load older tasks** pages
 back through the history.

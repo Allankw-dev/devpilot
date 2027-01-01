@@ -10,7 +10,8 @@ import { IconTile } from "@/components/ui/row";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { auditApi } from "@/lib/api";
-import { actorLabel, auditDays, describeAudit } from "@/lib/audit";
+import { actorLabel, describeAudit } from "@/lib/audit";
+import { inDays } from "@/lib/days";
 import { isAdmin } from "@/lib/roles";
 import { accessToken } from "@/lib/supabase/token";
 
@@ -44,7 +45,7 @@ export function AuditLog({ orgId }: { orgId: string }) {
   });
 
   if (!allowed) return null;
-  const days = auditDays(log.data?.pages.flatMap((p) => p.items) ?? []);
+  const days = inDays(log.data?.pages.flatMap((p) => p.items) ?? [], (e) => e.created_at);
 
   return (
     <Card className="min-w-0 xl:col-span-2">
@@ -60,7 +61,7 @@ export function AuditLog({ orgId }: { orgId: string }) {
         <section key={day.key} aria-label={day.label} className="grid border-t border-border px-5 pb-1 pt-4 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-4">
           <h4 className="mb-3 text-sm font-medium sm:mb-0 sm:pt-1.5">{day.label}</h4>
           <ol>
-            {day.entries.map((entry) => {
+            {day.items.map((entry) => {
               const About = ABOUT[entry.action.split(".")[0]] ?? Building2;
               const at = new Date(entry.created_at);
               return (

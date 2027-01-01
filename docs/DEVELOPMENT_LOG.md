@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The app gets a new look, part 10: task history (2027-01-01)
+
+The task history was a list with everything about every run in one grey line. Which runs failed, or took long, had to be read line by line.
+
+- **Every run is a slip of paper on a rail.** The longer it took, the longer the slip, and red ones failed. Above them: how many ran, how many failed, how long one usually takes
+  and the tokens used.
+- **The chosen run is a receipt**: what, where, by whom, how long, the result, the model and the tokens, with a stamp, and the way back to run it again.
+- **The list is grouped by day** and short: what it ran on, who ran it, when, and how long. The arrow keys move through it.
+- A new filter swaps the runs without an empty page in between, and can be cleared when nothing matches. A failed load can be tried again.
+
+With this, every page has the new layout.
+
+Checks:
+
+- Web: lint, types, 901 tests (6 more than before) and the production build pass.
+- In a headless browser (Edge) with 34 sample runs, in light or dark at 1440, 1366, 1280, 1024, 390 and 360 px: a finished and a failed run, a run chosen on the rail and in the list,
+  a filter that finds something and one that finds nothing. Nothing is wider than the screen.
+- The API is unchanged.
+- Not checked: a real phone, Safari, Firefox, a screen reader.
+
 ## The app gets a new look, part 9: integrations (2027-01-01)
 
 Integrations were five sections of text below each other. Whether something was connected, and what it was for, stood in different places, and the permissions came before the

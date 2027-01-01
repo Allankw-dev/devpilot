@@ -308,6 +308,30 @@
       animation-iteration-count: 1;
     }
   }
+  /* Receipts and slips (components/tasks): paper, so its shadow follows the torn edge. */
+  .receipt {
+    filter: drop-shadow(0 1px 1px hsl(var(--shade) / 0.14)) drop-shadow(0 5px 7px hsl(var(--shade) / 0.1));
+  }
+  .slip {
+    transition:
+      translate var(--time-settle) var(--ease-spring),
+      margin var(--time-quick);
+  }
+  .slip-out {
+    translate: 0 9px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* A receipt comes out line by line, then gets its stamp. */
+    .prints {
+      animation: thread-in 480ms steps(11) backwards;
+    }
+    .stamp {
+      animation: stamp 260ms 430ms var(--ease-out) backwards;
+    }
+  }
+  .stamp {
+    rotate: -5deg;
+  }
   /* The part a link on this page leads to answers with one short tint. */
   .landing-spot {
     scroll-margin-top: 5.5rem;
@@ -732,6 +756,13 @@
 @keyframes landed {
   from {
     background-color: hsl(var(--primary) / 0.16);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.7;
   }
 }
 

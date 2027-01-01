@@ -5,34 +5,6 @@ import { config } from "@/lib/config";
 const text = (value: unknown): string => (typeof value === "string" || typeof value === "number" ? String(value) : "?");
 const quoted = (value: unknown): string => `“${text(value)}”`;
 
-export type AuditDay = { key: string; label: string; entries: AuditEntry[] };
-
-/** Entries under the day they happened on, in the reader's own time zone. They must be in order of time. */
-export function auditDays(entries: AuditEntry[], now = new Date()): AuditDay[] {
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const days: AuditDay[] = [];
-  for (const entry of entries) {
-    const at = new Date(entry.created_at);
-    const key = at.toDateString();
-    if (days.at(-1)?.key !== key) {
-      const label =
-        key === now.toDateString()
-          ? "Today"
-          : key === yesterday.toDateString()
-            ? "Yesterday"
-            : at.toLocaleDateString(undefined, {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: at.getFullYear() === now.getFullYear() ? undefined : "numeric",
-              });
-      days.push({ key, label, entries: [] });
-    }
-    days[days.length - 1].entries.push(entry);
-  }
-  return days;
-}
-
 /** Who did it, as a name a person would recognise. */
 export function actorLabel(entry: AuditEntry): string {
   // Subscription changes arrive from Paddle's webhook, with no signed-in person behind them.
