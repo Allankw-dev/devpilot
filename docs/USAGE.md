@@ -50,7 +50,7 @@ the provider's own limits and from the bar for the last 24 hours above.
 | Documentation drafts per person per minute | `DOC_DRAFT_RATE_LIMIT_PER_MINUTE` | 5 |
 | Code searches per person per minute (each embeds the query) | `SEARCH_RATE_LIMIT_PER_MINUTE` | 20 |
 | Indexes started per person per minute (each embeds the repository's changed files) | `INDEX_RATE_LIMIT_PER_MINUTE` | 5 |
-| Connection tests per admin per minute (Settings → Test connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
+| Connection tests per admin per minute (Integrations → Test AI connection) | `AI_TEST_RATE_LIMIT_PER_MINUTE` | 3 |
 | Invitations per admin per minute, and per workspace per UTC day (not AI, but each may send an email) | `INVITE_RATE_LIMIT_PER_MINUTE`, `INVITE_ORG_DAILY_LIMIT` | 10, 50 |
 | Ask, search, review, CI, issue-plan, test-draft, docs-draft and index requests per **workspace** per UTC day | `AI_ORG_DAILY_REQUEST_LIMIT` | 0 (no cap) |
 | AI **tokens** per **workspace** per UTC day, indexing included | `AI_ORG_DAILY_TOKEN_LIMIT` | 0 (no budget) |

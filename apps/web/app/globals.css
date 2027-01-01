@@ -2,6 +2,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Wide enough, inside its container, for cables to lie across (components/integrations). */
+@custom-variant wire (@container (min-width: 54rem));
+@custom-variant max-wire (@container not (min-width: 54rem));
+
 /* `inline` makes every utility read the raw variable where it is used, so a region can re-theme
    itself by redefining the variables (see .sidebar-ink). */
 @theme inline {
@@ -252,6 +256,56 @@
     }
     .map-pulse {
       animation: map-pulse 900ms ease-in-out calc(700ms + var(--i, 0) * 60ms) backwards;
+    }
+  }
+  /* Cables with plugs (components/integrations/cable.tsx). Pulled out, the cord is shorter and hangs lower, and the plug goes with it. */
+  .cable {
+    --out: -32% 0;
+    --run: 100% 0;
+    --sag: 9px;
+  }
+  .cable-cord {
+    transform-origin: left center;
+    transition: scale var(--time-settle) var(--ease-spring);
+  }
+  .cable-plug {
+    transition: translate var(--time-settle) var(--ease-spring);
+  }
+  .cable[data-plugged="false"] .cable-cord {
+    scale: 0.68 1.7;
+  }
+  .cable[data-plugged="false"] .cable-plug {
+    translate: var(--out);
+  }
+  .cable-flow {
+    opacity: 0;
+  }
+  @container not (min-width: 54rem) {
+    .cable {
+      --out: 0 -40%;
+      --run: 0 100%;
+      --sag: 0px;
+    }
+    .cable-cord {
+      transform-origin: top center;
+    }
+    .cable[data-plugged="false"] .cable-cord {
+      scale: 1 0.6;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* What is connected when the page opens plugs itself in, once. */
+    .cable[data-plugged="true"] .cable-plug {
+      animation: plug-in 560ms 240ms var(--ease-spring) backwards;
+    }
+    /* Runs only while a sync or a test does; "back" is one answer. */
+    .cable-flow {
+      animation: cable-flow 1.1s linear infinite;
+    }
+    .cable-flow-back {
+      animation-direction: reverse;
+      animation-duration: 620ms;
+      animation-iteration-count: 1;
     }
   }
   /* The part a link on this page leads to answers with one short tint. */
@@ -678,6 +732,37 @@
 @keyframes landed {
   from {
     background-color: hsl(var(--primary) / 0.16);
+  }
+}
+
+@keyframes plug-in {
+  from {
+    translate: var(--out);
+  }
+}
+
+/* Along the cord: the steps follow how it sags. */
+@keyframes cable-flow {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(calc(var(--sag) * 0.75));
+  }
+  50% {
+    transform: translateY(var(--sag));
+  }
+  75% {
+    transform: translateY(calc(var(--sag) * 0.75));
+  }
+  100% {
+    translate: var(--run);
+    opacity: 0;
   }
 }
 
