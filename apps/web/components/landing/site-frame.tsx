@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { StatusBox } from "@/components/system-status";
 import { config } from "@/lib/config";
+import { privacy } from "@/lib/privacy";
 
 const QUIET = "rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground";
 
@@ -49,6 +50,11 @@ export function SiteFooter() {
             <a className="hover:text-foreground" href={`${config.repoUrl}/blob/main/SECURITY.md`}>
               Security
             </a>
+            {privacy && (
+              <Link className="hover:text-foreground" href="/privacy">
+                Privacy
+              </Link>
+            )}
           </p>
         </div>
         <StatusBox />

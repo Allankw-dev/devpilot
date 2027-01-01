@@ -6,6 +6,7 @@ import { HeroArt } from "@/components/hero-art";
 import { LoginForm } from "@/components/login-form";
 import { WakeServer } from "@/components/system-status";
 import { config } from "@/lib/config";
+import { privacy } from "@/lib/privacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata = { title: "Sign in" };
@@ -53,7 +54,19 @@ export default async function LoginPage({
             ← {config.productName}
           </Link>
           <h1 className="mt-4 font-display text-5xl font-normal leading-none tracking-tight lg:mt-0">Sign in</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Pick up where you left off.</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Pick up where you left off.
+            {privacy && (
+              <>
+                {" "}
+                Before you share code, read{" "}
+                <Link href="/privacy" className="text-primary underline underline-offset-2">
+                  what is kept and who can read it
+                </Link>
+                .
+              </>
+            )}
+          </p>
           <div className="mt-8">
             {supabaseConfigured ? (
               <LoginForm
