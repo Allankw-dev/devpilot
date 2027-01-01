@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was run, and what is still open. Test numbers are
 from runs that were actually executed.
 
+## The live site may be found (2027-01-01)
+
+- The home page of <https://devpilot-online.vercel.app> now asks to be listed: `NEXT_PUBLIC_SITE_URL` is set at Vercel. Checked on the live site: the home page says `index, follow`,
+  names its canonical address and has its structured data; sign-in, invitation and missing pages say `noindex`; `robots.txt` names the sitemap, which lists the home page.
+- The README no longer says that the free setup was never checked, and the guide names the button as it is now.
+- `MARKETING.md` says what Hacker News and DEV allow.
+- Not done yet: Google Search Console and Bing.
+
 ## The app gets a new look, part 10: task history (2027-01-01)
 
 The task history was a list with everything about every run in one grey line. Which runs failed, or took long, had to be read line by line.

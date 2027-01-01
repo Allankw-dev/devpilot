@@ -54,6 +54,14 @@ or a copy someone runs, never appears in search results.
 `app/sitemap.ts`. `tests/seo.test.tsx` names the pages that may be listed. Add one only when it answers something people search for better than
 what they find today, preferably with our own measurements.
 
+## Where a post may go
+
+Read a site's rules again before each post. In January 2027:
+
+- **Hacker News** wants no generated or AI-edited text, neither in posts nor in comments: the person who made it writes it. A Show HN is for something people can try, if possible
+  without signing up. Asking others for votes or comments is not allowed.
+- **DEV** allows articles written with AI only when they say so, and not when they promote one's own product. Articles must be useful by themselves.
+
 ## Counting visits
 
 The live site at Vercel counts page views and measures loading times with Vercel Web Analytics and Speed Insights (`components/visit-counter.tsx`).

@@ -20,7 +20,7 @@ it.each([
   ["AI search failed", "components/index-cell.tsx"],
   ["Connect GitHub", "components/integrations/wiring.tsx"],
   ["Sync now", "components/integrations/wiring.tsx"],
-  ["Add a key", "components/integrations/ai-keys.tsx"],
+  ["Add an AI key", "components/integrations/wiring.tsx"],
   ["Delete this workspace", "components/settings/delete-workspace.tsx"],
 ])("the guide and the app both say “%s”", (text, file) => {
   expect(readFileSync(join(repository, path), "utf8")).toContain(text);
